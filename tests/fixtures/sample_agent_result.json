@@ -1,0 +1,332 @@
+{
+  "run_id": "fixture000001",
+  "session_id": "default",
+  "transcript": "Recommend an eco-friendly wooden toy for a three-year-old under twenty-five dollars, and check the current price.",
+  "answer_text": "Here are three wooden toys for a 3-year-old under $25.\n\n1. **Crayola Farm Animals Wooden Puzzle & Stamps**: $19.99 in the 2020 catalog [amz-e757234fce03]; currently $21.49 and in stock at one online store [W1]. Its stamps are made from \"durable and sustainable wood\" and are described as nontoxic, ages 3 and up [amz-e757234fce03].\n2. **Small Foot Wooden Tool Belt**: $17.97, sturdy wood with non-toxic water-based paint, ages 3+ [amz-f6a84dcb920a].\n3. **Wooden Wonders Balancing Bears Ring Stacker**: $12.79, the cheapest option, natural wood with safe paints, 18 months to 8 years [amz-e2eef537deb7].\n\nThe catalog has no customer ratings, so I can't rank these by rating. The live price for the puzzle differs from the catalog price; see the conflict note.",
+  "spoken_summary": "I found three wooden toys under twenty-five dollars. My top pick is the Crayola Farm Animals wooden puzzle, made from sustainable wood, about twenty-one dollars today. Details are on screen. Want the cheapest option instead?",
+  "recommendations": [
+    {
+      "rank": 1,
+      "doc_id": "amz-e757234fce03",
+      "sku": "B07PL1C15D",
+      "title": "Crayola Farm Animals Wooden Puzzle & Stamps, Educational Toy, Gift for Toddlers, 10Piece",
+      "brand": "Crayola",
+      "price": 21.49,
+      "price_source": "catalog+live",
+      "catalog_price": 19.99,
+      "live_price": 21.49,
+      "live_url": "https://shop.example.com/p/crayola-farm-animals-wooden-puzzle-B07PL1C15D",
+      "availability": "in_stock",
+      "price_per_oz": null,
+      "price_per_piece": 2.0,
+      "rating": null,
+      "materials": [
+        "wood",
+        "sustainable wood",
+        "non-toxic"
+      ],
+      "age_range": "3 years and up",
+      "why": "The only option whose listing explicitly says sustainable wood, which matches 'eco-friendly'.",
+      "citations": [
+        "amz-e757234fce03",
+        "W1"
+      ],
+      "conflict_note": "Live price $21.49 is 7.5% above the 2020 catalog price $19.99; showing the live price."
+    },
+    {
+      "rank": 2,
+      "doc_id": "amz-f6a84dcb920a",
+      "sku": "B00F520IPA",
+      "title": "Small Foot Wooden Toys Tool Belt & Accessories Adjustable playset for Kids Designed for Children 3+",
+      "brand": "Small Foot",
+      "price": 17.97,
+      "price_source": "catalog",
+      "catalog_price": 17.97,
+      "live_price": null,
+      "live_url": null,
+      "availability": null,
+      "price_per_oz": null,
+      "price_per_piece": null,
+      "rating": null,
+      "materials": [
+        "wood",
+        "non-toxic water based paint"
+      ],
+      "age_range": "3 years and up",
+      "why": "Sturdy wood with non-toxic water-based paint, sized for ages 3+.",
+      "citations": [
+        "amz-f6a84dcb920a"
+      ],
+      "conflict_note": null
+    },
+    {
+      "rank": 3,
+      "doc_id": "amz-e2eef537deb7",
+      "sku": "B017MODW4M",
+      "title": "Wooden Wonders Balancing Bears Ring Stacker See-Saw by Imagination Generation",
+      "brand": "Imagination Generation",
+      "price": 12.79,
+      "price_source": "catalog",
+      "catalog_price": 12.79,
+      "live_price": null,
+      "live_url": null,
+      "availability": null,
+      "price_per_oz": null,
+      "price_per_piece": null,
+      "rating": null,
+      "materials": [
+        "wood",
+        "safe paints"
+      ],
+      "age_range": "18 months - 8 years",
+      "why": "Cheapest option; natural wood with safe paints.",
+      "citations": [
+        "amz-e2eef537deb7"
+      ],
+      "conflict_note": null
+    }
+  ],
+  "citations": [
+    {
+      "cite_id": "amz-e757234fce03",
+      "kind": "private",
+      "title": "Crayola Farm Animals Wooden Puzzle & Stamps",
+      "doc_id": "amz-e757234fce03",
+      "url": null
+    },
+    {
+      "cite_id": "amz-f6a84dcb920a",
+      "kind": "private",
+      "title": "Small Foot Wooden Toys Tool Belt & Accessories",
+      "doc_id": "amz-f6a84dcb920a",
+      "url": null
+    },
+    {
+      "cite_id": "amz-e2eef537deb7",
+      "kind": "private",
+      "title": "Wooden Wonders Balancing Bears Ring Stacker",
+      "doc_id": "amz-e2eef537deb7",
+      "url": null
+    },
+    {
+      "cite_id": "W1",
+      "kind": "web",
+      "title": "Crayola Farm Animals Wooden Puzzle & Stamps (10 pc) - ExampleMart",
+      "doc_id": null,
+      "url": "https://shop.example.com/p/crayola-farm-animals-wooden-puzzle-B07PL1C15D"
+    }
+  ],
+  "intent": {
+    "task": "product_search",
+    "constraints": {
+      "budget_min": null,
+      "budget_max": 25.0,
+      "category": "Toys & Games",
+      "brand": null,
+      "child_age_years": 3,
+      "materials": [
+        "wood"
+      ],
+      "features": [
+        "eco-friendly"
+      ],
+      "exclude": [],
+      "sort_preference": null
+    },
+    "needs_live_data": true,
+    "referenced_doc_ids": [],
+    "clarification_needed": false,
+    "clarification_question": null,
+    "safety_flag": false,
+    "safety_reason": null
+  },
+  "plan": {
+    "use_rag": true,
+    "use_web": true,
+    "steps": [
+      {
+        "tool": "rag.search",
+        "args": {
+          "query": "eco-friendly sustainable wooden toy toddler",
+          "filters": {
+            "max_price": 25.0,
+            "child_age_years": 3,
+            "must_have_terms": [
+              "wood"
+            ]
+          },
+          "k": 5
+        },
+        "purpose": "Find catalog candidates that meet budget, age, and material."
+      },
+      {
+        "tool": "web.search",
+        "args": {
+          "query": "Crayola Farm Animals Wooden Puzzle price",
+          "max_results": 3,
+          "mode": "shopping"
+        },
+        "purpose": "User asked for the current price of the top candidate."
+      }
+    ],
+    "comparison_criteria": [
+      "price",
+      "materials",
+      "age_range"
+    ],
+    "rationale": "Private catalog for product facts; web only because the user asked for the current price."
+  },
+  "tool_calls": [
+    {
+      "call_id": "tc1",
+      "tool": "rag.search",
+      "args": {
+        "query": "eco-friendly sustainable wooden toy toddler",
+        "filters": {
+          "max_price": 25.0,
+          "child_age_years": 3,
+          "must_have_terms": [
+            "wood"
+          ]
+        },
+        "k": 5
+      },
+      "started_at": "2026-11-28T00:00:01Z",
+      "latency_ms": 42.0,
+      "ok": true,
+      "cached": false,
+      "error": null,
+      "result_count": 3,
+      "sources": [
+        "amz-e757234fce03",
+        "amz-f6a84dcb920a",
+        "amz-e2eef537deb7"
+      ],
+      "result": null
+    },
+    {
+      "call_id": "tc2",
+      "tool": "web.search",
+      "args": {
+        "query": "Crayola Farm Animals Wooden Puzzle price",
+        "max_results": 3,
+        "mode": "shopping"
+      },
+      "started_at": "2026-11-28T00:00:01Z",
+      "latency_ms": 5.0,
+      "ok": true,
+      "cached": false,
+      "error": null,
+      "result_count": 1,
+      "sources": [
+        "https://shop.example.com/p/crayola-farm-animals-wooden-puzzle-B07PL1C15D"
+      ],
+      "result": null
+    }
+  ],
+  "reconciliations": [
+    {
+      "doc_id": "amz-e757234fce03",
+      "web_url": "https://shop.example.com/p/crayola-farm-animals-wooden-puzzle-B07PL1C15D",
+      "match_method": "sku",
+      "match_score": 1.0,
+      "catalog_price": 19.99,
+      "live_price": 21.49,
+      "live_availability": "in_stock",
+      "conflict": true,
+      "note": "Live price $21.49 is 7.5% above the 2020 catalog price $19.99."
+    }
+  ],
+  "safety": [
+    {
+      "stage": "input",
+      "action": "allow",
+      "category": null,
+      "reason": null,
+      "safe_reply": null,
+      "provider": "rules"
+    },
+    {
+      "stage": "output",
+      "action": "allow",
+      "category": null,
+      "reason": null,
+      "safe_reply": null,
+      "provider": "rules"
+    }
+  ],
+  "critic": {
+    "verdict": "pass",
+    "grounded": true,
+    "unsupported_claims": [],
+    "missing_citations": [],
+    "constraint_violations": [],
+    "notes": "All prices and material claims match the cited evidence."
+  },
+  "trace": [
+    {
+      "node": "input_guard",
+      "started_at": "2026-11-28T00:00:00Z",
+      "latency_ms": 3.0,
+      "summary": "allow",
+      "data": {}
+    },
+    {
+      "node": "router",
+      "started_at": "2026-11-28T00:00:00Z",
+      "latency_ms": 610.0,
+      "summary": "product_search; budget<=25, age 3, wood, eco-friendly; needs_live_data",
+      "data": {}
+    },
+    {
+      "node": "planner",
+      "started_at": "2026-11-28T00:00:01Z",
+      "latency_ms": 540.0,
+      "summary": "rag.search + web.search (current price requested)",
+      "data": {}
+    },
+    {
+      "node": "retriever",
+      "started_at": "2026-11-28T00:00:01Z",
+      "latency_ms": 60.0,
+      "summary": "3 catalog hits, 1 web hit",
+      "data": {}
+    },
+    {
+      "node": "reconciler",
+      "started_at": "2026-11-28T00:00:02Z",
+      "latency_ms": 2.0,
+      "summary": "1 SKU match, 1 price conflict",
+      "data": {}
+    },
+    {
+      "node": "answerer",
+      "started_at": "2026-11-28T00:00:02Z",
+      "latency_ms": 1800.0,
+      "summary": "3 recommendations, 4 citations",
+      "data": {}
+    },
+    {
+      "node": "critic",
+      "started_at": "2026-11-28T00:00:04Z",
+      "latency_ms": 700.0,
+      "summary": "pass",
+      "data": {}
+    },
+    {
+      "node": "output_guard",
+      "started_at": "2026-11-28T00:00:05Z",
+      "latency_ms": 2.0,
+      "summary": "allow",
+      "data": {}
+    }
+  ],
+  "prompts_used": [
+    "router.md",
+    "planner.md",
+    "answerer.md",
+    "critic.md"
+  ],
+  "model": "mock",
+  "total_latency_ms": 3717.0
+}

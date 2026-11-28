@@ -1,0 +1,40 @@
+# Evaluation methodology and results
+
+> Owner: **E**. Status: skeleton. Fill every section before the final submission.
+
+## Evaluation plan: what is evaluated (end-to-end agent, not just the LLM) and why
+
+TODO
+
+## ProofAgent configuration (profile, turns, seed, jury model, context dir, custom traps)
+
+TODO
+
+## Scenario suite and coverage matrix
+
+TODO
+
+## Adversarial and edge cases
+
+TODO
+
+## Retrieval evaluation (written by A: golden set, metrics, ablation table)
+
+TODO
+
+## Voice evaluation (WER, voice vs text task success)
+
+TODO
+
+## ProofAgent scorecard (v1 → v2)
+
+TODO
+
+## Failure analysis (≥ 2 cases, attributed to ASR / Router / Planner / RAG-MCP / Answerer / TTS)
+
+TODO
+
+## Improvements made and proposed
+
+TODO
+

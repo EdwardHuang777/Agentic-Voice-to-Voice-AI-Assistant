@@ -1,0 +1,1 @@
+{"qid": "q001", "query": "eco-friendly wooden toy for a 3 year old", "filters": {"max_price": 25, "child_age_years": 3}, "relevant_doc_ids": ["amz-e757234fce03", "amz-f6a84dcb920a", "amz-e2eef537deb7"], "notes": "example row; A + E replace with judged results"}

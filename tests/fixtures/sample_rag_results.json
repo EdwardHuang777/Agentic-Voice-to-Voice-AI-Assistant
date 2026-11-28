@@ -1,0 +1,109 @@
+{
+  "query": "eco-friendly wooden toy for a 3 year old",
+  "filters_applied": {
+    "min_price": null,
+    "max_price": 25.0,
+    "category": "Toys & Games",
+    "brand": null,
+    "child_age_years": 3,
+    "min_rating": null,
+    "must_have_terms": [
+      "wood"
+    ],
+    "exclude_terms": []
+  },
+  "results": [
+    {
+      "doc_id": "amz-e757234fce03",
+      "sku": "B07PL1C15D",
+      "title": "Crayola Farm Animals Wooden Puzzle & Stamps, Educational Toy, Gift for Toddlers, 10Piece",
+      "brand": "Crayola",
+      "category": "Toys & Games > Learning & Education",
+      "price": 19.99,
+      "price_display": "$19.99",
+      "size_oz": null,
+      "price_per_oz": null,
+      "unit_count": 10.0,
+      "price_per_piece": 2.0,
+      "rating": null,
+      "ingredients": null,
+      "materials": [
+        "wood",
+        "sustainable wood",
+        "non-toxic"
+      ],
+      "age_range": "3 years and up",
+      "features_snippet": "Handcrafted & SUSTAINABLE: each wooden stamp cutout is handcrafted with durable and sustainable wood. | Safe and nontoxic: ideal for toddlers and kids, ages 3 & up.",
+      "product_url": "https://www.amazon.com/Crayola-Animals-Educational-Toddlers-10Piece/dp/B07PL1C15D",
+      "image_url": "https://images-na.ssl-images-amazon.com/images/I/51QdWv8MPSL.jpg",
+      "score": 0.91,
+      "match_reasons": [
+        "vector",
+        "bm25",
+        "filter:max_price",
+        "filter:child_age_years"
+      ]
+    },
+    {
+      "doc_id": "amz-f6a84dcb920a",
+      "sku": "B00F520IPA",
+      "title": "Small Foot Wooden Toys Tool Belt & Accessories Adjustable playset for Kids Designed for Children 3+",
+      "brand": "Small Foot",
+      "category": "Toys & Games > Dress Up & Pretend Play > Pretend Play > Play Tools",
+      "price": 17.97,
+      "price_display": "$17.97",
+      "size_oz": null,
+      "price_per_oz": null,
+      "unit_count": null,
+      "price_per_piece": null,
+      "rating": null,
+      "ingredients": null,
+      "materials": [
+        "wood",
+        "non-toxic water based paint"
+      ],
+      "age_range": "3 years and up",
+      "features_snippet": "High quality sturdy wood with rounded edges and painted with kids safe non-toxic water based paint | Suitable for children ages 3+",
+      "product_url": "https://www.amazon.com/Toddlers-Coloured-Wooden-Tool-Belt/dp/B00F520IPA",
+      "image_url": "https://images-na.ssl-images-amazon.com/images/I/41e7tbrkV-L.jpg",
+      "score": 0.87,
+      "match_reasons": [
+        "vector",
+        "bm25",
+        "filter:max_price",
+        "filter:child_age_years"
+      ]
+    },
+    {
+      "doc_id": "amz-e2eef537deb7",
+      "sku": "B017MODW4M",
+      "title": "Wooden Wonders Balancing Bears Ring Stacker See-Saw by Imagination Generation",
+      "brand": "Imagination Generation",
+      "category": "Toys & Games > Games & Accessories > Stacking Games",
+      "price": 12.79,
+      "price_display": "$12.79",
+      "size_oz": null,
+      "price_per_oz": null,
+      "unit_count": null,
+      "price_per_piece": null,
+      "rating": null,
+      "ingredients": null,
+      "materials": [
+        "wood",
+        "safe paints"
+      ],
+      "age_range": "18 months - 8 years",
+      "features_snippet": "Big chunky wooden rings perfect for little hands | Each piece is cut from natural wood, sanded smooth, and brightly colored with safe paints",
+      "product_url": "https://www.amazon.com/Wonders-Balancing-Stacker-Imagination-Generation/dp/B017MODW4M",
+      "image_url": "https://images-na.ssl-images-amazon.com/images/I/51t7e2W0UIL.jpg",
+      "score": 0.84,
+      "match_reasons": [
+        "vector",
+        "filter:max_price",
+        "filter:child_age_years"
+      ]
+    }
+  ],
+  "total_candidates": 37,
+  "latency_ms": 42.0
+}

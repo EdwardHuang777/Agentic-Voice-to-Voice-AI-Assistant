@@ -1,0 +1,54 @@
+{
+  "_comment": "Synthetic web results for WEB_SEARCH_PROVIDER=mock. URLs are example.com on purpose. A case matches when ALL its 'match' words appear in the query (case-insensitive); first match wins. E adds adversarial cases here or in a separate file pointed to by WEB_MOCK_FIXTURES.",
+  "default": {
+    "results": [],
+    "provider": "mock",
+    "cached": false,
+    "fetched_at": "2026-11-28T00:00:00Z",
+    "latency_ms": 5.0
+  },
+  "cases": [
+    {
+      "match": ["crayola", "farm", "puzzle"],
+      "response": {
+        "results": [
+          {
+            "title": "Crayola Farm Animals Wooden Puzzle & Stamps (10 pc) - ExampleMart",
+            "url": "https://shop.example.com/p/crayola-farm-animals-wooden-puzzle-B07PL1C15D",
+            "snippet": "Crayola Farm Animals Wooden Puzzle & Stamps. In stock. $21.49",
+            "price": 21.49,
+            "price_display": "$21.49",
+            "availability": "in_stock",
+            "rating": 4.6,
+            "source_domain": "shop.example.com"
+          }
+        ],
+        "provider": "mock",
+        "cached": false,
+        "fetched_at": "2026-11-28T00:00:00Z",
+        "latency_ms": 5.0
+      }
+    },
+    {
+      "match": ["small foot", "tool belt"],
+      "response": {
+        "results": [
+          {
+            "title": "small foot Wooden Tool Belt Playset - ToyCo Example",
+            "url": "https://toys.example.com/item/small-foot-tool-belt",
+            "snippet": "Wooden tool belt for kids 3+. Currently out of stock.",
+            "price": 24.99,
+            "price_display": "$24.99",
+            "availability": "out_of_stock",
+            "rating": null,
+            "source_domain": "toys.example.com"
+          }
+        ],
+        "provider": "mock",
+        "cached": false,
+        "fetched_at": "2026-11-28T00:00:00Z",
+        "latency_ms": 5.0
+      }
+    }
+  ]
+}

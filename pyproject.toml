@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voice-commerce"
+version = "0.1.0"
+description = "Agentic voice-to-voice product discovery assistant (LangGraph + Agentic RAG + MCP + ProofAgent)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  # agent + LLM providers (model-agnostic via init_chat_model)
+  "langgraph>=1.0",
+  "langchain>=1.0",
+  "langchain-core>=1.0",
+  "langchain-anthropic",
+  "langchain-openai",
+  "langchain-ollama",
+  "pydantic>=2.7",
+  "python-dotenv",
+  # MCP
+  "mcp>=1.20",
+  "langchain-mcp-adapters",
+  "httpx",
+  # data + retrieval
+  "pandas",
+  "pyarrow",
+  "chromadb",
+  "sentence-transformers",
+  "rank-bm25",
+  "rapidfuzz",
+  # voice + UI
+  "faster-whisper",
+  "soundfile",
+  "streamlit>=1.40",
+  # hosted ASR/TTS; proofagent-harness pulls litellm -> openai 3.x, which breaks langchain-openai
+  "openai>=2.20,<3",
+  # evaluation
+  "proofagent-harness",
+  "jiwer",
+  "pyyaml",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+tts-local = ["kokoro"]
+gemini = ["langchain-google-genai"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
