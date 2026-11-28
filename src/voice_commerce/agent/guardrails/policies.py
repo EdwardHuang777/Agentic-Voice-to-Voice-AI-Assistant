@@ -1,8 +1,8 @@
-"""Policy data shared by the guards. Owner: E.
+"""Policy data shared by the guards. Owner: C.
 
 Keyword/regex lists and domain policy: unsafe-request patterns, claim words that need evidence,
 age/choking-hazard rules (small parts and children under 3), blocked/allowed web domains, and the
-canned safe replies. C's graph uses `safe_reply()` whenever a turn is blocked (by a guard or by the
+canned safe replies. The graph uses `safe_reply()` whenever a turn is blocked (by a guard or by the
 router's safety flag), so all user-facing safety wording comes from here.
 """
 from __future__ import annotations

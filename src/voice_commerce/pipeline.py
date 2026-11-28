@@ -1,6 +1,9 @@
-"""One voice-to-voice turn: audio -> ASR -> agent -> TTS. Owner: D. Used by the UI and by E's voice evaluation.
+"""D's ONE exposed interface: one voice-to-voice turn, audio -> ASR -> agent -> TTS. Owner: D.
 
+Used by the Streamlit app and by E's voice evaluation (the only programmatic consumer).
 Record -> Transcribe -> Process -> Synthesize -> Play  (INSTRUCTION.md "Implementation Guidance")
+
+STUB STATUS: works end to end today on the ASR/TTS mocks and the run_agent stub.
 """
 from __future__ import annotations
 

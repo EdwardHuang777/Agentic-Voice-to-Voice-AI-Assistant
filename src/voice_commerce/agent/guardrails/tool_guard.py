@@ -1,4 +1,4 @@
-"""Tool-call and tool-result guardrails. Owner: E. C's retriever node calls them around every tool call.
+"""Tool-call and tool-result guardrails. Owner: C. The retriever node calls them around every tool call.
 
 check_tool_call: e.g. no PII or secrets in web queries; only the two allowed tools; sane argument ranges.
 check_tool_result: web snippets are untrusted, so strip/flag embedded instructions ("ignore previous

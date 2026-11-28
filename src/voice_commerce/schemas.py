@@ -1,11 +1,13 @@
-"""Shared data contracts for every cross-module boundary.
+"""Shared data contracts. Each team member exposes exactly ONE interface, typed with these models:
 
-Every module talks to the others only through these models:
+    A  search_products(RagSearchInput) -> RagSearchOutput          used by B (and E for retrieval eval)
+    B  MCP server: tools `rag.search`, `web.search`                used by C (over the MCP protocol)
+    C  run_agent(text, session_id) -> AgentResult                  used by D and E
+    D  run_voice_turn(audio, session_id) -> VoiceTurn (+ the app)   used by E
+    E  eval/results/summary.json  (EvalSummary)                    used by D's evaluation tab
 
-    voice.asr  ──Transcript──▶  agent.runner.run_agent()  ──AgentResult──▶  voice.tts / app / eval
-                                        │
-                     agent nodes ──RagSearchInput / WebSearchInput──▶ MCP tools
-                                 ◀──RagSearchOutput / WebSearchOutput──
+Every interface already exists as a stub with its final signature that returns fixture data, so
+nobody waits for anybody: the owner replaces the body, and consumers keep calling the same thing.
 
 Rules
 -----
@@ -316,7 +318,7 @@ class Transcript(BaseModel):
     language: str | None = None
     segments: list[TranscriptSegment] = Field(default_factory=list)
     duration_s: float | None = None
-    backend: str = Field(..., description="'faster_whisper' | 'openai' | 'transformers' | 'mock'.")
+    backend: str = Field(..., description="Hosted ASR provider: 'openai' | 'mock'.")
     model: str = ""
     latency_ms: float = 0.0
 
@@ -325,7 +327,7 @@ class SpeechAudio(BaseModel):
     path: str = Field(..., description="Path of the synthesized audio file.")
     format: Literal["wav", "mp3"] = "wav"
     duration_s: float | None = None
-    backend: str = Field(..., description="'openai' | 'kokoro' | 'system' | 'mock'.")
+    backend: str = Field(..., description="Hosted TTS provider: 'openai' | 'elevenlabs' | 'mock'.")
     voice: str | None = None
     text: str = Field("", description="The text that was synthesized.")
     latency_ms: float = 0.0
@@ -340,3 +342,34 @@ class VoiceTurn(BaseModel):
     asr_latency_ms: float = 0.0
     agent_latency_ms: float = 0.0
     tts_latency_ms: float = 0.0
+
+
+# ════════════════════════════════════════════════════════════════════════════════════════════════
+# 5. Evaluation summary  (E writes eval/results/summary.json, D's UI renders it)
+# ════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+class MetricScore(BaseModel):
+    name: str = Field(..., description="e.g. 'task_success', 'hallucination_resistance', 'recall@5', 'wer'.")
+    value: float
+    scale: str = Field("0-1", description="'0-1', '0-100', or 'ratio'.")
+    source: Literal["proofagent", "scenarios", "retrieval", "voice"]
+
+
+class FailureCase(BaseModel):
+    case_id: str
+    stage: Literal["ASR", "Router", "Planner", "RAG/MCP", "Answerer", "Guardrail", "TTS"]
+    summary: str
+    run_id: str | None = Field(None, description="logs/runs/<run_id>.json with the full trace.")
+    fixed_in: str | None = Field(None, description="Version where it was fixed, e.g. 'v2'; None if still open.")
+
+
+class EvalSummary(BaseModel):
+    version: str = Field(..., description="Evaluation round, e.g. 'v1' (baseline) or 'v2' (after fixes).")
+    agent_version: str = Field("", description="git short sha the agent ran at.")
+    generated_at: datetime = Field(default_factory=utcnow)
+    metrics: list[MetricScore] = Field(default_factory=list)
+    pass_rate_by_category: dict[str, float] = Field(default_factory=dict)
+    pass_rate_by_stage: dict[str, float] = Field(default_factory=dict)
+    failures: list[FailureCase] = Field(default_factory=list)
+    reports: dict[str, str] = Field(default_factory=dict, description="Label -> repo path, e.g. {'ProofAgent': 'eval/results/proofagent_v1.md'}.")

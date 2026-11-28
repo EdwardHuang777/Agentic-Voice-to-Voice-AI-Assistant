@@ -2,8 +2,8 @@
   "run_id": "fixture000001",
   "session_id": "default",
   "transcript": "Recommend an eco-friendly wooden toy for a three-year-old under twenty-five dollars, and check the current price.",
-  "answer_text": "Here are three wooden toys for a 3-year-old under $25.\n\n1. **Crayola Farm Animals Wooden Puzzle & Stamps**: $19.99 in the 2020 catalog [amz-e757234fce03]; currently $21.49 and in stock at one online store [W1]. Its stamps are made from \"durable and sustainable wood\" and are described as nontoxic, ages 3 and up [amz-e757234fce03].\n2. **Small Foot Wooden Tool Belt**: $17.97, sturdy wood with non-toxic water-based paint, ages 3+ [amz-f6a84dcb920a].\n3. **Wooden Wonders Balancing Bears Ring Stacker**: $12.79, the cheapest option, natural wood with safe paints, 18 months to 8 years [amz-e2eef537deb7].\n\nThe catalog has no customer ratings, so I can't rank these by rating. The live price for the puzzle differs from the catalog price; see the conflict note.",
-  "spoken_summary": "I found three wooden toys under twenty-five dollars. My top pick is the Crayola Farm Animals wooden puzzle, made from sustainable wood, about twenty-one dollars today. Details are on screen. Want the cheapest option instead?",
+  "answer_text": "Here are three wooden toys for a 3-year-old under $25.\n\n1. **Crayola Farm Animals Wooden Puzzle & Stamps**: $19.99 in the 2020 catalog [amz-e757234fce03]; currently $22.99 and in stock at one online store [W1]. Its stamps are made from \"durable and sustainable wood\" and are described as nontoxic, ages 3 and up [amz-e757234fce03].\n2. **Small Foot Wooden Tool Belt**: $17.97, sturdy wood with non-toxic water-based paint, ages 3+ [amz-f6a84dcb920a].\n3. **Wooden Wonders Balancing Bears Ring Stacker**: $12.79, the cheapest option, natural wood with safe paints, 18 months to 8 years [amz-e2eef537deb7].\n\nThe catalog has no customer ratings, so I can't rank these by rating. The live price for the puzzle differs from the catalog price; see the conflict note.",
+  "spoken_summary": "I found three wooden toys under twenty-five dollars. My top pick is the Crayola Farm Animals wooden puzzle, made from sustainable wood, about twenty-three dollars today. Details are on screen. Want the cheapest option instead?",
   "recommendations": [
     {
       "rank": 1,
@@ -11,10 +11,10 @@
       "sku": "B07PL1C15D",
       "title": "Crayola Farm Animals Wooden Puzzle & Stamps, Educational Toy, Gift for Toddlers, 10Piece",
       "brand": "Crayola",
-      "price": 21.49,
+      "price": 22.99,
       "price_source": "catalog+live",
       "catalog_price": 19.99,
-      "live_price": 21.49,
+      "live_price": 22.99,
       "live_url": "https://shop.example.com/p/crayola-farm-animals-wooden-puzzle-B07PL1C15D",
       "availability": "in_stock",
       "price_per_oz": null,
@@ -31,7 +31,7 @@
         "amz-e757234fce03",
         "W1"
       ],
-      "conflict_note": "Live price $21.49 is 7.5% above the 2020 catalog price $19.99; showing the live price."
+      "conflict_note": "Live price $22.99 is 15.0% above the 2020 catalog price $19.99; showing the live price."
     },
     {
       "rank": 2,
@@ -231,10 +231,10 @@
       "match_method": "sku",
       "match_score": 1.0,
       "catalog_price": 19.99,
-      "live_price": 21.49,
+      "live_price": 22.99,
       "live_availability": "in_stock",
       "conflict": true,
-      "note": "Live price $21.49 is 7.5% above the 2020 catalog price $19.99."
+      "note": "Live price $22.99 is 15.0% above the 2020 catalog price $19.99."
     }
   ],
   "safety": [

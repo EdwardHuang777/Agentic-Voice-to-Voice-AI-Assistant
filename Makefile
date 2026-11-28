@@ -1,6 +1,6 @@
 # Build / run entry points. Every target is a plain command, so Windows users can copy it.
 # Each target is written by the member in its comment (A: data/index build scripts, B: MCP server,
-# C: agent CLI, D: app, E: eval). D keeps this file and the README run instructions consistent.
+# C: agent CLI, D: app, E: eval*). D keeps this file and the README run instructions consistent.
 PY ?= python
 
 .PHONY: install data index mcp app agent eval eval-scenarios eval-retrieval test lint
@@ -32,7 +32,7 @@ eval:             ## ProofAgent run; see handoff_E.md for all flags          (E)
 eval-scenarios:   ## our stage-attributed scenario suite                     (E)
 	$(PY) eval/run_scenarios.py
 
-eval-retrieval:   ## Recall@k / MRR / nDCG ablation                           (A)
+eval-retrieval:   ## Recall@k / MRR / nDCG ablation over search_products     (E)
 	$(PY) eval/run_retrieval_eval.py
 
 test:

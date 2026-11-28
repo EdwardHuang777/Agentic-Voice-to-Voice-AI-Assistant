@@ -30,6 +30,14 @@ TODO
 
 TODO
 
+## Reconciliation (SKU / brand / title similarity, conflict thresholds, price display policy)
+
+TODO
+
+## Guardrails wiring (see docs/safety.md)
+
+TODO
+
 ## Known limitations
 
 TODO

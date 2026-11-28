@@ -2,15 +2,15 @@
 
 > Owner: **D**. Status: skeleton. Fill every section before the final submission.
 
-## ASR backend, model, settings, timestamps
+## ASR (hosted API): provider, model, settings, timestamps
 
 TODO
 
-## Accent and noise handling; WER results
+## Accent and noise handling (settings; WER numbers from docs/evaluation.md)
 
 TODO
 
-## TTS backend, voice, 15-second budget
+## TTS (hosted API): provider, voice, 15-second budget
 
 TODO
 

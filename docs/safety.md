@@ -1,6 +1,6 @@
 # Safety and guardrails
 
-> Owner: **E**. Status: skeleton. Fill every section before the final submission.
+> Owner: **C** (implements the guardrails). E evaluates them in docs/evaluation.md. Status: skeleton. Fill every section before the final submission.
 
 ## Threat model for a shopping assistant
 

@@ -1,10 +1,14 @@
 """All runtime configuration, read from environment variables (and `.env` at the repo root).
 
 Nothing in the codebase should read `os.environ` directly or hard-code a model/provider: import
-`settings` from here instead. Swapping the LLM, embedding model, ASR/TTS backend, or web-search
-provider must only ever need an `.env` change (INSTRUCTION.md "Model-Agnostic Requirement").
+`settings` from here instead. Swapping the LLM, embedding model, reranker, ASR/TTS backend, or
+web-search provider must only ever need an `.env` change (INSTRUCTION.md "Model-Agnostic Requirement").
 
-Add a new setting here (with a default) and in `.env.example` in the same PR.
+**Every model runs behind a hosted API.** Nothing is loaded locally (no local LLM, Whisper, embedding
+model, or TTS model), so the project runs the same on every member's laptop.
+
+Each member edits only their own section below. Add a new setting with a default, and add it to
+`.env.example` in the same PR.
 """
 from __future__ import annotations
 
@@ -41,22 +45,23 @@ def _path(name: str, default: str) -> Path:
 
 @dataclass(frozen=True)
 class Settings:
-    # ── LLM (C) ──────────────────────────────────────────────────────────────────────────────
+    # ── Shared LLM / embedding APIs (used through voice_commerce.llm) ─────────────────────────
     llm_model: str = field(default_factory=lambda: _env("LLM_MODEL", "anthropic:claude-opus-5-5"))
-    llm_model_fast: str = field(default_factory=lambda: _env("LLM_MODEL_FAST", ""))  # optional cheaper model for router/critic
+    llm_model_fast: str = field(default_factory=lambda: _env("LLM_MODEL_FAST", ""))  # optional cheaper model
     llm_max_tokens: int = field(default_factory=lambda: _env_int("LLM_MAX_TOKENS", 2048))
-    llm_base_url: str = field(default_factory=lambda: _env("LLM_BASE_URL", ""))  # for OpenAI-compatible local servers
+    llm_base_url: str = field(default_factory=lambda: _env("LLM_BASE_URL", ""))  # OpenAI-compatible hosted gateway
+    embedding_model: str = field(default_factory=lambda: _env("EMBEDDING_MODEL", "openai:text-embedding-3-small"))
 
-    # ── Data + retrieval (A) ─────────────────────────────────────────────────────────────────
+    # ── A · retrieval ─────────────────────────────────────────────────────────────────────────
     raw_csv: Path = field(default_factory=lambda: _path(
         "RAW_CSV", "data/raw/marketing_sample_for_amazon_com-ecommerce__20200101_20200131__10k_data.csv"))
     products_path: Path = field(default_factory=lambda: _path("PRODUCTS_PATH", "data/processed/products.parquet"))
     index_dir: Path = field(default_factory=lambda: _path("INDEX_DIR", "data/index"))
-    embedding_model: str = field(default_factory=lambda: _env("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5"))
-    reranker_model: str = field(default_factory=lambda: _env("RERANKER_MODEL", ""))  # empty = reranker off
-    device: str = field(default_factory=lambda: _env("DEVICE", "auto"))  # auto | cpu | mps | cuda
+    retrieval_mode: str = field(default_factory=lambda: _env("RETRIEVAL_MODE", "hybrid"))  # hybrid | vector | bm25
+    reranker_model: str = field(default_factory=lambda: _env("RERANKER_MODEL", ""))  # e.g. cohere:rerank-v3.5; empty = off
+    cohere_api_key: str = field(default_factory=lambda: _env("COHERE_API_KEY"), repr=False)
 
-    # ── MCP server + tools (B) ───────────────────────────────────────────────────────────────
+    # ── B · MCP server ────────────────────────────────────────────────────────────────────────
     mcp_transport: str = field(default_factory=lambda: _env("MCP_TRANSPORT", "streamable-http"))  # streamable-http | stdio
     mcp_host: str = field(default_factory=lambda: _env("MCP_HOST", "127.0.0.1"))
     mcp_port: int = field(default_factory=lambda: _env_int("MCP_PORT", 8765))
@@ -69,21 +74,22 @@ class Settings:
     tavily_api_key: str = field(default_factory=lambda: _env("TAVILY_API_KEY"), repr=False)
     brave_api_key: str = field(default_factory=lambda: _env("BRAVE_API_KEY"), repr=False)
 
-    # ── Voice (D) ────────────────────────────────────────────────────────────────────────────
-    asr_backend: str = field(default_factory=lambda: _env("ASR_BACKEND", "faster_whisper"))  # faster_whisper | openai | mock
-    asr_model: str = field(default_factory=lambda: _env("ASR_MODEL", "small"))
-    tts_backend: str = field(default_factory=lambda: _env("TTS_BACKEND", "openai"))  # openai | kokoro | system | mock
-    tts_model: str = field(default_factory=lambda: _env("TTS_MODEL", "gpt-4o-mini-tts"))
-    tts_voice: str = field(default_factory=lambda: _env("TTS_VOICE", "alloy"))
-    tts_max_seconds: float = field(default_factory=lambda: _env_float("TTS_MAX_SECONDS", 15.0))
-
-    # ── Safety + evaluation (E) ──────────────────────────────────────────────────────────────
+    # ── C · agent ─────────────────────────────────────────────────────────────────────────────
+    tools_mock: bool = field(default_factory=lambda: _env_bool("TOOLS_MOCK", False))  # C's client serves fixtures, no MCP
     guardrail_provider: str = field(default_factory=lambda: _env("GUARDRAIL_PROVIDER", "rules"))  # rules | llm | proofagent_nano
     proofagent_api_key: str = field(default_factory=lambda: _env("PROOFAGENT_API_KEY"), repr=False)
 
-    # ── Dev switches ─────────────────────────────────────────────────────────────────────────
-    agent_mock: bool = field(default_factory=lambda: _env_bool("AGENT_MOCK", False))  # run_agent returns a fixture
-    tools_mock: bool = field(default_factory=lambda: _env_bool("TOOLS_MOCK", False))  # tool client returns fixtures, no MCP
+    # ── D · voice + UI ────────────────────────────────────────────────────────────────────────
+    asr_provider: str = field(default_factory=lambda: _env("ASR_PROVIDER", "openai"))  # openai | mock
+    asr_model: str = field(default_factory=lambda: _env("ASR_MODEL", "whisper-1"))
+    tts_provider: str = field(default_factory=lambda: _env("TTS_PROVIDER", "openai"))  # openai | elevenlabs | mock
+    tts_model: str = field(default_factory=lambda: _env("TTS_MODEL", "gpt-4o-mini-tts"))
+    tts_voice: str = field(default_factory=lambda: _env("TTS_VOICE", "alloy"))
+    tts_max_seconds: float = field(default_factory=lambda: _env_float("TTS_MAX_SECONDS", 15.0))
+    elevenlabs_api_key: str = field(default_factory=lambda: _env("ELEVENLABS_API_KEY"), repr=False)
+
+    # ── Consumers' switches: force an upstream interface to return fixture data ───────────────
+    agent_mock: bool = field(default_factory=lambda: _env_bool("AGENT_MOCK", False))  # run_agent -> fixture
     log_dir: Path = field(default_factory=lambda: _path("LOG_DIR", "logs"))
 
     @property

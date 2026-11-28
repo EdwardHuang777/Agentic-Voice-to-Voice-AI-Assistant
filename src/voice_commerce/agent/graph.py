@@ -5,7 +5,7 @@ input_guard -> router -> planner -> retriever -> reconciler -> answerer -> criti
 one query-relaxation retry; critic 'revise' -> one more answerer pass.)
 
 build_graph() -> CompiledStateGraph     (compiled with a checkpointer; thread_id = session_id)
-Run `python -m voice_commerce.agent.graph --mermaid` to export docs/graph.mmd for the architecture docs.
+Run `python -m voice_commerce.agent.graph --mermaid` to export docs/graph.mmd for docs/architecture.md.
 """
 from __future__ import annotations
 

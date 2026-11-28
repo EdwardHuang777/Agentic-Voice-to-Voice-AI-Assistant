@@ -1,4 +1,4 @@
-"""Input guardrail: runs before any LLM sees the user's text. Owner: E.
+"""Input guardrail: runs before any LLM sees the user's text. Owner: C.
 
 Covers prompt injection, PII, clearly unsafe requests (e.g. mixing cleaning chemicals, weapons),
 and off-topic requests. Decides allow / caution / block; on block, provides `safe_reply`.

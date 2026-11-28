@@ -1,9 +1,10 @@
-"""Fixture-backed stand-ins so all five members can work in parallel from day 1.
+"""Fixture-backed stand-ins behind every interface stub, so all five members work in parallel from day 1.
 
-    AGENT_MOCK=1  -> agent.runner.run_agent() returns tests/fixtures/sample_agent_result.json
-                     (D builds the UI and E builds the eval harness before the graph exists)
-    TOOLS_MOCK=1  -> tools.client returns sample_rag_results.json / web_mock.json without MCP
-                     (C builds the graph before A's index and B's server exist)
+    search_products (A) stub  -> mock_rag_search        sample_rag_results.json
+    web.search mock provider  -> mock_web_search        web_mock.json (B; E writes fault cases in this format)
+    run_agent (C) stub        -> mock_run_agent         sample_agent_result.json   (AGENT_MOCK=1 forces it later)
+    C's ToolClient TOOLS_MOCK -> rag + web fixtures without an MCP server
+    EvalSummary (E)           -> sample_eval_summary.json for D's evaluation tab
 
 The fixtures use real products from the catalog (real doc_ids/ASINs/prices). The web fixture is
 synthetic: its URLs are on example.com on purpose, so nobody mistakes it for live data.

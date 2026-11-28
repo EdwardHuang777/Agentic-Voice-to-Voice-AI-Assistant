@@ -2,11 +2,11 @@
 
 Run:  python -m voice_commerce.retrieval.index        (writes to settings.index_dir)
 
-* Embeds `embed_text` with settings.embedding_model (default BAAI/bge-small-en-v1.5).
-* Stores vectors + filterable metadata (price, age_min/max, category_top, brand, materials...) in a
-  persistent Chroma collection (or FAISS + a metadata table; document the choice).
+* Embeds `embed_text` with voice_commerce.llm.get_embeddings() (hosted API; settings.embedding_model).
+  Cache embeddings on disk keyed by (doc_id, embed_text hash, model) so rebuilds don't pay twice.
+* Stores vectors + filterable metadata in a persistent Chroma collection (or FAISS + a metadata table).
 * Builds/serializes the BM25 corpus for the lexical half of hybrid search.
-* Idempotent: re-running rebuilds from scratch; prints counts and elapsed time.
+* Idempotent; prints counts, API calls made, and elapsed time.
 """
 from __future__ import annotations
 

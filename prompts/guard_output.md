@@ -1,1 +1,1 @@
-TODO(E): placeholder. Write this prompt using the template in prompts/README.md (defined by C).
+TODO(C): placeholder. Write this prompt using the template in prompts/README.md.

@@ -18,7 +18,7 @@ TODO
 
 TODO
 
-## Embedding text and model
+## Embedding text and model (hosted embedding API)
 
 TODO
 
@@ -26,7 +26,7 @@ TODO
 
 TODO
 
-## Hybrid retrieval (vector + BM25 + fusion) and reranker
+## Hybrid retrieval (vector + BM25 + fusion) and reranker (hosted API)
 
 TODO
 

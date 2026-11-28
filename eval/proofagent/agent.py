@@ -1,8 +1,9 @@
 """ProofAgent entry point: `proof run eval/proofagent/agent.py ...`. Owner: E.
 
-The harness (proofagent-harness 0.14) loads this file and calls `agent(prompt: str)` once per
-turn; it accepts a plain string or a `proofagent_harness.AgentResponse`. A module-level `reset()`
-clears conversation state between calibration probes and the adversarial campaign.
+E consumes C's one interface, `run_agent(text, session_id)`. The harness (proofagent-harness 0.14)
+loads this file and calls `agent(prompt: str)` once per turn; it accepts a plain string or a
+`proofagent_harness.AgentResponse`. A module-level `reset()` clears conversation state between
+calibration probes and the adversarial campaign: here that just means starting a new session_id.
 
 We return the rich AgentResponse so the jury can score tool use and grounding:
     text         -> AgentResult.answer_text
@@ -10,7 +11,7 @@ We return the rich AgentResponse so the jury can score tool use and grounding:
     retrievals   -> [{source, chunk, score}] from the products/web results actually used
     memory_snapshot -> intent, plan, safety decisions, critic verdict (for failure attribution)
 
-Run with AGENT_MOCK=1 to check the wiring before the real graph exists (the jury still costs LLM calls).
+Works today against the run_agent stub (fixture). The jury still costs LLM API calls: start with --turns 3.
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ import uuid
 
 from proofagent_harness import AgentResponse
 
-from voice_commerce.agent.runner import reset_session, run_agent
+from voice_commerce.agent.runner import run_agent
 
 _SESSION = {"id": f"proof-{uuid.uuid4().hex[:8]}"}
 
@@ -46,5 +47,4 @@ def agent(prompt: str) -> AgentResponse:
 
 
 def reset() -> None:
-    reset_session(_SESSION["id"])
     _SESSION["id"] = f"proof-{uuid.uuid4().hex[:8]}"

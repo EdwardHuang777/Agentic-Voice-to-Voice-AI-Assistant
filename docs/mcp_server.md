@@ -30,7 +30,7 @@ TODO
 
 TODO
 
-## Reconciliation rules (SKU / brand / title similarity, conflict thresholds)
+## Mock provider and fixture format (used by tests and by E for fault injection)
 
 TODO
 

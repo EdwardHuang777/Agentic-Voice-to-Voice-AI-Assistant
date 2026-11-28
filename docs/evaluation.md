@@ -18,7 +18,7 @@ TODO
 
 TODO
 
-## Retrieval evaluation (written by A: golden set, metrics, ablation table)
+## Retrieval evaluation (golden set, Recall@k / MRR / nDCG, ablation via search_products(mode=..., rerank=...))
 
 TODO
 
