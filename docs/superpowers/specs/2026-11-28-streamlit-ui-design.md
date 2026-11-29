@@ -184,3 +184,6 @@ right-hand panel, and Evaluation as a separate page in the sidebar navigation in
 the audio dedupe (`should_process_audio`) is no longer needed. A submission is kept in `state["pending"]` until it
 is stored as a turn, so a click during the 5–8 s wait cannot lose it. Not done (user's decision): live transcript
 preview while speaking, and editing the transcript before sending.
+
+Theme (2026-11-28, user's request): follows the system light/dark setting (`[theme.light]` / `[theme.dark]` in
+`.streamlit/config.toml`, CSS colours as variables switched by `prefers-color-scheme`).
