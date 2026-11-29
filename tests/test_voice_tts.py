@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 import wave
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from voice_commerce.config import settings
-from voice_commerce.voice import tts
+from voice_commerce.voice import _elevenlabs, tts
 
 
 def wav_seconds(path) -> float:
@@ -69,8 +71,9 @@ def test_repeat_request_is_served_from_cache(cfg, tmp_path, monkeypatch):
 
 
 def test_different_voice_is_not_a_cache_hit(cfg, tmp_path):
+    cfg(tts_provider="mock", tts_voice="voice-a")
     a = tts.synthesize("Hello there.", out_dir=tmp_path)
-    cfg(tts_provider="mock", tts_voice="coral")
+    cfg(tts_provider="mock", tts_voice="voice-b")
     b = tts.synthesize("Hello there.", out_dir=tmp_path)
     assert a.path != b.path
 
@@ -133,3 +136,56 @@ def test_reported_text_matches_the_audio_even_if_budget_is_never_met(cfg, tmp_pa
     monkeypatch.setitem(tts._BACKENDS, "mock", always_twenty_seconds)
     speech = tts.synthesize("One two three. Four five six. Seven eight nine. Ten eleven twelve.", out_dir=tmp_path)
     assert speech.text == seen[-1]
+
+
+# ── ElevenLabs (default provider) ────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def eleven(monkeypatch, cfg):
+    def _eleven(status=200, voice="", model="", key="test-key"):
+        cfg(tts_provider="elevenlabs", tts_voice=voice, tts_model=model)
+        monkeypatch.setattr(_elevenlabs, "settings", dataclasses.replace(settings, elevenlabs_api_key=key))
+        seen = []
+
+        def handler(request):
+            seen.append(request)
+            if status != 200:
+                return httpx.Response(status, json={"detail": {"status": "quota_exceeded"}})
+            return httpx.Response(200, content=b"\x01\x00" * 24000)   # 1.0 s of 24 kHz PCM
+
+        monkeypatch.setattr(_elevenlabs, "_transport", httpx.MockTransport(handler))
+        return seen
+
+    return _eleven
+
+
+def test_elevenlabs_request_uses_default_voice_model_and_pcm(eleven, tmp_path):
+    seen = eleven()
+    speech = tts.synthesize("Try the puzzle [amz-e757234fce03].", out_dir=tmp_path)
+    req = seen[0]
+    assert req.method == "POST" and req.url.path == "/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb"
+    assert req.url.params["output_format"] == "pcm_24000"
+    assert req.headers["xi-api-key"] == "test-key"
+    assert json.loads(req.content) == {"text": "Try the puzzle.", "model_id": "eleven_flash_v2_5"}
+    assert speech.backend == "elevenlabs" and speech.voice == "JBFqnCBsd6RMkjVDRZzb"
+    assert wav_seconds(speech.path) == pytest.approx(1.0, abs=0.01)
+
+
+def test_elevenlabs_voice_and_model_come_from_settings_when_set(eleven, tmp_path):
+    seen = eleven(voice="myVoice123", model="eleven_v4_turbo")
+    tts.synthesize("Hello.", out_dir=tmp_path)
+    assert seen[0].url.path == "/v1/text-to-speech/myVoice123"
+    assert json.loads(seen[0].content)["model_id"] == "eleven_v4_turbo"
+
+
+def test_elevenlabs_error_status_surfaces_as_tts_error(eleven, tmp_path):
+    eleven(status=429)
+    with pytest.raises(tts.TTSError, match="429"):
+        tts.synthesize("Hello.", out_dir=tmp_path)
+
+
+def test_missing_elevenlabs_key_fails_before_any_request(eleven, tmp_path):
+    seen = eleven(key="")
+    with pytest.raises(tts.TTSError, match="ELEVENLABS_API_KEY"):
+        tts.synthesize("Hello.", out_dir=tmp_path)
+    assert seen == []

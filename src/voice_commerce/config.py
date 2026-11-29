@@ -82,12 +82,13 @@ class Settings:
     proofagent_api_key: str = field(default_factory=lambda: _env("PROOFAGENT_API_KEY"), repr=False)
 
     # ── D · voice + UI ────────────────────────────────────────────────────────────────────────
-    asr_provider: str = field(default_factory=lambda: _env("ASR_PROVIDER", "groq"))  # groq | openai | mock
-    asr_model: str = field(default_factory=lambda: _env("ASR_MODEL", "whisper-large-v3-turbo"))  # openai: whisper-1
-    groq_api_key: str = field(default_factory=lambda: _env("GROQ_API_KEY"), repr=False)
-    tts_provider: str = field(default_factory=lambda: _env("TTS_PROVIDER", "openai"))  # openai | mock
-    tts_model: str = field(default_factory=lambda: _env("TTS_MODEL", "gpt-4o-mini-tts"))
-    tts_voice: str = field(default_factory=lambda: _env("TTS_VOICE", "alloy"))
+    # One ElevenLabs key serves ASR (Scribe) and TTS. Empty model/voice = the provider's default.
+    elevenlabs_api_key: str = field(default_factory=lambda: _env("ELEVENLABS_API_KEY"), repr=False)
+    asr_provider: str = field(default_factory=lambda: _env("ASR_PROVIDER", "elevenlabs"))  # elevenlabs | openai | mock
+    asr_model: str = field(default_factory=lambda: _env("ASR_MODEL", ""))
+    tts_provider: str = field(default_factory=lambda: _env("TTS_PROVIDER", "elevenlabs"))  # elevenlabs | openai | mock
+    tts_model: str = field(default_factory=lambda: _env("TTS_MODEL", ""))
+    tts_voice: str = field(default_factory=lambda: _env("TTS_VOICE", ""))
     tts_max_seconds: float = field(default_factory=lambda: _env_float("TTS_MAX_SECONDS", 15.0))
 
     # ── Consumers' switches: force an upstream interface to return fixture data ───────────────

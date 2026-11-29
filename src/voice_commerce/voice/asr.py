@@ -2,15 +2,13 @@
 
 transcribe(audio: str | Path | bytes, language: str | None = "en") -> Transcript
 
-settings.asr_provider:
-  'groq'   (default) whisper-large-v3-turbo on Groq's OpenAI-compatible endpoint; needs GROQ_API_KEY.
-  'openai' whisper-1 (or gpt-4o-*-transcribe, which return no segment timestamps); needs OPENAI_API_KEY.
-  'mock'   fixed transcript, no network (tests, offline UI work).
+settings.asr_provider (settings.asr_model empty = the provider default):
+  'elevenlabs' (default) Scribe, scribe_v3 by default: word timestamps grouped into sentence segments,
+               and the catalog keyterms in asr_keyterms.txt. Needs ELEVENLABS_API_KEY.
+  'openai'     gpt-4o-mini-transcribe by default (no timestamps); whisper-1 returns segments. Needs OPENAI_API_KEY.
+  'mock'       fixed transcript, no network (tests, offline UI work).
 
-Whisper models are asked for verbose_json with segment timestamps. The vocabulary hint sent as `prompt`
-lives in asr_vocabulary.txt (catalog brands and shopping terms), which helps brand names and accents.
 Accepts WAV/MP3/M4A/WebM/OGG/FLAC as a path or raw bytes (st.audio_input gives WAV bytes).
-
 CLI: python -m voice_commerce.voice.asr clip.wav
 """
 from __future__ import annotations
@@ -23,31 +21,22 @@ from pathlib import Path
 from voice_commerce.config import settings
 from voice_commerce.logging_utils import get_logger
 from voice_commerce.schemas import Transcript, TranscriptSegment
+from voice_commerce.voice import _elevenlabs
 
 log = get_logger(__name__)
 
 _MOCK_TEXT = "Recommend an eco-friendly wooden toy for a three-year-old under twenty-five dollars."
-_BASE_URLS = {"groq": "https://api.groq.com/openai/v1", "openai": None}
-_VOCABULARY = (Path(__file__).with_name("asr_vocabulary.txt")).read_text(encoding="utf-8").strip()
+_DEFAULT_MODEL = {"elevenlabs": "scribe_v3", "openai": "gpt-4o-mini-transcribe", "mock": "mock"}
+_KEYTERMS = [t.strip() for t in Path(__file__).with_name("asr_keyterms.txt").read_text(encoding="utf-8").splitlines()
+             if t.strip()]
+_SEGMENT_PAUSE_S = 0.8  # a silence this long also ends a segment
 
 
 class ASRError(RuntimeError):
     """Transcription failed; the message is safe to show in the UI (never contains a key)."""
 
 
-@cache
-def _client(provider: str):
-    from openai import OpenAI
-
-    if provider == "groq":
-        if not settings.groq_api_key:
-            raise ASRError("ASR_PROVIDER=groq needs GROQ_API_KEY in .env")
-        return OpenAI(api_key=settings.groq_api_key, base_url=_BASE_URLS["groq"], max_retries=1)
-    try:
-        return OpenAI(max_retries=1)  # reads OPENAI_API_KEY; one retry on transient errors
-    except Exception as e:  # openai.OpenAIError when the key is missing
-        raise ASRError(f"ASR_PROVIDER=openai needs OPENAI_API_KEY in .env ({e.__class__.__name__})") from e
-
+# ── input ────────────────────────────────────────────────────────────────────────────────────
 
 def _sniff_extension(data: bytes) -> str:
     if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
@@ -73,41 +62,104 @@ def _as_file(audio: str | Path | bytes) -> tuple[str, bytes]:
     return path.name, path.read_bytes()
 
 
-def transcribe(audio: str | Path | bytes, language: str | None = "en") -> Transcript:
-    provider, model = settings.asr_provider, settings.asr_model
-    if provider == "mock":
-        return Transcript(text=_MOCK_TEXT, language="en", duration_s=4.0, backend="mock", model="mock",
-                          segments=[TranscriptSegment(start=0.0, end=4.0, text=_MOCK_TEXT)])
-    if provider not in _BASE_URLS:
-        raise ASRError(f"unknown ASR_PROVIDER {provider!r} (groq | openai | mock)")
+# ── ElevenLabs Scribe ────────────────────────────────────────────────────────────────────────
 
-    filename, data = _as_file(audio)
-    if not data:
-        raise ASRError("audio is empty")
+def _segments_from_words(words: list[dict]) -> list[TranscriptSegment]:
+    """Group Scribe's word timings into segments that end at . ? ! or at a long pause."""
+    segments: list[TranscriptSegment] = []
+    parts: list[str] = []
+    start = end = None
+    for word in words:
+        kind = word.get("type")
+        if kind == "spacing":
+            gap = (word.get("end") or 0) - (word.get("start") or 0)
+            if parts and gap >= _SEGMENT_PAUSE_S:
+                segments.append(TranscriptSegment(start=start, end=end, text="".join(parts).strip()))
+                parts, start = [], None
+            elif parts:
+                parts.append(word["text"])
+            continue
+        if kind != "word":
+            continue  # audio events like (cough)
+        if start is None:
+            start = float(word["start"])
+        end = float(word["end"])
+        parts.append(word["text"])
+        if word["text"].rstrip().endswith((".", "?", "!")):
+            segments.append(TranscriptSegment(start=start, end=end, text="".join(parts).strip()))
+            parts, start = [], None
+    if parts:
+        segments.append(TranscriptSegment(start=start, end=end, text="".join(parts).strip()))
+    return segments
 
-    timestamps = "whisper" in model
-    kwargs = {"file": (filename, data), "model": model, "temperature": 0, "prompt": _VOCABULARY,
+
+def _scribe(filename: str, data: bytes, model: str, language: str | None) -> Transcript:
+    form = {"model_id": model, "timestamps_granularity": "word", "tag_audio_events": "false", "keyterms": _KEYTERMS}
+    if language:
+        form["language_code"] = language
+    try:
+        body = _elevenlabs.post("/v1/speech-to-text", data=form, files={"file": (filename, data)}).json()
+    except _elevenlabs.ElevenLabsError as e:
+        raise ASRError(str(e)) from e
+    return Transcript(text=str(body.get("text", "")).strip(), language=body.get("language_code") or language,
+                      segments=_segments_from_words(body.get("words") or []),
+                      duration_s=body.get("audio_duration_secs"), backend="elevenlabs", model=model)
+
+
+# ── OpenAI (alternative) ─────────────────────────────────────────────────────────────────────
+
+@cache
+def _openai_client():
+    from openai import OpenAI
+
+    try:
+        return OpenAI(max_retries=1)  # reads OPENAI_API_KEY; one retry on transient errors
+    except Exception as e:  # openai.OpenAIError when the key is missing
+        raise ASRError(f"ASR_PROVIDER=openai needs OPENAI_API_KEY in .env ({e.__class__.__name__})") from e
+
+
+def _openai(filename: str, data: bytes, model: str, language: str | None) -> Transcript:
+    timestamps = model.startswith("whisper")
+    kwargs = {"file": (filename, data), "model": model, "temperature": 0, "prompt": ", ".join(_KEYTERMS),
               "response_format": "verbose_json" if timestamps else "json"}
     if timestamps:
         kwargs["timestamp_granularities"] = ["segment"]
     if language:
         kwargs["language"] = language
-
-    t0 = time.perf_counter()
     try:
-        resp = _client(provider).audio.transcriptions.create(**kwargs)
+        resp = _openai_client().audio.transcriptions.create(**kwargs)
     except ASRError:
         raise
     except Exception as e:
-        log.warning("ASR %s/%s failed: %s", provider, model, e.__class__.__name__)
-        raise ASRError(f"{provider} transcription failed: {e.__class__.__name__}: {e}") from e
-    latency_ms = (time.perf_counter() - t0) * 1000
-
+        raise ASRError(f"openai transcription failed: {e.__class__.__name__}: {e}") from e
     segments = [TranscriptSegment(start=float(s.start), end=float(s.end), text=str(s.text).strip())
                 for s in (getattr(resp, "segments", None) or [])]
     return Transcript(text=str(resp.text).strip(), language=getattr(resp, "language", None) or language,
-                      segments=segments, duration_s=getattr(resp, "duration", None),
-                      backend=provider, model=model, latency_ms=latency_ms)
+                      segments=segments, duration_s=getattr(resp, "duration", None), backend="openai", model=model)
+
+
+_PROVIDERS = {"elevenlabs": _scribe, "openai": _openai}
+
+
+def transcribe(audio: str | Path | bytes, language: str | None = "en") -> Transcript:
+    provider = settings.asr_provider
+    if provider == "mock":
+        return Transcript(text=_MOCK_TEXT, language="en", duration_s=4.0, backend="mock", model="mock",
+                          segments=[TranscriptSegment(start=0.0, end=4.0, text=_MOCK_TEXT)])
+    if provider not in _PROVIDERS:
+        raise ASRError(f"unknown ASR_PROVIDER {provider!r} ({' | '.join([*_PROVIDERS, 'mock'])})")
+    filename, data = _as_file(audio)
+    if not data:
+        raise ASRError("audio is empty")
+    model = settings.asr_model or _DEFAULT_MODEL[provider]
+    t0 = time.perf_counter()
+    try:
+        transcript = _PROVIDERS[provider](filename, data, model, language)
+    except ASRError as e:
+        log.warning("ASR %s/%s failed: %s", provider, model, e)
+        raise
+    transcript.latency_ms = (time.perf_counter() - t0) * 1000
+    return transcript
 
 
 if __name__ == "__main__":
