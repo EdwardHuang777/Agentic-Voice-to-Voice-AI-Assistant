@@ -103,7 +103,8 @@ def critic_node(state: dict) -> dict:
     if not any(chk.values()):
         try:
             prompt, ids = system_prompt("critic")
-            user = (f"<untrusted_tool_results>\n{json.dumps({'catalog_products': evidence_blob(state, evidence), 'live_listings': state.get('web_results', [])}, ensure_ascii=False)}\n</untrusted_tool_results>\n"
+            cons = json.dumps(((state.get("intent") or {}).get("constraints") or {}), ensure_ascii=False)
+            user = (f"<constraints>\n{cons}\n</constraints>\n<untrusted_tool_results>\n{json.dumps({'catalog_products': evidence_blob(state, evidence), 'live_listings': state.get('web_results', [])}, ensure_ascii=False)}\n</untrusted_tool_results>\n"
                     f"<answer>\n{state['answer_text']}\n</answer>\n<answer_lead>\n{state.get('answer_lead', '')}\n</answer_lead>")
             llm = provider.structured(LLMCheck, prompt, user, "fast", node="critic", prompt_id=ids[-1])
             chk["unsupported"] += llm.unsupported_claims if not llm.grounded else []
