@@ -5,7 +5,7 @@
   audit trails INSTRUCTION.md asks for:
     - "mcp_tool_calls": every MCP request/response (B)
     - "prompts":        every LLM call: prompt name + hash, model, latency (C)
-    - "guardrails":     every SafetyDecision (E)
+    - "guardrails":     every SafetyDecision (C)
 * `write_run(result)`: dump a whole AgentResult to `logs/runs/<run_id>.json` (C calls this per turn).
 
 Never log API keys. Pass dicts through `redact()` if they might contain one.

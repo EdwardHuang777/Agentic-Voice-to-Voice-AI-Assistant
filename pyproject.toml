@@ -19,7 +19,7 @@ dependencies = [
   "pydantic>=2.7",
   "python-dotenv",
   # MCP
-  "mcp>=1.20",
+  "mcp>=1.24,<2",  # mcp 2.x renamed FastMCP (server import breaks); langchain-mcp-adapters also needs <2
   "langchain-mcp-adapters",
   "httpx",
   # data + retrieval (Chroma is the vector store; embeddings come from the API)

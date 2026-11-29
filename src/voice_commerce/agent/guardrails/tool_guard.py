@@ -12,10 +12,10 @@ from voice_commerce.schemas import SafetyDecision
 
 
 def check_tool_call(tool: str, args: dict[str, Any]) -> SafetyDecision:
-    # TODO(E)
+    # TODO(C)
     return SafetyDecision(stage="tool_call", action="allow", provider="stub")
 
 
 def check_tool_result(tool: str, result: dict[str, Any]) -> tuple[dict[str, Any], SafetyDecision]:
-    # TODO(E): return (sanitized_result, decision)
+    # TODO(C): return (sanitized_result, decision)
     return result, SafetyDecision(stage="tool_result", action="allow", provider="stub")
