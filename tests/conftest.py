@@ -4,6 +4,8 @@ import tempfile
 
 os.environ.setdefault("LOG_DIR", tempfile.mkdtemp(prefix="vc-test-logs-"))
 os.environ.setdefault("TOOLS_MOCK", "1")
+os.environ.setdefault("ASR_PROVIDER", "mock")  # D: no hosted ASR/TTS calls in tests
+os.environ.setdefault("TTS_PROVIDER", "mock")
 
 import pytest
 

@@ -82,13 +82,13 @@ class Settings:
     proofagent_api_key: str = field(default_factory=lambda: _env("PROOFAGENT_API_KEY"), repr=False)
 
     # ── D · voice + UI ────────────────────────────────────────────────────────────────────────
-    asr_provider: str = field(default_factory=lambda: _env("ASR_PROVIDER", "openai"))  # openai | mock
-    asr_model: str = field(default_factory=lambda: _env("ASR_MODEL", "whisper-1"))
-    tts_provider: str = field(default_factory=lambda: _env("TTS_PROVIDER", "openai"))  # openai | elevenlabs | mock
+    asr_provider: str = field(default_factory=lambda: _env("ASR_PROVIDER", "groq"))  # groq | openai | mock
+    asr_model: str = field(default_factory=lambda: _env("ASR_MODEL", "whisper-large-v3-turbo"))  # openai: whisper-1
+    groq_api_key: str = field(default_factory=lambda: _env("GROQ_API_KEY"), repr=False)
+    tts_provider: str = field(default_factory=lambda: _env("TTS_PROVIDER", "openai"))  # openai | mock
     tts_model: str = field(default_factory=lambda: _env("TTS_MODEL", "gpt-4o-mini-tts"))
     tts_voice: str = field(default_factory=lambda: _env("TTS_VOICE", "alloy"))
     tts_max_seconds: float = field(default_factory=lambda: _env_float("TTS_MAX_SECONDS", 15.0))
-    elevenlabs_api_key: str = field(default_factory=lambda: _env("ELEVENLABS_API_KEY"), repr=False)
 
     # ── Consumers' switches: force an upstream interface to return fixture data ───────────────
     agent_mock: bool = field(default_factory=lambda: _env_bool("AGENT_MOCK", False))  # run_agent -> fixture
