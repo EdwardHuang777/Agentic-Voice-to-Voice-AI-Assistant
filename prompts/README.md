@@ -42,7 +42,7 @@ output: Intent (schemas.py)  # structured-output model, or "text" / "tool calls"
 | `router.md` | `router` node | Intent classification, constraint extraction, ambiguity detection, safety flag |
 | `planner.md` | `planner` node | Tool selection (rag.search / web.search / both), tool arguments, comparison criteria |
 | `tool_use.md` | `planner` + `retriever` | Tool-call instructions: when to call which tool, argument conventions, how to treat tool results |
-| `answerer.md` | `answerer` node | Top-3 grounded recommendation, inline citations, conflict notes, `spoken_summary` ≤ 40 words |
+| `answerer.md` | `answerer` node | Top-3 grounded recommendation, inline citations, conflict notes, `spoken_summary` ≤ 40 words, `answer_lead` and `follow_up` for the UI |
 | `critic.md` | `critic` node | Grounding / citation / constraint verification |
 | `guard_input.md` | `input_guard` node (when `GUARDRAIL_PROVIDER=llm`) | Input safety classification |
 | `guard_output.md` | `output_guard` node (when `GUARDRAIL_PROVIDER=llm`) | Unsupported safety/health/eco claims and unsafe-advice check |

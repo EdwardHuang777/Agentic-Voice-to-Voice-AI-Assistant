@@ -36,6 +36,9 @@ class AgentState(TypedDict, total=False):
     recommendations: list[dict]
     citations: list[dict]
     answer_text: str
+    answer_lead: str
+    follow_up: str
+    warnings: list[str]            # child-safety / caution sentences added by the output guard
     spoken_summary: str
     critic: dict | None
     safety: list[dict]

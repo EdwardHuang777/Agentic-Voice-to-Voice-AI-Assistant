@@ -6,7 +6,7 @@ import time
 from voice_commerce.agent.guardrails import check_input, check_output, policies
 from voice_commerce.agent.guardrails.output_guard import required_warnings
 from voice_commerce.agent.nodes._common import trace, truncate_words
-from voice_commerce.agent.nodes.answerer import build_outputs, select_evidence, template_answer
+from voice_commerce.agent.nodes.answerer import build_outputs, draft_update, select_evidence, template_answer
 
 
 def input_guard_node(state: dict) -> dict:
@@ -31,7 +31,7 @@ def output_guard_node(state: dict) -> dict:
     age = ((state.get("intent") or {}).get("constraints") or {}).get("child_age_years")
     evidence = [*evidence_hits, *state.get("web_results", []), *([{"child_age_years": age}] if age is not None else [])]
     text, spoken = state.get("answer_text", ""), state.get("spoken_summary", "")
-    d = check_output(text, spoken, evidence)
+    d = check_output(text + "\n" + state.get("answer_lead", ""), spoken, evidence)  # the lead is on screen too
     update: dict = {"safety": [*state.get("safety", []), d.model_dump(mode="json")], "guard_loop": False}
 
     if d.action == "block" and state.get("final_kind") == "answer":
@@ -41,14 +41,14 @@ def output_guard_node(state: dict) -> dict:
             update["trace"] = trace(state, "output_guard", t0, f"block ({d.category}): revising once", decision=d.model_dump(mode="json"))
             return update
         draft = template_answer(state, evidence_hits)
-        d2 = check_output(draft.answer_text, draft.spoken_summary, evidence)
+        d2 = check_output(draft.answer_text + "\n" + draft.answer_lead, draft.spoken_summary, evidence)
         update["safety"].append(d2.model_dump(mode="json"))
         if d2.action == "block":
-            update |= {"answer_text": d.safe_reply, "spoken_summary": truncate_words(d.safe_reply or ""), "recommendations": [], "citations": [], "final_kind": "blocked"}
+            update |= {"answer_text": d.safe_reply, "spoken_summary": truncate_words(d.safe_reply or ""), "answer_lead": "", "follow_up": "", "recommendations": [], "citations": [], "final_kind": "blocked"}
             update["trace"] = trace(state, "output_guard", t0, f"block ({d.category}); template also blocked, safe reply", decision=d.model_dump(mode="json"))
             return update
         recs, cites = build_outputs(state, evidence_hits, draft)
-        update |= {"answer_text": draft.answer_text, "spoken_summary": draft.spoken_summary, "recommendations": recs, "citations": cites}
+        update |= draft_update(draft, recs, cites)
         text = draft.answer_text
         d = d2
 
@@ -59,6 +59,7 @@ def output_guard_node(state: dict) -> dict:
         extra.append(policies.PRODUCT_SAFETY_CAUTION)
     if extra:
         update["answer_text"] = text + "\n\n" + "\n".join(extra)
+        update["warnings"] = extra  # also shown as caveats
     update["trace"] = trace(state, "output_guard", t0, d.action + (f" ({d.category})" if d.category else "") + (f"; added {len(extra)} warning(s)" if extra else ""), decision=d.model_dump(mode="json"))
     return update
 

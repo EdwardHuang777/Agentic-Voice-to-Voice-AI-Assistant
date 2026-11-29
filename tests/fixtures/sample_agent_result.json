@@ -31,7 +31,12 @@
         "amz-e757234fce03",
         "W1"
       ],
-      "conflict_note": "Live price $22.99 is 15.0% above the 2020 catalog price $19.99; showing the live price."
+      "conflict_note": "Live price $22.99 is 15.0% above the 2020 catalog price $19.99; showing the live price.",
+      "rating_count": null,
+      "highlights": [
+        "Sustainable wood",
+        "Non-toxic"
+      ]
     },
     {
       "rank": 2,
@@ -57,7 +62,12 @@
       "citations": [
         "amz-f6a84dcb920a"
       ],
-      "conflict_note": null
+      "conflict_note": null,
+      "rating_count": null,
+      "highlights": [
+        "Wood",
+        "Non-toxic water based paint"
+      ]
     },
     {
       "rank": 3,
@@ -83,7 +93,12 @@
       "citations": [
         "amz-e2eef537deb7"
       ],
-      "conflict_note": null
+      "conflict_note": null,
+      "rating_count": null,
+      "highlights": [
+        "Wood",
+        "Safe paints"
+      ]
     }
   ],
   "citations": [
@@ -328,5 +343,11 @@
     "critic.md"
   ],
   "model": "mock",
-  "total_latency_ms": 3717.0
+  "total_latency_ms": 3717.0,
+  "display": "products",
+  "answer_lead": "My top pick is the **Crayola Farm Animals Wooden Puzzle & Stamps** [amz-e757234fce03], the only listing that says the wood is sustainable. The Small Foot tool belt [amz-f6a84dcb920a] and the Balancing Bears stacker [amz-e2eef537deb7] cost less.",
+  "caveats": [
+    "The live price is $22.99, 15% above the 2020 catalog price of $19.99."
+  ],
+  "follow_up": "Want the cheapest option instead?"
 }

@@ -33,6 +33,18 @@ class AnswerDraft(BaseModel):
     answer_text: str
     spoken_summary: str
     picks: list[Pick] = Field(default_factory=list)
+    answer_lead: str = Field("", description="1-2 sentences for the screen above the product cards.")
+    follow_up: str = Field("", description="Closing question; the same one spoken_summary ends with.")
+
+
+def highlights_for(h: dict) -> list[str]:
+    """1-2 short card phrases built in code from catalog fields (never LLM text, so nothing can be invented)."""
+    mats = [m.strip() for m in (h.get("materials") or []) if m and m.strip()]
+    mats = [m for m in dict.fromkeys(mats) if not any(m != o and m.lower() in o.lower() for o in mats)]  # drop "wood" when "sustainable wood" exists
+    out = [m[0].upper() + m[1:] for m in mats[:2]]
+    if len(out) < 2 and h.get("age_range"):
+        out.append(f"Ages {h['age_range']}")
+    return out
 
 
 def select_evidence(state: dict) -> list[dict]:
@@ -58,7 +70,8 @@ def evidence_blob(state: dict, evidence: list[dict]) -> list[dict]:
             "live_availability": d.get("availability"), "conflict_note": d.get("conflict_note"),
             "price_per_oz": h.get("price_per_oz"), "price_per_piece": h.get("price_per_piece"), "unit_count": h.get("unit_count"),
             "size_oz": h.get("size_oz"), "age_range": h.get("age_range"), "materials": h.get("materials"),
-            "features_snippet": h.get("features_snippet"), "rating": h.get("rating"),
+            "features_snippet": h.get("features_snippet"), "rating": h.get("rating"), "rating_count": h.get("rating_count"),
+            "review_snippets": h.get("review_snippets") or [],
         })
     return out
 
@@ -66,6 +79,8 @@ def evidence_blob(state: dict, evidence: list[dict]) -> list[dict]:
 def template_answer(state: dict, evidence: list[dict]) -> AnswerDraft:
     """Minimal, always-grounded answer written from catalog fields only."""
     c = ((state.get("intent") or {}).get("constraints") or {})
+    if (state.get("intent") or {}).get("task") == "follow_up" and c.get("sort_preference") == "cheapest":
+        evidence = evidence[:1]  # "which one is cheapest?" has one answer
     scope = "".join([f" under {money(c['budget_max'])}" if c.get("budget_max") is not None else "",
                      f" for a {c['child_age_years']:g}-year-old" if c.get("child_age_years") is not None else ""])
     lines, picks = [f"Here {'is' if len(evidence) == 1 else 'are'} {len(evidence)} option{'s' if len(evidence) != 1 else ''} from our catalog{scope}."], []
@@ -79,12 +94,18 @@ def template_answer(state: dict, evidence: list[dict]) -> AnswerDraft:
         facts = ", ".join(filter(None, [", ".join(h.get("materials") or []), f"ages {h['age_range']}" if h.get("age_range") else ""]))
         lines.append(f"{i}. **{h['title']}**: {price}" + (f". {facts.capitalize()}." if facts else "."))
         picks.append(Pick(doc_id=h["doc_id"], why=facts))
-    lines.append("The catalog has no customer ratings, so I can't rank these by rating.")
+    if not any(h.get("rating") is not None for h in evidence):
+        lines.append("None of these has a customer rating in our data, so I can't rank them by rating.")
     top = evidence[0]
     top_price = money(_shown(state, top)["price"])
     short = " ".join(top["title"].split()[:7]).rstrip(",;:&- ")
     spoken = truncate_words(f"I found {len(evidence)} option{'s' if len(evidence) != 1 else ''}. My top pick is {short}, {top_price}. Details are on screen. Want the cheapest instead?")
-    return AnswerDraft(answer_text="\n".join(lines), spoken_summary=spoken, picks=picks)
+    lead = f"My top pick is **{top['title']}** [{top['doc_id']}]."
+    if len(evidence) > 1:
+        lead += " The other " + ("option is " if len(evidence) == 2 else "options are ") + " and ".join(
+            f"**{' '.join(h['title'].split()[:6]).rstrip(',;:&- ')}** [{h['doc_id']}]" for h in evidence[1:]) + "."
+    return AnswerDraft(answer_text="\n".join(lines), spoken_summary=spoken, picks=picks, answer_lead=lead,
+                       follow_up="Want the cheapest instead?")
 
 
 def no_results_answer(state: dict) -> str:
@@ -115,12 +136,12 @@ def build_outputs(state: dict, evidence: list[dict], draft: AnswerDraft) -> tupl
             rank=i, doc_id=h["doc_id"], sku=h.get("sku"), title=h["title"], brand=h.get("brand"), price=d["price"],
             price_source=d["price_source"], catalog_price=h.get("price"), live_price=d.get("live_price"),
             live_url=d.get("live_url"), availability=d.get("availability"), price_per_oz=h.get("price_per_oz"),
-            price_per_piece=h.get("price_per_piece"), rating=h.get("rating"), materials=h.get("materials") or [],
-            age_range=h.get("age_range"), why=whys.get(h["doc_id"], ""), citations=cites, conflict_note=d.get("conflict_note"),
+            price_per_piece=h.get("price_per_piece"), rating=h.get("rating"), rating_count=h.get("rating_count"),
+            materials=h.get("materials") or [], age_range=h.get("age_range"), highlights=highlights_for(h), why=whys.get(h["doc_id"], ""), citations=cites, conflict_note=d.get("conflict_note"),
         ).model_dump(mode="json"))
     by_id = {h["doc_id"]: h for h in evidence}
     cites, seen = [], set()
-    for cid in CITE.findall(draft.answer_text):
+    for cid in CITE.findall(draft.answer_text + " " + draft.answer_lead):
         if cid in seen:
             continue
         seen.add(cid)
@@ -139,7 +160,7 @@ def answerer_node(state: dict) -> dict:
     if not evidence:
         text = no_results_answer(state)
         return {"final_kind": "no_results", "answer_text": text, "spoken_summary": truncate_words(text), "recommendations": [], "citations": [],
-                "draft": None, "trace": trace(state, "answerer", t0, "no usable evidence; honest 'not in our catalog' answer")}
+                "answer_lead": "", "follow_up": "", "draft": None, "trace": trace(state, "answerer", t0, "no usable evidence; honest 'not in our catalog' answer")}
     ids: list[str] = []
     source = "llm"
     use_template = state.get("revise_count", 0) >= 2 or state.get("force_template", False)
@@ -159,6 +180,12 @@ def answerer_node(state: dict) -> dict:
     draft.spoken_summary = truncate_words(draft.spoken_summary)
     recs, cites = build_outputs(state, evidence, draft)
     return {"draft": draft.model_dump(mode="json"), "answer_text": draft.answer_text, "spoken_summary": draft.spoken_summary,
-            "recommendations": recs, "citations": cites, "final_kind": "answer", "prompts_used": add_prompts(state, ids),
+            "answer_lead": draft.answer_lead, "follow_up": draft.follow_up, "recommendations": recs, "citations": cites, "final_kind": "answer", "prompts_used": add_prompts(state, ids),
             "trace": trace(state, "answerer", t0, f"{len(recs)} recommendation(s), {len(cites)} citation(s) [{source}]" + (" (revision)" if state.get("feedback") else ""),
                            source=source)}
+
+
+def draft_update(draft: AnswerDraft, recs: list[dict], cites: list[dict]) -> dict:
+    """State fields for a (template) draft; used by the critic and output-guard fallbacks."""
+    return {"answer_text": draft.answer_text, "spoken_summary": draft.spoken_summary, "answer_lead": draft.answer_lead,
+            "follow_up": draft.follow_up, "recommendations": recs, "citations": cites, "draft": draft.model_dump(mode="json")}
