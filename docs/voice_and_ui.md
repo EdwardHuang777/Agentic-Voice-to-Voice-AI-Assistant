@@ -99,7 +99,7 @@ line, and each step's time when the line is expanded.
 
 `make app` opens a ChatGPT-style page that follows the system's light or dark mode.
 
-![The assistant page](superpowers/specs/assets/ui-current-dark.png)
+![The assistant page](assets/ui-current-dark.png)
 
 1. **Composer** (bottom): type, press 🎙 to record (✕ cancels, ✓ sends), or ＋ to attach a recording.
 2. **Your message**: a right-aligned bubble with the typed text or the transcript.

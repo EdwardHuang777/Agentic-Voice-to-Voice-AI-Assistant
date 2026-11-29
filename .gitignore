@@ -38,3 +38,8 @@ proofagent_report*.json
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Local tool output (Claude Code superpowers workflow, Playwright screenshots)
+.superpowers/
+docs/superpowers/
+.playwright-mcp/

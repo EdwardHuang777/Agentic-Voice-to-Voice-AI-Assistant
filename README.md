@@ -9,7 +9,7 @@ checks **live prices** on the web when you ask for them, and answers with produc
 and a spoken summary of 15 seconds or less. Every turn passes safety checks, and the agent is evaluated with
 **ProofAgent**.
 
-![The chat UI](docs/superpowers/specs/assets/ui-current-dark.png)
+![The chat UI](docs/assets/ui-current-dark.png)
 
 ## Features
 
