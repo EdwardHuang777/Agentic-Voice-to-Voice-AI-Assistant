@@ -38,6 +38,8 @@ def get_chat_model(role: str = "default"):
     kwargs = {"max_tokens": settings.llm_max_tokens}
     if settings.llm_reasoning_effort and model.startswith("openai:"):
         kwargs["reasoning_effort"] = settings.llm_reasoning_effort
+    if model.startswith("anthropic:") and settings.llm_thinking == "disabled":
+        kwargs["thinking"] = {"type": "disabled"}  # thinking tokens eat max_tokens and truncated the answerer's JSON
     if settings.llm_base_url:
         kwargs["base_url"] = settings.llm_base_url
     return init_chat_model(model, **kwargs)

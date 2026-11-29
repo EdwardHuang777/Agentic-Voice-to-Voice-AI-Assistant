@@ -12,6 +12,17 @@ def _years(n: float, unit: str | None) -> float:
     return n / 12 if unit and unit.lower().startswith("m") else n
 
 
+def product_query(brand: str | None, title: str, max_words: int | None = None) -> str:
+    """'<brand> <title>' for a live search, without repeating the brand when the title already starts with it
+    ('Melissa & Doug Melissa & Doug Safari ...')."""
+    words = title.split()[:max_words] if max_words else title.split()
+    t = " ".join(words)
+    b = (brand or "").strip()
+    if b and t.lower().startswith(b.lower()[:12]):
+        b = ""
+    return f"{b} {t}".strip()
+
+
 def age_bounds(age_range: str | None) -> tuple[float | None, float | None]:
     """(min_years, max_years) from a manufacturer-recommended age string. Unknown parts are None.
     '3 years and up' -> (3, None); '18 months - 8 years' -> (1.5, 8); '6-12 months' -> (0.5, 1)."""

@@ -47,16 +47,45 @@ def highlights_for(h: dict) -> list[str]:
     return out
 
 
+def _top_of_each_search(state: dict, hits: list[dict]) -> list[dict]:
+    """With several rag.search calls (a comparison), the best usable hit of EACH search comes first."""
+    by_id = {h["doc_id"]: h for h in hits}
+    calls = [t for t in state.get("tool_calls", []) if t["tool"] == "rag.search" and t["ok"]]
+    if len(calls) < 2:
+        return hits
+    seeds: list[dict] = []
+    for t in calls:
+        top = next((by_id[r["doc_id"]] for r in (t.get("result") or {}).get("results", []) if r.get("doc_id") in by_id), None)
+        if top and top not in seeds:
+            seeds.append(top)
+    return seeds + [h for h in hits if h not in seeds]
+
+
 def select_evidence(state: dict) -> list[dict]:
     hits = list(state.get("rag_results", []))
     pref = ((state.get("intent") or {}).get("constraints") or {}).get("sort_preference")
     if pref == "cheapest":
         hits.sort(key=lambda h: (h.get("price") is None, h.get("price") or 0))
+    else:
+        hits = _top_of_each_search(state, hits)
     return hits[:3]
 
 
 def _shown(state: dict, h: dict) -> dict:
     return (state.get("display") or {}).get(h["doc_id"]) or {"price": h.get("price"), "price_source": "catalog", "catalog_price": h.get("price")}
+
+
+def live_listings(state: dict) -> list[dict]:
+    """Only the live listings that were matched to a recommended catalog product. The others are similar products,
+    used items or other pack sizes: showing them to the answerer made it call them 'the same puzzle'."""
+    matched = {d.get("web_cite") for d in (state.get("display") or {}).values() if d.get("web_cite")}
+    return [w for w in state.get("web_results", []) if w["cite_id"] in matched]
+
+
+def no_listing_found(state: dict) -> bool:
+    """The live search worked but nothing matched a catalog product (not the same as 'could not be checked')."""
+    calls = state.get("tool_calls", [])
+    return any(t["tool"] == "web.search" and t["ok"] for t in calls) and not live_listings(state)
 
 
 def evidence_blob(state: dict, evidence: list[dict]) -> list[dict]:
@@ -71,9 +100,30 @@ def evidence_blob(state: dict, evidence: list[dict]) -> list[dict]:
             "price_per_oz": h.get("price_per_oz"), "price_per_piece": h.get("price_per_piece"), "unit_count": h.get("unit_count"),
             "size_oz": h.get("size_oz"), "age_range": h.get("age_range"), "materials": h.get("materials"),
             "features_snippet": h.get("features_snippet"), "rating": h.get("rating"), "rating_count": h.get("rating_count"),
+            "rating_source": "Amazon Reviews 2023" if h.get("rating") is not None else None,
             "review_snippets": h.get("review_snippets") or [],
         })
     return out
+
+
+def short_title(h: dict, max_words: int = 9) -> str:
+    """Brand + the part of the title before the first '(' or ',' (Amazon titles run to 150 characters)."""
+    title = re.split(r"\s[\(\[]|,|\s[-–]\s", h["title"], maxsplit=1)[0].strip() or h["title"]
+    brand = (h.get("brand") or "").strip()
+    if brand and not title.lower().startswith(brand.lower()[:12]):
+        title = f"{brand} {title}"
+    return " ".join(title.split()[:max_words]).rstrip(",;:&- ")
+
+
+def template_follow_up(state: dict, evidence: list[dict]) -> str:
+    intent, c = state.get("intent") or {}, (state.get("intent") or {}).get("constraints") or {}
+    if intent.get("task") == "follow_up" and c.get("sort_preference") == "cheapest":
+        return "Want to see the other options again?"
+    if intent.get("task") == "product_comparison":
+        return "Want me to compare them on price or age range?"
+    if len(evidence) == 1:
+        return "Want me to check the current price?"
+    return "Want the cheapest one instead?"
 
 
 def template_answer(state: dict, evidence: list[dict]) -> AnswerDraft:
@@ -93,20 +143,21 @@ def template_answer(state: dict, evidence: list[dict]) -> AnswerDraft:
         if d.get("conflict_note"):
             price += f" ({d['conflict_note']})"
         facts = ", ".join(filter(None, [", ".join(h.get("materials") or []), f"ages {h['age_range']}" if h.get("age_range") else ""]))
-        lines.append(f"{i}. **{h['title']}**: {price}" + (f". {facts.capitalize()}." if facts else "."))
+        lines.append(f"{i}. **{short_title(h)}**: {price}" + (f". {facts.capitalize()}." if facts else "."))
         picks.append(Pick(doc_id=h["doc_id"], why=facts))
     if not any(h.get("rating") is not None for h in evidence):
         lines.append("None of these has a customer rating in our data, so I can't rank them by rating.")
     top = evidence[0]
     top_price = money(_shown(state, top)["price"])
-    short = " ".join(top["title"].split()[:7]).rstrip(",;:&- ")
-    spoken = truncate_words(f"I found {len(evidence)} option{'s' if len(evidence) != 1 else ''}. My top pick is {short}, {top_price}. Details are on screen. Want the cheapest instead?")
-    lead = f"My top pick is **{top['title']}** [{top['doc_id']}]."
+    follow = template_follow_up(state, evidence)
+    count = f"I found {len(evidence)} option{'s' if len(evidence) != 1 else ''}{scope}. " if len(evidence) > 1 else ""
+    spoken = truncate_words(f"{count}My top pick is {short_title(top)}, {top_price}. Details are on screen. {follow}")
+    lead = f"My top pick is **{short_title(top)}** [{top['doc_id']}]."
     if len(evidence) > 1:
         lead += " The other " + ("option is " if len(evidence) == 2 else "options are ") + " and ".join(
-            f"**{' '.join(h['title'].split()[:6]).rstrip(',;:&- ')}** [{h['doc_id']}]" for h in evidence[1:]) + "."
+            f"**{short_title(h, 6)}** [{h['doc_id']}]" for h in evidence[1:]) + "."
     return AnswerDraft(answer_text="\n".join(lines), spoken_summary=spoken, picks=picks, answer_lead=lead,
-                       follow_up="Want the cheapest instead?")
+                       follow_up=follow)
 
 
 def no_results_answer(state: dict) -> str:
@@ -179,8 +230,8 @@ def answerer_node(state: dict) -> dict:
             prompt, ids = system_prompt("answerer")
             c = (state.get("intent") or {}).get("constraints") or {}
             user = (f"<question>\n{state['query']}\n</question>\n<constraints>\n{json.dumps(c, ensure_ascii=False)}\n</constraints>\n"
-                    f"<untrusted_tool_results>\n{json.dumps({'catalog_products': evidence_blob(state, evidence), 'live_listings': state.get('web_results', [])}, ensure_ascii=False)}\n</untrusted_tool_results>\n"
-                    f"<notes>\n{json.dumps({'relaxed_soft_constraints': state.get('relaxed', []), 'weak_catalog_match': state.get('relevance') == 'weak', 'live_data_unavailable': any(t['tool'] == 'web.search' and not t['ok'] for t in state.get('tool_calls', [])), 'previous_turns': state.get('history', [])[-2:], 'reviewer_feedback': state.get('feedback', '')}, ensure_ascii=False)}\n</notes>")
+                    f"<untrusted_tool_results>\n{json.dumps({'catalog_products': evidence_blob(state, evidence), 'live_listings': live_listings(state)}, ensure_ascii=False)}\n</untrusted_tool_results>\n"
+                    f"<notes>\n{json.dumps({'relaxed_soft_constraints': state.get('relaxed', []), 'weak_catalog_match': state.get('relevance') == 'weak', 'live_data_unavailable': any(t['tool'] == 'web.search' and not t['ok'] for t in state.get('tool_calls', [])), 'no_current_listing_found': no_listing_found(state), 'previous_turns': state.get('history', [])[-2:], 'reviewer_feedback': state.get('feedback', '')}, ensure_ascii=False)}\n</notes>")
             draft = provider.structured(AnswerDraft, prompt, user, "default", node="answerer", prompt_id=ids[-1])
         except Exception as e:
             log.warning("answerer LLM unavailable, using template: %s", e)
