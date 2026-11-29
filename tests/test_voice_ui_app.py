@@ -106,3 +106,46 @@ def test_evaluation_page_shows_sample_banner():
         "from app.components.eval_tab import render_eval_tab\nrender_eval_tab()", default_timeout=30)
     at.run()
     assert not at.exception and any("Sample data" in str(i.value) for i in at.info)
+
+
+def html_of(at: AppTest) -> str:
+    return "\n".join(str(h.value) for h in at.html)
+
+
+def test_answer_lead_replaces_the_long_list_and_shows_caveat_and_follow_up(fixture_agent):
+    at = ask(start(), "wooden toy")
+    text = all_text(at)
+    assert "My top pick is the" in text                       # answer_lead
+    assert "Here are three wooden toys" not in text           # the long answer_text is not repeated
+    assert "15% above the 2020 catalog price" in html_of(at)  # caveat
+    assert "Want the cheapest option instead?" in html_of(at)  # follow_up
+    assert 'class="vc-hl"' in html_of(at)                     # highlights on the cards
+
+
+def test_single_product_layout_shows_one_horizontal_card(monkeypatch):
+    def single(text, session_id="default"):
+        r = mocks.mock_run_agent(text, session_id)
+        return r.model_copy(update={"display": "single_product", "recommendations": r.recommendations[2:3]})
+
+    monkeypatch.setattr(pipeline, "run_agent", single)
+    html = html_of(ask(start(), "which one is cheapest?"))
+    assert 'class="vc-hcard"' in html and 'class="vc-table"' not in html and 'class="vc-cards"' not in html
+
+
+def test_comparison_layout_puts_the_table_before_the_cards(monkeypatch):
+    def comparison(text, session_id="default"):
+        return mocks.mock_run_agent(text, session_id).model_copy(update={"display": "comparison"})
+
+    monkeypatch.setattr(pipeline, "run_agent", comparison)
+    html = html_of(ask(start(), "compare them"))
+    assert html.index('class="vc-table"') < html.index('class="vc-cards"')
+
+
+def test_result_without_presentation_fields_renders_as_before(monkeypatch):
+    def old(text, session_id="default"):
+        return mocks.mock_run_agent(text, session_id).model_copy(
+            update={"display": None, "answer_lead": "", "caveats": [], "follow_up": ""})
+
+    monkeypatch.setattr(pipeline, "run_agent", old)
+    at = ask(start(), "wooden toy")
+    assert "Here are three wooden toys" in all_text(at) and 'class="vc-cards"' in html_of(at)

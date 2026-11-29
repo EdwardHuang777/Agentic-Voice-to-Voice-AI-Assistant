@@ -106,16 +106,21 @@ line, and each step's time when the line is expanded.
 3. **Agent steps**: one muted line, for example "Searched the catalog and live prices · 6.1 s ›". Opening it lists
    every step in plain language with its time, the tool calls with their queries and result counts, and, for voice
    turns, the transcript with segment timestamps.
-4. **Answer**: the agent's text, with inline source pills. "Catalog" stands for a private document; a domain stands
-   for a live source.
+4. **Answer**: the agent's `answer_lead` (1–2 sentences, the top pick and why) when it sends one, otherwise its full
+   `answer_text`, with inline source pills. "Catalog" stands for a private document; a domain stands for a live
+   source. The agent's `caveats` (price conflicts, relaxed preferences, unavailable live data, child-safety notes)
+   follow as muted notes. The layout follows the agent's `display`: `products` (cards, then the table),
+   `single_product` (one horizontal card), `comparison` (the table first), `text` or `safety`. Without these fields
+   the UI derives the layout itself.
 5. **Spoken answer**: an audio player (voice turns only).
 6. **Product cards**: image, title (linked to the live listing when there is one), price with its source
-   ("2020 catalog", or "live · was $19.99" when a live price replaced it), rating or "No rating", and one line with
-   age, materials and stock.
+   ("2020 catalog", or "live · was $19.99" when a live price replaced it), rating or "No rating", one line with
+   age and stock, and the agent's `highlights` (built in code from the listing's materials and age range).
 7. **Comparison table**: Product, Price, Rating, Material, Age, Source, Citation. Private document ids appear in the
    Citation column.
 8. **Sources**: links to the live listings used.
-9. **Safety notice**: replaces the answer when the input guard blocks a request.
+9. **Safety notice**: replaces the answer when the input guard blocks a request. Answers end with the agent's
+   `follow_up` question.
 10. **Evaluation page** (sidebar): E (lucylyx03)'s results from `eval/results/summary.json`, or the sample data
     under a banner, plus the active models and providers (never keys).
 

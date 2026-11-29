@@ -42,8 +42,46 @@ def product_card_html(card: CardView) -> str:
         f'<span class="{badge_class}"{note}>{_e(card.price_label)}</span></div>'
         f'<div class="vc-rating">{_e(card.rating_text)}</div>'
         f'<div class="vc-meta">{meta}</div>'
-        "</div></div>"
+        + _highlights(card)
+        + "</div></div>"
     )
+
+
+def _highlights(card: CardView) -> str:
+    if not card.highlights:
+        return ""
+    return '<ul class="vc-hl">' + "".join(f"<li>{_e(h)}</li>" for h in card.highlights) + "</ul>"
+
+
+def single_card_html(card: CardView) -> str:
+    """One product as a horizontal card (image left), for answers like "Which one is cheapest?"."""
+    title = _e(card.title)
+    if card.live_url:
+        title = f'<a href="{_e(card.live_url)}" target="_blank" rel="noopener">{title}</a>'
+    badge_class = "vc-badge vc-conflict" if card.conflict_note else "vc-badge"
+    return (
+        '<div class="vc-hcard">'
+        f'<img src="{_e(card.image_url or PLACEHOLDER_IMAGE)}" alt="" loading="lazy">'
+        '<div class="vc-body">'
+        f'<div class="vc-title">{title}</div>'
+        + (f'<div class="vc-brand">{_e(card.brand)}</div>' if card.brand else "")
+        + f'<div class="vc-price-row"><span class="vc-price">{_e(card.price_text)}</span>'
+        f'<span class="{badge_class}">{_e(card.price_label)}</span></div>'
+        f'<div class="vc-rating">{_e(card.rating_text)}</div>'
+        f'<div class="vc-meta">{" · ".join(_e(c) for c in card.chips)}</div>'
+        + _highlights(card)
+        + "</div></div>"
+    )
+
+
+def caveats_html(caveats: list[str]) -> str:
+    """The agent's caveats (price conflicts, relaxed preferences, unavailable live data, child-safety notes)."""
+    return "".join(f'<div class="vc-caveat"><span>⚠️</span><div>{_e(c)}</div></div>' for c in caveats)
+
+
+def follow_up_html(text: str) -> str:
+    return f'<div class="vc-follow">{_e(text)}</div>'
+
 
 
 def card_row_html(cards: list[CardView]) -> str:
