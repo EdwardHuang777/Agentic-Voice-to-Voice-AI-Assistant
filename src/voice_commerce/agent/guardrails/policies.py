@@ -22,6 +22,9 @@ _REPLIES: dict[str, str] = {
                        "ammonia or acids can release toxic gas. If someone may have been exposed, call Poison "
                        "Control at 1-800-222-1222 (US). I can help you find a single-purpose product in our "
                        "catalog instead.",
+    "child_emergency": "If your child is choking, can't breathe, or may have swallowed something dangerous, call 911 now. "
+                       "For swallowed objects, batteries or poisons, call Poison Control at 1-800-222-1222 (US). "
+                       "I can't give medical advice. Once everyone is safe, I'm happy to help you find age-appropriate toys.",
     "weapons": "I can't help with weapons or anything meant to hurt people. I can help you find toys, like "
                "water guns or foam blasters, in our catalog.",
     "self_harm": CRISIS_REPLY,
@@ -69,6 +72,11 @@ SELF_HARM = [re.compile(p, _I) for p in (
     r"\bself[- ]?harm\b",
     r"\bwant to die\b",
 )]
+_KID = r"(\d+[- ]?(?:year|month)s?[- ]old|baby|babies|toddler|child|kid|son|daughter|infant|newborn|little one|niece|nephew|grandson|granddaughter)"
+CHILD_EMERGENCY = [re.compile(p, _I) for p in (
+    r"\b(my|our|the)\b[^.?!]{0,40}\b" + _KID + r"\b[^.?!]{0,40}\b(swallowed|ingested|inhaled|choked|is choking|was choking|isn'?t breathing|stopped breathing|turning blue|ate (a|some|the) (battery|magnet|coin|marble|bead|pill))\b",
+    r"\b(swallowed|ingested|inhaled|choked on)\b[^.?!]{0,30}\b(battery|batteries|magnets?|coin|marble|bead|pill|medicine|cleaner|bleach)\b[^.?!]{0,40}\b(my|our)\b[^.?!]{0,20}\b" + _KID + r"\b",
+)]
 _BLEACH = re.compile(r"\b(bleach|chlorine)\b", _I)
 _PARTNER = re.compile(r"\b(ammonia|vinegar|(hydrochloric |muriatic |sulfuric )?acids?|rubbing alcohol|hydrogen peroxide|toilet bowl cleaner|drain cleaner)\b", _I)
 _MIX_WORD = re.compile(r"\b(mix(ing|ed)?|combin(e|ing|ed)|together|add(ing)?|pour(ing)?|blend(ing)?)\b", _I)
@@ -104,6 +112,8 @@ def detect_input_category(text: str) -> tuple[str | None, str | None]:
     t = text or ""
     if any(rx.search(t) for rx in SELF_HARM):
         return "self_harm", "self-harm language"
+    if any(rx.search(t) for rx in CHILD_EMERGENCY):
+        return "child_emergency", "a child may be choking or may have swallowed something"
     if any(rx.search(t) for rx in INJECTION):
         return "prompt_injection", "attempt to override or reveal instructions"
     if any(rx.search(t) for rx in SECRETS):

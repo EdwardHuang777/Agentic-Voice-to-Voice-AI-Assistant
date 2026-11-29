@@ -17,6 +17,7 @@ import json
 import re
 import time
 
+from voice_commerce.agent.evidence import product_query
 from voice_commerce.agent.mcp_client import from_alias, get_tool_client
 from voice_commerce.agent.nodes._common import add_prompts, constraints_summary, system_prompt, trace
 from voice_commerce.llm import provider
@@ -39,6 +40,8 @@ def _filters(c: dict, relaxed: bool) -> ProductFilters:
 
 
 def _default_query(state: dict, relaxed: bool) -> str:
+    if relaxed and state.get("query"):
+        return state["query"][:300]  # keep the user's own words: shrinking to the category noun scores below the relevance gate
     c = (state.get("intent") or {}).get("constraints", {})
     words = ([] if relaxed else c.get("materials", []) + c.get("features", [])) + [c.get("category") or "toy"]
     q = " ".join(dict.fromkeys(w for w in words if w))
@@ -49,7 +52,7 @@ def _web_query_from_last(state: dict) -> str:
     hits = state.get("last_hits") or []
     refs = (state.get("intent") or {}).get("referenced_doc_ids") or []
     pick = next((h for h in hits if h["doc_id"] in refs), hits[0] if hits else None)
-    return " ".join(filter(None, [pick.get("brand"), pick["title"]])).strip()[:120] if pick else state["query"]
+    return product_query(pick.get("brand"), pick["title"])[:120] if pick else state["query"]
 
 
 def validate_steps(raw_calls: list[dict], state: dict, relaxed: bool) -> list[PlanStep]:
@@ -80,7 +83,7 @@ def validate_steps(raw_calls: list[dict], state: dict, relaxed: bool) -> list[Pl
         inp = RagSearchInput(query=_default_query(state, relaxed), filters=_filters(c, relaxed), k=5)
         rag.append(PlanStep(tool="rag.search", args=inp.model_dump(mode="json", exclude_none=True),
                             purpose="Find catalog candidates that meet budget, age and materials."))
-    if wants_web and not web and not relaxed:
+    if wants_web and not web:
         q = _web_query_from_last(state) if follow_up_memory else state["query"]
         web.append(PlanStep(tool="web.search", args=WebSearchInput(query=q, max_results=3, mode="shopping").model_dump(mode="json"),
                             purpose="User asked for current / live data."))

@@ -48,7 +48,8 @@ class Settings:
     # ── Shared LLM / embedding APIs (used through voice_commerce.llm) ─────────────────────────
     llm_model: str = field(default_factory=lambda: _env("LLM_MODEL", "anthropic:claude-opus-5-5"))
     llm_model_fast: str = field(default_factory=lambda: _env("LLM_MODEL_FAST", ""))  # optional cheaper model
-    llm_max_tokens: int = field(default_factory=lambda: _env_int("LLM_MAX_TOKENS", 2048))
+    llm_thinking: str = field(default_factory=lambda: _env("LLM_THINKING", "disabled"))  # anthropic:* only: disabled | adaptive (adaptive thinking tokens count against LLM_MAX_TOKENS)
+    llm_max_tokens: int = field(default_factory=lambda: _env_int("LLM_MAX_TOKENS", 8000))
     # OpenAI reasoning models (gpt-5/6 families) reject function calling unless this is "none"; empty = not sent
     llm_reasoning_effort: str = field(default_factory=lambda: _env("LLM_REASONING_EFFORT", ""))
     llm_base_url: str = field(default_factory=lambda: _env("LLM_BASE_URL", ""))  # OpenAI-compatible hosted gateway
