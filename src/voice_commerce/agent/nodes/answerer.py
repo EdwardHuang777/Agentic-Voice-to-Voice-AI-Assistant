@@ -102,8 +102,9 @@ def no_results_answer(state: dict) -> str:
 
 def build_outputs(state: dict, evidence: list[dict], draft: AnswerDraft) -> tuple[list[dict], list[dict]]:
     """Recommendation rows + citations, built from evidence (prices never come from LLM text)."""
-    order = {p.doc_id: i for i, p in enumerate(draft.picks) if any(h["doc_id"] == p.doc_id for h in evidence)}
-    ranked = sorted(evidence, key=lambda h: order.get(h["doc_id"], 99))[:3]
+    by_doc = {h["doc_id"]: h for h in evidence}
+    picked = list(dict.fromkeys(p.doc_id for p in draft.picks if p.doc_id in by_doc))  # the answer's own picks, in its order
+    ranked = [by_doc[d] for d in picked][:3] or evidence[:3]  # no valid picks -> fall back to the evidence order
     whys = {p.doc_id: p.why for p in draft.picks}
     web_by_cite = {w["cite_id"]: w for w in state.get("web_results", [])}
     recs = []

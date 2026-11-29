@@ -49,6 +49,8 @@ class Settings:
     llm_model: str = field(default_factory=lambda: _env("LLM_MODEL", "anthropic:claude-opus-5-5"))
     llm_model_fast: str = field(default_factory=lambda: _env("LLM_MODEL_FAST", ""))  # optional cheaper model
     llm_max_tokens: int = field(default_factory=lambda: _env_int("LLM_MAX_TOKENS", 2048))
+    # OpenAI reasoning models (gpt-5/6 families) reject function calling unless this is "none"; empty = not sent
+    llm_reasoning_effort: str = field(default_factory=lambda: _env("LLM_REASONING_EFFORT", ""))
     llm_base_url: str = field(default_factory=lambda: _env("LLM_BASE_URL", ""))  # OpenAI-compatible hosted gateway
     embedding_model: str = field(default_factory=lambda: _env("EMBEDDING_MODEL", "openai:text-embedding-3-small"))
 

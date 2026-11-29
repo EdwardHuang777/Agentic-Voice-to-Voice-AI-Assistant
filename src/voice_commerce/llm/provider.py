@@ -36,6 +36,8 @@ def get_chat_model(role: str = "default"):
 
     model = settings.llm_model_fast if role == "fast" and settings.llm_model_fast else settings.llm_model
     kwargs = {"max_tokens": settings.llm_max_tokens}
+    if settings.llm_reasoning_effort and model.startswith("openai:"):
+        kwargs["reasoning_effort"] = settings.llm_reasoning_effort
     if settings.llm_base_url:
         kwargs["base_url"] = settings.llm_base_url
     return init_chat_model(model, **kwargs)
