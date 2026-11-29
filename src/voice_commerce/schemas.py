@@ -251,8 +251,13 @@ class Recommendation(BaseModel):
     price_per_oz: float | None = None
     price_per_piece: float | None = None
     rating: float | None = None
+    rating_count: int | None = Field(None, description="Number of ratings behind `rating` (Amazon Reviews 2023).")
     materials: list[str] = Field(default_factory=list)
     age_range: str | None = None
+    highlights: list[str] = Field(
+        default_factory=list,
+        description="1-2 short phrases for the card, built in code from materials / age_range (never LLM text).",
+    )
     why: str = Field("", description="One-sentence reason grounded in the evidence.")
     citations: list[str] = Field(default_factory=list, description="cite_ids backing this row.")
     conflict_note: str | None = None
@@ -308,6 +313,18 @@ class AgentResult(BaseModel):
     prompts_used: list[str] = Field(default_factory=list, description="Prompt files used this turn, e.g. ['router.md@3f2a1c'].")
     model: str = Field("", description="LLM that ran this turn, e.g. 'anthropic:claude-opus-5-5'.")
     total_latency_ms: float = 0.0
+    # Presentation fields (optional; answer_text and spoken_summary stay the full answer).
+    display: Literal["products", "single_product", "comparison", "text", "safety"] | None = Field(
+        None, description="Layout for this turn, chosen in code. None = UI decides."
+    )
+    answer_lead: str = Field(
+        "", description="1-2 sentences above the cards; cites every recommended doc id. Empty = UI shows answer_text."
+    )
+    caveats: list[str] = Field(
+        default_factory=list,
+        description="Short notes built in code: price conflicts, relaxed preferences, live data unavailable, child-safety warnings.",
+    )
+    follow_up: str = Field("", description="Closing question; same as the end of spoken_summary.")
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════

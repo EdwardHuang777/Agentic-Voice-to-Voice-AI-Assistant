@@ -65,6 +65,19 @@ Every node appends a readable `TraceEvent` (for example `product_search; budget�
 ## Conversation memory (multi-turn)
 
 `finalize` stores the recommended `ProductHit`s (`last_hits`) and `Recommendation`s of the turn, plus a `history` entry. On the next turn the router sees them. A `follow_up` such as "Which one is cheapest?" is planned with **no tool calls** and answered from `last_hits`; "…and what's the current price?" makes one `web.search` for the referenced product and reconciles it. A new `session_id` starts a clean conversation.
+A follow-up answered from memory (no new `rag.search`) does not overwrite the memory, so "…current price?" followed by "Which one is cheapest?" still compares the products of the first turn.
+
+## Presentation fields (for the UI)
+
+`AgentResult` carries optional fields so the UI does not have to restate the answer in three places. `answer_text` and `spoken_summary` stay the full answer.
+
+| Field | Made by | Notes |
+|---|---|---|
+| `display` | code (`finalize.choose_display`) | `safety` (blocked), `text` (no recommendations), `single_product`, `comparison` (intent `product_comparison`), `products` |
+| `answer_lead`, `follow_up` | LLM (`prompts/answerer.md`); template fallback fills them | The lead is checked like `answer_text`: cited ids exist, every recommendation is cited in text or lead, `$` amounts and ratings must be in the evidence; the LLM grounding check and the output guard read it too |
+| `caveats` | code (`finalize.build_caveats`) | price conflict notes, relaxed preferences, live prices unavailable, child-safety warnings |
+| `Recommendation.highlights` | code (`answerer.highlights_for`) | up to 2 phrases from `materials` / `age_range`; never LLM text, so nothing can be invented |
+| `Recommendation.rating_count` | code | passed through from `ProductHit` |
 
 ## Model-agnostic LLM configuration
 

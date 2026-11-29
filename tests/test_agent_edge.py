@@ -94,7 +94,7 @@ def test_memory_survives_a_blocked_and_an_out_of_scope_turn():
     assert run_agent("Can I mix bleach and ammonia?", s).safety[0].action == "block"
     assert run_agent("do you sell stainless steel cleaner?", s).intent.task == "out_of_scope"
     r = run_agent("Which one is cheapest?", s)
-    assert r.tool_calls == [] and {x.doc_id for x in r.recommendations} == {x.doc_id for x in first.recommendations}
+    assert r.tool_calls == [] and [x.doc_id for x in r.recommendations] == ["amz-e2eef537deb7"] and {x.doc_id for x in first.recommendations} >= {"amz-e2eef537deb7"}  # the cheapest of the first turn
 
 
 def test_third_turn_live_price_after_cheapest():
@@ -110,8 +110,8 @@ def test_concurrent_sessions_do_not_mix_memory():
     run_agent(DEMO, a)
     run_agent("a wooden toy under $15 for a 3 year old", b)
 
-    def follow(s):
-        return len(run_agent("Which one is cheapest?", s).recommendations)
+    def follow(s):  # a price follow-up keeps every remembered product (unlike "cheapest", which narrows to one)
+        return len(run_agent("and what's the current price?", s).recommendations)
 
     with ThreadPoolExecutor(max_workers=8) as ex:
         counts = list(ex.map(follow, [a, b] * 6))

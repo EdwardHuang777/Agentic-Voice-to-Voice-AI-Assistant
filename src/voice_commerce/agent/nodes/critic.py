@@ -19,6 +19,7 @@ from voice_commerce.agent.nodes._common import MAX_SPOKEN_WORDS, add_prompts, sy
 from voice_commerce.agent.nodes.answerer import (
     CITE,
     build_outputs,
+    draft_update,
     evidence_blob,
     select_evidence,
     template_answer,
@@ -29,6 +30,7 @@ from voice_commerce.schemas import CriticReport
 
 log = get_logger(__name__)
 _AMOUNT = re.compile(r"\$\s?(\d[\d,]*(?:\.\d+)?)")
+_RATING_NUM = re.compile(r"\b(\d(?:\.\d)?)\s*(?:/\s*5|out of 5|stars?)\b", re.IGNORECASE)
 _RATING = re.compile(r"\b\d(?:\.\d)?\s*(?:/\s*5|out of 5|stars?)\b|★|\brated\s+\d", re.IGNORECASE)
 
 
@@ -50,20 +52,22 @@ def _allowed_amounts(state: dict, evidence: list[dict]) -> list[float]:
 
 
 def deterministic_checks(state: dict, evidence: list[dict]) -> dict[str, list[str]]:
+    lead = state.get("answer_lead", "")
     text, spoken = state.get("answer_text", ""), state.get("spoken_summary", "")
+    shown = f"{text}\n{lead}"  # the lead is on screen too: same checks
     recs = state.get("recommendations", [])
     c = ((state.get("intent") or {}).get("constraints") or {})
     known_ids = {h["doc_id"] for h in evidence} | {w["cite_id"] for w in state.get("web_results", [])}
     out: dict[str, list[str]] = {"unsupported": [], "missing": [], "violations": []}
 
-    for cid in dict.fromkeys(CITE.findall(text)):
+    for cid in dict.fromkeys(CITE.findall(shown)):
         if cid not in known_ids:
             out["unsupported"].append(f"cites unknown id [{cid}]")
     for r in recs:
-        if f"[{r['doc_id']}]" not in text:
+        if f"[{r['doc_id']}]" not in shown:
             out["missing"].append(r["doc_id"])
     allowed = _allowed_amounts(state, evidence)
-    for src, label in ((text, "answer"), (spoken, "spoken summary")):
+    for src, label in ((text, "answer"), (lead, "answer lead"), (spoken, "spoken summary")):
         for m in _AMOUNT.findall(src):
             amt = float(m.replace(",", ""))
             if not any(abs(amt - a) <= 0.011 for a in allowed):
@@ -74,8 +78,12 @@ def deterministic_checks(state: dict, evidence: list[dict]) -> dict[str, list[st
             out["violations"].append(f"{r['doc_id']} costs {r.get('price')} > budget ${mx:g}")
         if not age_ok(r.get("age_range"), c.get("child_age_years")):
             out["violations"].append(f"{r['doc_id']} age range '{r.get('age_range')}' excludes the child's age {c.get('child_age_years')}")
-    if _RATING.search(text + " " + spoken) and not any(h.get("rating") is not None for h in evidence):
-        out["unsupported"].append("mentions a rating, but the catalog has none for these products")
+    if _RATING.search(shown + " " + spoken) and not any(h.get("rating") is not None for h in evidence):
+        out["unsupported"].append("mentions a rating, but none of these products has one in the evidence")
+    have = [float(h["rating"]) for h in evidence if h.get("rating") is not None]
+    for m in _RATING_NUM.findall(shown + " " + spoken):
+        if have and not any(abs(float(m) - r) <= 0.051 for r in have):
+            out["unsupported"].append(f"states a {m}-star rating that is not in the evidence")
     if len(spoken.split()) > MAX_SPOKEN_WORDS:
         out["violations"].append(f"spoken summary has {len(spoken.split())} words (> {MAX_SPOKEN_WORDS})")
     if re.search(r"https?://|amz-|\[W\d", spoken):
@@ -96,7 +104,7 @@ def critic_node(state: dict) -> dict:
         try:
             prompt, ids = system_prompt("critic")
             user = (f"<untrusted_tool_results>\n{json.dumps({'catalog_products': evidence_blob(state, evidence), 'live_listings': state.get('web_results', [])}, ensure_ascii=False)}\n</untrusted_tool_results>\n"
-                    f"<answer>\n{state['answer_text']}\n</answer>")
+                    f"<answer>\n{state['answer_text']}\n</answer>\n<answer_lead>\n{state.get('answer_lead', '')}\n</answer_lead>")
             llm = provider.structured(LLMCheck, prompt, user, "fast", node="critic", prompt_id=ids[-1])
             chk["unsupported"] += llm.unsupported_claims if not llm.grounded else []
             notes = llm.notes or "LLM grounding check passed"
@@ -115,7 +123,7 @@ def critic_node(state: dict) -> dict:
     else:
         draft = template_answer(state, evidence)
         recs, cites = build_outputs(state, evidence, draft)
-        update |= {"answer_text": draft.answer_text, "spoken_summary": draft.spoken_summary, "recommendations": recs, "citations": cites, "draft": draft.model_dump(mode="json"), "feedback": ""}
+        update |= draft_update(draft, recs, cites) | {"feedback": ""}
         rep = CriticReport(verdict="fail", grounded=False, unsupported_claims=chk["unsupported"], missing_citations=chk["missing"],
                            constraint_violations=chk["violations"], notes="still failing after one revision; replaced by the template answer built from catalog fields")
         summary = "fail after revision; template answer used"
