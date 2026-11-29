@@ -112,13 +112,19 @@ def assistant_page() -> None:
     if state.pending:
         kind, payload = state.pending
         with st.chat_message("user"):
-            st.markdown("🎙 Voice message" if kind == "voice" else view.md_text(payload))
+            heard = st.empty()
+            heard.markdown("🎙 Voice message" if kind == "voice" else view.md_text(payload))
         with st.chat_message("assistant"):
-            # Voice in, voice out; typed in, text out (as in ChatGPT). No Streamlit call between the pipeline
-            # returning and the turn being stored (see turns.py).
-            with st.spinner("Thinking…"):
-                commit_turn(state, run_voice_turn if kind == "voice" else run_text_turn, payload,
-                            speak=kind == "voice")
+            status = st.empty()
+            # The transcript replaces "Voice message" as soon as ASR returns, and the line below names the stage
+            # that is running. Voice in, voice out; typed in, text out (as in ChatGPT). No Streamlit call between
+            # the pipeline returning and the turn being stored (see turns.py).
+            callbacks = {"on_stage": lambda stage: status.html(cards.progress_html(stage))}
+            if kind == "voice":
+                callbacks["on_transcript"] = lambda t: heard.markdown(view.md_text(t.text))
+            status.html(cards.progress_html("asr" if kind == "voice" else "agent"))
+            commit_turn(state, run_voice_turn if kind == "voice" else run_text_turn, payload,
+                        speak=kind == "voice", **callbacks)
         st.rerun()
 
 

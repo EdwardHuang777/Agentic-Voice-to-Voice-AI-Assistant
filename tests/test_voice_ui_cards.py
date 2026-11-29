@@ -130,3 +130,13 @@ def test_caveats_and_follow_up_are_escaped():
     assert 'class="vc-caveat"' in html and "&lt;b&gt;15%&lt;/b&gt;" in html
     assert cards.caveats_html([]) == ""
     assert cards.follow_up_html("Want the <cheapest>?") == '<div class="vc-follow">Want the &lt;cheapest&gt;?</div>'
+
+
+def test_progress_line_names_the_running_stage():
+    html = cards.progress_html("agent")
+    assert 'class="vc-progress"' in html and "Searching and writing the answer" in html
+    assert "Transcribing" in cards.progress_html("asr") and "spoken answer" in cards.progress_html("tts")
+
+
+def test_progress_line_for_an_unknown_stage_still_says_working():
+    assert "Working" in cards.progress_html("something-new")

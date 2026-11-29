@@ -78,6 +78,12 @@
 /* ── caveats and follow-up ── */
 .vc-caveat { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--vc-text-2);
   background: var(--vc-pill); border-radius: 12px; padding: 8px 12px; margin: 2px 0 8px; }
+.vc-progress { margin: 0 0 6px; font-size: 14px; color: var(--vc-muted);
+  background: linear-gradient(90deg, var(--vc-muted) 0%, var(--vc-text) 50%, var(--vc-muted) 100%);
+  background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  animation: vc-shimmer 1.6s linear infinite; }
+@keyframes vc-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .vc-progress { animation: none; -webkit-text-fill-color: currentColor; } }
 .vc-follow { font-size: 15px; color: var(--vc-text); margin: 6px 0 2px; }
 
 /* ── comparison table (ChatGPT-style: no grid, thin row rules) ── */

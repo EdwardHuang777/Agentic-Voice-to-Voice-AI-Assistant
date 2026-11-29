@@ -83,6 +83,14 @@ def follow_up_html(text: str) -> str:
     return f'<div class="vc-follow">{_e(text)}</div>'
 
 
+_STAGE_TEXT = {"asr": "Transcribing", "agent": "Searching and writing the answer", "tts": "Preparing the spoken answer"}
+
+
+def progress_html(stage: str) -> str:
+    """The muted line shown while a turn runs, one per pipeline stage (`on_stage`)."""
+    return f'<div class="vc-progress">{_e(_STAGE_TEXT.get(stage, "Working"))}…</div>'
+
+
 
 def card_row_html(cards: list[CardView]) -> str:
     return '<div class="vc-cards">' + "".join(product_card_html(c) for c in sorted(cards, key=lambda c: c.rank)) + "</div>"
