@@ -173,3 +173,14 @@ spacing, system font.
 
 Exact CSS, colours and spacing; icons; component function signatures; how the status box is worded; the
 placeholder image.
+
+## Layout revision (2026-11-28, approved by the user after seeing the first version)
+
+ChatGPT / Claude conventions: one composer pinned to the bottom centre (`st.chat_input` with `accept_audio=True` for
+the 🎙 button and `accept_file=True` for attaching a clip; ✕ cancels a recording, ✓ sends it), a centred
+conversation, "Agent steps" as a collapsible block at the top of each answer (open for the newest turn) instead of a
+right-hand panel, and Evaluation as a separate page in the sidebar navigation instead of a tab. The separate
+`st.audio_input` and `st.file_uploader` widgets are gone; because `st.chat_input` hands over each submission once,
+the audio dedupe (`should_process_audio`) is no longer needed. A submission is kept in `state["pending"]` until it
+is stored as a turn, so a click during the 5–8 s wait cannot lose it. Not done (user's decision): live transcript
+preview while speaking, and editing the transcript before sending.

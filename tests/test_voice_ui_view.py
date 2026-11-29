@@ -118,22 +118,6 @@ def test_table_rows_and_source_rows_match_recommendations_and_citations():
     assert web["url"] and web["domain"] == "shop.example.com"
 
 
-def test_should_process_audio_only_once_per_recording():
-    assert view.should_process_audio(None, None) == (False, None)
-    assert view.should_process_audio(b"", None) == (False, None)
-    ok, d = view.should_process_audio(b"RIFF-one", None)
-    assert ok and len(d) == 64
-    assert view.should_process_audio(b"RIFF-one", d) == (False, d)
-    ok2, d2 = view.should_process_audio(b"RIFF-two", d)
-    assert ok2 and d2 != d
-
-
-def test_clearing_the_widget_resets_so_the_same_clip_can_be_sent_again():
-    ok, d = view.should_process_audio(b"RIFF-one", None)
-    assert view.should_process_audio(None, d) == (False, None)
-    assert view.should_process_audio(b"RIFF-one", None) == (True, d)
-
-
 def test_rating_count_only_shown_next_to_its_own_rating():
     hit = ProductHit(**{**HITS[0], "rating": 2.1, "rating_count": 10})
     idx = {hit.doc_id: hit}

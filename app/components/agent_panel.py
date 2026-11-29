@@ -1,4 +1,4 @@
-"""Right-hand "what the agent did" panel for one turn. Owner: D (T0MYYY)."""
+"""What the agent did in one turn, shown inside the answer's "Agent steps" expander. Owner: D (T0MYYY)."""
 from __future__ import annotations
 
 import json
@@ -30,11 +30,13 @@ def timeline_markdown(trace: list[TraceEvent]) -> str:
     return "  \n".join(lines)
 
 
-def render_agent_panel(turn: VoiceTurn | None, show_debug: bool) -> None:
-    st.markdown("#### Agent steps")
-    if turn is None:
-        st.caption("Ask a question to see each step the agent takes, the tools it calls and how long it all takes.")
-        return
+def steps_label(turn: VoiceTurn) -> str:
+    total = turn.asr_latency_ms + turn.agent_latency_ms + turn.tts_latency_ms
+    return f"Agent steps · {_ms(total)}"
+
+
+def render_agent_steps(turn: VoiceTurn, show_debug: bool) -> None:
+    """Body of the "Agent steps" expander. No expanders inside (Streamlit forbids nesting them)."""
     r = turn.result
 
     asr = _ms(turn.asr_latency_ms) if turn.transcript.backend != "typed" else "typed"
@@ -67,12 +69,12 @@ def render_agent_panel(turn: VoiceTurn | None, show_debug: bool) -> None:
             st.caption(md_text(r.critic.notes))
 
     if r.intent:
-        with st.expander("Intent"):
-            st.json(r.intent.model_dump(mode="json"))
+        st.caption("Intent")
+        st.json(r.intent.model_dump(mode="json"), expanded=False)
     if r.plan:
-        with st.expander("Plan"):
-            st.json(r.plan.model_dump(mode="json"))
+        st.caption("Plan")
+        st.json(r.plan.model_dump(mode="json"), expanded=False)
     if show_debug:
-        with st.expander("Raw result (debug)"):
-            st.json(r.model_dump(mode="json"))
+        st.caption("Raw result (debug)")
+        st.json(r.model_dump(mode="json"), expanded=False)
     st.caption(f"{r.model or 'model n/a'} · run {r.run_id} · {_ms(r.total_latency_ms)} total")

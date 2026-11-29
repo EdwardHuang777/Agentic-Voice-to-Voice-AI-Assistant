@@ -39,10 +39,15 @@ def all_text(at: AppTest) -> str:
     return "\n".join(parts)
 
 
-def test_page_loads_with_tabs_and_no_turns(fixture_agent):
+def test_page_loads_with_one_composer_and_no_turns(fixture_agent):
     at = start()
-    assert [t.label for t in at.tabs] == ["Assistant", "Evaluation"]
-    assert len(at.chat_message) == 0
+    assert len(at.chat_input) == 1 and len(at.chat_message) == 0
+    assert len(at.tabs) == 0   # evaluation is its own page now, not a tab
+
+
+def test_agent_steps_sit_inside_the_answer(fixture_agent):
+    at = ask(start(), "wooden toy")
+    assert any(e.label.startswith("Agent steps") for e in at.expander)
 
 
 def test_typed_question_renders_cards_and_agent_panel(fixture_agent):
@@ -85,6 +90,8 @@ def test_config_panel_never_shows_keys(fixture_agent, monkeypatch):
     assert "LLM" in "\n".join(str(c.value) for c in [*at.sidebar.caption, *at.sidebar.markdown])
 
 
-def test_evaluation_tab_shows_sample_banner(fixture_agent):
-    at = start()
-    assert any("Sample data" in str(i.value) for i in at.info)
+def test_evaluation_page_shows_sample_banner():
+    at = AppTest.from_string(
+        "from app.components.eval_tab import render_eval_tab\nrender_eval_tab()", default_timeout=30)
+    at.run()
+    assert not at.exception and any("Sample data" in str(i.value) for i in at.info)

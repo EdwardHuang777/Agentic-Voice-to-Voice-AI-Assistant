@@ -5,7 +5,6 @@ by doc_id). Missing data is shown as missing ("Price unavailable", "No rating"),
 """
 from __future__ import annotations
 
-import hashlib
 import re
 from dataclasses import dataclass
 from typing import Literal
@@ -161,11 +160,3 @@ def source_rows(result: AgentResult, index: dict[str, ProductHit]) -> list[dict]
             "snippet": (hit.features_snippet if hit else "") if c.kind == "private" else _web_snippet(result, c.url),
         })
     return rows
-
-
-def should_process_audio(data: bytes | None, last_digest: str | None) -> tuple[bool, str | None]:
-    """Streamlit keeps a recording in the widget across reruns: only a new, non-empty one is processed."""
-    if not data:
-        return False, None   # widget cleared: the same clip may be sent again later
-    digest = hashlib.sha256(data).hexdigest()
-    return digest != last_digest, digest
