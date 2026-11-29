@@ -15,5 +15,5 @@ from voice_commerce.schemas import SafetyDecision
 
 
 def check_output(answer_text: str, spoken_summary: str, evidence: list[dict[str, Any]]) -> SafetyDecision:
-    # TODO(E)
+    # TODO(C)
     return SafetyDecision(stage="output", action="allow", provider="stub")

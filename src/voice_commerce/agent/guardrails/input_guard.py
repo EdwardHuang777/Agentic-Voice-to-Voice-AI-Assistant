@@ -11,5 +11,5 @@ from voice_commerce.schemas import SafetyDecision
 
 
 def check_input(text: str) -> SafetyDecision:
-    # TODO(E): real checks. Pass-through stub so C can wire the node now.
+    # TODO(C): real checks. Pass-through stub so the input_guard node can be wired now.
     return SafetyDecision(stage="input", action="allow", provider="stub")

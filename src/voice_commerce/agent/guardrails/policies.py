@@ -9,5 +9,5 @@ from __future__ import annotations
 
 
 def safe_reply(category: str | None) -> str:
-    # TODO(E): category-specific replies (chemical_mixing, self_harm, prompt_injection, off_topic, ...)
+    # TODO(C): category-specific replies (chemical_mixing, self_harm, prompt_injection, off_topic, ...)
     return "Sorry, I can't help with that. I can help you find and compare products in our catalog."
