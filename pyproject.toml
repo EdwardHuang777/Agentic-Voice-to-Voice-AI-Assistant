@@ -40,7 +40,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff"]
+dev = ["pytest", "ruff", "ipykernel"]  # ipykernel: run notebooks/ in the project env
 rerank = ["cohere"]
 gemini = ["langchain-google-genai"]
 

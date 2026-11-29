@@ -1,12 +1,13 @@
 # Build / run entry points. Every target is a plain command, so Windows users can copy it.
 # Each target is written by the member in its comment (A: data/index build scripts, B: MCP server,
 # C: agent CLI, D: app, E: eval*). D keeps this file and the README run instructions consistent.
-PY ?= python
+# Runs inside the uv-locked .venv by default (no activation needed); override with `make PY=python`.
+PY ?= uv run python
 
 .PHONY: install data index mcp app agent eval eval-scenarios eval-retrieval test lint
 
-install:          ## editable install with dev tools
-	$(PY) -m pip install -e ".[dev]"
+install:          ## create/update .venv from uv.lock (all extras + dev tools)
+	uv sync --all-extras
 
 data:             ## raw CSV -> data/processed/products.parquet            (A)
 	$(PY) -m voice_commerce.data.preprocess
@@ -21,10 +22,10 @@ agent:            ## one text turn from the CLI: make agent Q="wooden toy under 
 	$(PY) -m voice_commerce.agent.runner "$(Q)"
 
 app:              ## Streamlit UI                                            (D)
-	streamlit run app/streamlit_app.py
+	$(PY) -m streamlit run app/streamlit_app.py
 
 eval:             ## ProofAgent run; see handoff_E.md for all flags          (E)
-	proof run eval/proofagent/agent.py --agent voice-commerce-assistant \
+	uv run proof run eval/proofagent/agent.py --agent voice-commerce-assistant \
 	  --agent-version $$(git rev-parse --short HEAD) --profile default_multi_turn \
 	  --context-dir eval/proofagent/context --extra-traps eval/proofagent/traps \
 	  --json eval/results/proofagent_latest.json --markdown eval/results/proofagent_latest.md
@@ -39,4 +40,4 @@ test:
 	$(PY) -m pytest -q
 
 lint:
-	ruff check src tests eval app
+	uv run ruff check src tests eval app
