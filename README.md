@@ -82,13 +82,13 @@ codes against the stub today, and when the owner replaces the body nothing chang
 
 There are no intermediate checkpoints: every member builds their part to its final state.
 
-| Member | GitHub | Role | Owns (everything internal to their part) | Rubric points it drives |
-|---|---|---|---|---|
-| **A** | `wwang0731` | Retrieval | Data cleaning, brand / materials / ingredients extraction, `price_per_oz` + `price_per_piece`, embeddings (API), Chroma + BM25 index, hybrid search + metadata filters, reranker (API), data preprocessing notebook, **index build scripts** (`make data`, `make index`), `docs/data_and_indexing.md` | Agentic RAG Quality (20) |
-| **B** | `EdwardHuang777` | MCP tool server | FastMCP server, both tools, LLM-facing tool descriptions, web-search API adapter (price / availability parsing), TTL cache, rate limit, request/response logging, domain restrictions, mock provider, **MCP build/run script** (`make mcp`), **MCP README** (`docs/mcp_server.md`) | MCP Server (15) |
-| **C** | `Leo37257` | Agent · integration lead | LangGraph graph + all nodes (router, planner, retriever, reconciler, answerer, critic), MCP client, **reconciliation**, **guardrails**, conversation memory, all prompts + **prompt disclosure**, `make agent`, `docs/architecture.md`, `docs/safety.md`; maintains the shared layer (`schemas.py`, `config.py`, `llm/`) | Functionality (25), Planning & Tool Use (10), Prompt Disclosure (5) |
-| **D** | `T0MYYY` | Voice, UI, docs, demo | ASR + TTS (APIs), voice pipeline, Streamlit app (mic, transcript, step log, comparison table, citations, TTS playback, eval tab), **README + setup instructions**, **`.env.example`**, `Makefile` consistency, `make app`, slide deck, demo script, backup video | Functionality (25), UI/UX (8), Presentation (7) |
-| **E** | `lucylyx03` | Evaluation | Retrieval golden set + ablation, ProofAgent config / traps / runs, scenario suite (incl. adversarial + fault injection), organizing the team's accent recordings, voice evaluation, scorecards v1 → v2, **failure analysis (≥ 2 cases)**, `make eval*`, `docs/evaluation.md` | ProofAgent Evaluation (10) |
+| Member | Role | Owns (everything internal to their part) | Rubric points it drives |
+|---|---|---|---|
+| **A** | Retrieval | Data cleaning, brand / materials / ingredients extraction, `price_per_oz` + `price_per_piece`, embeddings (API), Chroma + BM25 index, hybrid search + metadata filters, reranker (API), data preprocessing notebook, **index build scripts** (`make data`, `make index`), `docs/data_and_indexing.md` | Agentic RAG Quality (20) |
+| **B** | MCP tool server | FastMCP server, both tools, LLM-facing tool descriptions, web-search API adapter (price / availability parsing), TTL cache, rate limit, request/response logging, domain restrictions, mock provider, **MCP build/run script** (`make mcp`), **MCP README** (`docs/mcp_server.md`) | MCP Server (15) |
+| **C** | Agent · integration lead | LangGraph graph + all nodes (router, planner, retriever, reconciler, answerer, critic), MCP client, **reconciliation**, **guardrails**, conversation memory, all prompts + **prompt disclosure**, `make agent`, `docs/architecture.md`, `docs/safety.md`; maintains the shared layer (`schemas.py`, `config.py`, `llm/`) | Functionality (25), Planning & Tool Use (10), Prompt Disclosure (5) |
+| **D** | Voice, UI, docs, demo | ASR + TTS (APIs), voice pipeline, Streamlit app (mic, transcript, step log, comparison table, citations, TTS playback, eval tab), **README + setup instructions**, **`.env.example`**, `Makefile` consistency, `make app`, slide deck, demo script, backup video | Functionality (25), UI/UX (8), Presentation (7) |
+| **E** | Evaluation | Retrieval golden set + ablation, ProofAgent config / traps / runs, scenario suite (incl. adversarial + fault injection), organizing the team's accent recordings, voice evaluation, scorecards v1 → v2, **failure analysis (≥ 2 cases)**, `make eval*`, `docs/evaluation.md` | ProofAgent Evaluation (10) |
 
 Shared by everyone: 1–2 slides each (D assembles), and recording voice clips for E's eval set.
 
@@ -217,7 +217,7 @@ clone · every `docs/*.md` filled · no local model anywhere.
 
 ## 8. Decisions to make at kickoff
 
-1. ~~**Letters → people**, and add everyone as GitHub collaborators.~~ Done: see the GitHub column in §3.
+1. **Letters → people**, and add everyone as GitHub collaborators.
 2. **Catalog slice.** Recommended: Toys & Games + Baby Products, plus uncategorized rows that carry a
    manufacturer-recommended age (a "kids' store", 7,499 products). Alternative: index all 10k, with category as a filter.
 3. **API providers and keys:** the LLM (`LLM_MODEL`), embeddings (`EMBEDDING_MODEL`; Anthropic has none, so
