@@ -126,3 +126,9 @@ def test_should_process_audio_only_once_per_recording():
     assert view.should_process_audio(b"RIFF-one", d) == (False, d)
     ok2, d2 = view.should_process_audio(b"RIFF-two", d)
     assert ok2 and d2 != d
+
+
+def test_dollar_signs_are_escaped_so_markdown_does_not_render_math():
+    assert view.md_text("between $12 and $25") == "between \\$12 and \\$25"
+    assert view.answer_markdown("Now $22.99 [W1], was $19.99 [amz-e757234fce03].") == \
+        "Now \\$22.99 :blue-badge[W1], was \\$19.99 :gray-badge[amz-e757234fce03]."

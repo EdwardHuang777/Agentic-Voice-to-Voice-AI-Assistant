@@ -1,0 +1,67 @@
+"""Right-hand "what the agent did" panel for one turn. Owner: D (T0MYYY)."""
+from __future__ import annotations
+
+import json
+
+import streamlit as st
+
+from app.components.view import md_text
+from voice_commerce.schemas import VoiceTurn
+
+_ACTION_COLOR = {"allow": "green", "caution": "orange", "block": "red"}
+_VERDICT_COLOR = {"pass": "green", "revise": "orange", "fail": "red"}
+
+
+def _ms(value: float) -> str:
+    return f"{value / 1000:.1f} s" if value >= 1000 else f"{value:.0f} ms"
+
+
+def render_agent_panel(turn: VoiceTurn | None, show_debug: bool) -> None:
+    st.markdown("#### Agent steps")
+    if turn is None:
+        st.caption("Ask a question to see each step the agent takes, the tools it calls and how long it all takes.")
+        return
+    r = turn.result
+
+    asr = _ms(turn.asr_latency_ms) if turn.transcript.backend != "typed" else "typed"
+    tts = _ms(turn.tts_latency_ms) if turn.speech else "–"
+    st.markdown(f"**Latency** &nbsp; :gray-badge[ASR {asr}] :gray-badge[Agent {_ms(turn.agent_latency_ms)}] "
+                f":gray-badge[TTS {tts}]", unsafe_allow_html=True)
+
+    if r.trace:
+        slowest = max(r.trace, key=lambda e: e.latency_ms)
+        lines = [f"{'🐢' if ev is slowest and len(r.trace) > 1 else '✓'} **{ev.node}** · {_ms(ev.latency_ms)}"
+                 + (f"  \n<small>{md_text(ev.summary)}</small>" if ev.summary else "") for ev in r.trace]
+        with st.container(border=True):
+            st.markdown("  \n".join(lines), unsafe_allow_html=True)
+    else:
+        st.caption("No steps recorded for this turn.")
+
+    if r.tool_calls:
+        st.markdown("**Tool calls**")
+        st.dataframe([{
+            "tool": c.tool, "args": json.dumps(c.args, ensure_ascii=False)[:120], "latency": _ms(c.latency_ms),
+            "cached": "yes" if c.cached else "no", "results": c.result_count, "status": "ok" if c.ok else (c.error or "error"),
+        } for c in r.tool_calls], hide_index=True, use_container_width=True)
+
+    if r.safety:
+        st.markdown("**Safety**  \n" + "  \n".join(
+            f":{_ACTION_COLOR.get(d.action, 'gray')}-badge[{d.action}] {d.stage}"
+            + (f" · {d.category.replace('_', ' ')}" if d.category else "") for d in r.safety))
+
+    if r.critic:
+        st.markdown(f"**Critic** :{_VERDICT_COLOR.get(r.critic.verdict, 'gray')}-badge[{r.critic.verdict}]"
+                    + (" · grounded" if r.critic.grounded else " · not grounded"))
+        if r.critic.notes:
+            st.caption(md_text(r.critic.notes))
+
+    if r.intent:
+        with st.expander("Intent"):
+            st.json(r.intent.model_dump(mode="json"))
+    if r.plan:
+        with st.expander("Plan"):
+            st.json(r.plan.model_dump(mode="json"))
+    if show_debug:
+        with st.expander("Raw result (debug)"):
+            st.json(r.model_dump(mode="json"))
+    st.caption(f"{r.model or 'model n/a'} · run {r.run_id} · {_ms(r.total_latency_ms)} total")

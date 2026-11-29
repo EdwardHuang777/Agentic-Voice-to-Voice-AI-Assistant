@@ -115,12 +115,17 @@ def card_views(result: AgentResult, index: dict[str, ProductHit]) -> list[CardVi
     return cards
 
 
+def md_text(text: str) -> str:
+    """Escape `$` so Streamlit markdown shows prices instead of rendering `$12 ... $25` as math."""
+    return text.replace("$", "\\$")
+
+
 def answer_markdown(answer_text: str) -> str:
-    """Citation tokens become Streamlit badges: private doc ids grey, live web sources blue."""
+    """Citation tokens become Streamlit badges (private doc ids grey, live web sources blue); `$` escaped."""
     def badge(m: re.Match) -> str:
         token = m.group(1)
         return f":blue-badge[{token}]" if token.startswith("W") else f":gray-badge[{token}]"
-    return _CITATION.sub(badge, answer_text)
+    return _CITATION.sub(badge, md_text(answer_text))
 
 
 def table_rows(result: AgentResult, index: dict[str, ProductHit]) -> list[dict]:

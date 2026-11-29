@@ -60,7 +60,7 @@ def render_eval_tab(results_dir: Path = RESULTS_DIR, fixture: Path = SAMPLE) -> 
         with col:
             st.markdown(f"**{title}**")
             if data:
-                st.bar_chart(pd.DataFrame({"pass rate": data}), horizontal=True, y_label="", x_label="pass rate")
+                st.bar_chart(pd.DataFrame({"pass rate": data}), horizontal=True)
             else:
                 st.caption("No data.")
 

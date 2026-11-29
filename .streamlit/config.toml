@@ -1,0 +1,5 @@
+# Look of the Streamlit app (make app). Owner: D (T0MYYY). Only affects the UI.
+[theme]
+base = "light"
+primaryColor = "#10a37f"
+font = "sans serif"

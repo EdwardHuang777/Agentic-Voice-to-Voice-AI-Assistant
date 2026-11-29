@@ -1,12 +1,12 @@
 /* Styles for our own HTML (cards, pills, safety notice). Owner: D (T0MYYY). Streamlit widgets use .streamlit/config.toml. */
-.vc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin: 6px 0 4px; }
+.vc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; margin: 6px 0 4px; }
 .vc-card { position: relative; display: flex; flex-direction: column; background: #fff; border: 1px solid #e5e7eb;
   border-radius: 16px; overflow: hidden; box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 4px 14px rgba(16, 24, 40, .06);
   transition: box-shadow .15s ease, transform .15s ease; }
 .vc-card:hover { box-shadow: 0 2px 4px rgba(16, 24, 40, .06), 0 10px 24px rgba(16, 24, 40, .10); transform: translateY(-1px); }
 .vc-rank { position: absolute; top: 10px; left: 10px; background: rgba(17, 24, 39, .78); color: #fff; font-size: 12px;
   font-weight: 600; padding: 2px 8px; border-radius: 999px; }
-.vc-card-img { width: 100%; height: 150px; object-fit: contain; background: #f9fafb; padding: 10px; }
+.vc-card-img { width: 100%; height: 130px; object-fit: contain; background: #f9fafb; padding: 10px; }
 .vc-body { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; flex: 1; }
 .vc-title { font-weight: 600; font-size: 14.5px; line-height: 1.3; color: #111827; display: -webkit-box;
   -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

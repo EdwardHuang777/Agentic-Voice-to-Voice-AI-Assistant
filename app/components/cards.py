@@ -33,8 +33,8 @@ def product_card_html(card: CardView) -> str:
         '<div class="vc-body">',
         f'<div class="vc-title" title="{_e(card.title)}">{_e(card.title)}</div>',
         f'<div class="vc-brand">{_e(card.brand)}</div>' if card.brand else "",
-        f'<div class="vc-price-row"><span class="vc-price">{_e(card.price_text)}</span>'
-        f'<span class="{badge_class}">{_e(card.price_label)}</span></div>',
+        (f'<div class="vc-price-row"><span class="vc-price">{_e(card.price_text)}</span>'
+         f'<span class="{badge_class}">{_e(card.price_label)}</span></div>'),
         f'<div class="vc-note">{_e(card.conflict_note)}</div>' if card.conflict_note else "",
         f'<div class="vc-unit">{_e(card.unit_price_text)}</div>' if card.unit_price_text else "",
         f'<div class="vc-rating">{_e(card.rating_text)}</div>',
