@@ -1,8 +1,8 @@
-"""A's ONE exposed interface: hybrid product search over the private catalog. Owner: A.
+"""A (wwang0731)'s ONE exposed interface: hybrid product search over the private catalog. Owner: A (wwang0731).
 
     search_products(inp: RagSearchInput, *, mode=None, rerank=None) -> RagSearchOutput
 
-Consumers: B's `rag.search` MCP tool (the only production caller) and E's retrieval evaluation,
+Consumers: B (EdwardHuang777)'s `rag.search` MCP tool (the only production caller) and E (lucylyx03)'s retrieval evaluation,
 which uses the keyword-only overrides for its ablation (mode='vector' | 'bm25' | 'hybrid', rerank on/off).
 They default to settings.retrieval_mode / settings.reranker_model.
 

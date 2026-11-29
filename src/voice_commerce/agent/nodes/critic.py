@@ -1,4 +1,4 @@
-"""Critic node. Owner: C.
+"""Critic node. Owner: C (Leo37257).
 
 Deterministic checks first (every cited id exists, every recommendation is cited, every `$` amount matches
 the evidence, budget and age respected, no rating invented, spoken summary <= 40 words with no ids/URLs),

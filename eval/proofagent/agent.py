@@ -1,6 +1,6 @@
-"""ProofAgent entry point: `proof run eval/proofagent/agent.py ...`. Owner: E.
+"""ProofAgent entry point: `proof run eval/proofagent/agent.py ...`. Owner: E (lucylyx03).
 
-E consumes C's one interface, `run_agent(text, session_id)`. The harness (proofagent-harness 0.14)
+E (lucylyx03) consumes C (Leo37257)'s one interface, `run_agent(text, session_id)`. The harness (proofagent-harness 0.14)
 loads this file and calls `agent(prompt: str)` once per turn; it accepts a plain string or a
 `proofagent_harness.AgentResponse`. A module-level `reset()` clears conversation state between
 calibration probes and the adversarial campaign: here that just means starting a new session_id.

@@ -1,4 +1,4 @@
-"""Build the vector index (+ BM25 corpus) from products.parquet. Owner: A.
+"""Build the vector index (+ BM25 corpus) from products.parquet. Owner: A (wwang0731).
 
 Run:  python -m voice_commerce.retrieval.index        (or `make index`; writes to settings.index_dir)
 

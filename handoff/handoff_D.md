@@ -1,4 +1,4 @@
-# Handoff D: Voice (ASR/TTS APIs), UI · Docs + Demo Lead
+# Handoff D (T0MYYY): Voice (ASR/TTS APIs), UI · Docs + Demo Lead
 
 ## 0. Read first, in this order
 
@@ -10,8 +10,8 @@
 4. `src/voice_commerce/schemas.py`: you produce `Transcript`, `SpeechAudio`, `VoiceTurn`; you render `AgentResult` and `EvalSummary`.
 5. This file.
 
-> **Note for Claude Code:** you are working for member D. You consume exactly two things: C's
-> `run_agent()` and E's `eval/results/summary.json`. Both already exist as fixtures, so you never wait. Stay
+> **Note for Claude Code:** you are working for member D (T0MYYY). You consume exactly two things: C (Leo37257)'s
+> `run_agent()` and E (lucylyx03)'s `eval/results/summary.json`. Both already exist as fixtures, so you never wait. Stay
 > inside the paths in §3. For README / `.env.example` / `Makefile` you keep things consistent, but each member
 > writes their own settings and `make` targets.
 
@@ -33,15 +33,15 @@ turn: VoiceTurn = run_voice_turn(audio, session_id="abc", speak=True)   # audio:
 ```
 - Plus the Streamlit app itself, for end users.
 - **Stub status:** works end to end today: mock ASR (fixed transcript) → `run_agent` stub → mock TTS (0.5 s
-  silence WAV). E builds voice evaluation on it now. You replace the internals (`voice/asr.py`, `voice/tts.py`);
-  the signature stays. It must work headless (no Streamlit) because E calls it from scripts.
+  silence WAV). E (lucylyx03) builds voice evaluation on it now. You replace the internals (`voice/asr.py`, `voice/tts.py`);
+  the signature stays. It must work headless (no Streamlit) because E (lucylyx03) calls it from scripts.
 
 **You consume:**
 
 | From | What | Today |
 |---|---|---|
-| C | `run_agent(text, session_id) -> AgentResult` | stub returns the fixture (real products, a realistic trace) |
-| E | `eval/results/summary.json` (`EvalSummary`) | `tests/fixtures/sample_eval_summary.json` |
+| C (Leo37257) | `run_agent(text, session_id) -> AgentResult` | stub returns the fixture (real products, a realistic trace) |
+| E (lucylyx03) | `eval/results/summary.json` (`EvalSummary`) | `tests/fixtures/sample_eval_summary.json` |
 
 ## 3. What you own
 
@@ -70,12 +70,12 @@ turn: VoiceTurn = run_voice_turn(audio, session_id="abc", speak=True)   # audio:
   & Doug; terms like STEM, BPA-free, "years old"), which helps product names and accented speech.
 - Accept bytes from `st.audio_input` (WAV) and uploads (WAV/MP3/M4A/WebM); pass a filename with the right
   extension to the API. Retry once on transient errors; clear errors otherwise. Keep a `mock` provider for tests.
-- E measures WER on the team's recordings through your interface; read E's numbers and tune the vocabulary prompt.
+- E (lucylyx03) measures WER on the team's recordings through your interface; read E (lucylyx03)'s numbers and tune the vocabulary prompt.
 
 ### 4.2 TTS via API (`voice/tts.py`)
 - Default `openai` (`settings.tts_model="gpt-4o-mini-tts"`, `settings.tts_voice`); optional `elevenlabs`
   (`ELEVENLABS_API_KEY`); `mock`. Check current provider docs for model and voice names.
-- Speak only `AgentResult.spoken_summary` (C keeps it ≤ 40 words). Sanitize anyway: strip markdown, citation tokens
+- Speak only `AgentResult.spoken_summary` (C · Leo37257 keeps it ≤ 40 words). Sanitize anyway: strip markdown, citation tokens
   (`[amz-…]`, `[W1]`), and URLs.
 - **15-second budget** (`settings.tts_max_seconds`): measure the duration (`soundfile`); if over, trim at a sentence
   boundary and re-synthesize, and log it.
@@ -100,7 +100,7 @@ Build it against the stubs right away; the fixture has every field populated.
 | **Agent execution log** | Timeline from `trace` (node · latency · summary); intent and plan JSON expanders; tool-call table (tool · args · latency · cached · results · sources); safety decisions with allow/caution/block badges; critic verdict |
 | **Latency** | ASR / agent (per node) / TTS for the turn |
 | **History** | Previous turns of the session (follow-ups like "which one is cheapest?") |
-| **Evaluation tab** | Renders `eval/results/summary.json` (`EvalSummary`: metrics, pass rates by category/stage, failure cases with links to reports); fall back to the fixture with a "sample data" banner until E publishes |
+| **Evaluation tab** | Renders `eval/results/summary.json` (`EvalSummary`: metrics, pass rates by category/stage, failure cases with links to reports); fall back to the fixture with a "sample data" banner until E (lucylyx03) publishes |
 
 Error states: no mic permission or empty audio → message + text fallback; MCP server or agent error → readable
 banner ("start `make mcp`"), the session continues. Use `st.session_state` for results and `st.cache_resource` for
@@ -108,10 +108,10 @@ API clients. Browsers allow the mic only on `localhost`/HTTPS, so demo from loca
 `docs/voice_and_ui.md` and the slides; they are the UI documentation, so no separate wireframe.
 
 ### 4.5 README, setup instructions, `.env.example`, Makefile (documentation deliverables)
-- **README.md (final):** what it is, architecture summary (C sends you one), features, **setup from a fresh clone**
+- **README.md (final):** what it is, architecture summary (C · Leo37257 sends you one), features, **setup from a fresh clone**
   (Python env, `pip install -e ".[dev]"`, `.env` with which API keys are needed for what, then `make data` →
-  `make index` → `make mcp` → `make app`, with the times A and B give you), configuration table (every `.env`
-  variable), how to run the evaluation (E's commands), project structure, troubleshooting (API key missing, mic
+  `make index` → `make mcp` → `make app`, with the times A (wwang0731) and B (EdwardHuang777) give you), configuration table (every `.env`
+  variable), how to run the evaluation (E (lucylyx03)'s commands), project structure, troubleshooting (API key missing, mic
   permissions, port in use, missing index), limitations, links to `docs/`, `prompts/`, `eval/results/`. Before
   submission, move today's team-process sections (team split, git workflow, kickoff decisions) into
   `docs/team_process.md` so the README reads as project documentation.
@@ -121,13 +121,13 @@ API clients. Browsers allow the mic only on `localhost`/HTTPS, so demo from loca
 - **`Makefile`:** each owner writes their target; you keep it consistent and documented, and write `app`.
 
 ### 4.6 Demo + presentation (≤ 7 minutes)
-- Script (adjust with the team): 0:00–0:40 problem + architecture (C's slide) · 0:40–4:30 **live demo**: (1) voice:
+- Script (adjust with the team): 0:00–0:40 problem + architecture (C (Leo37257)'s slide) · 0:40–4:30 **live demo**: (1) voice:
   "Recommend an eco-friendly wooden toy for a three-year-old under twenty-five dollars", showing the transcript,
   steps, table, citations, and voice; (2) follow-up "Which one is cheapest, and is it in stock right now?", showing
   `web.search` + the conflict note; (3) an unsafe request blocked; (4) optional: "a stainless-steel cleaner under
-  fifteen dollars" → an honest "not in our catalog" · 4:30–6:00 evaluation results + 2 failure cases (E presents) ·
+  fifteen dollars" → an honest "not in our catalog" · 4:30–6:00 evaluation results + 2 failure cases (E · lucylyx03 presents) ·
   6:00–7:00 limitations and next steps.
-- Tell E the demo queries so they are in E's scenario suite; tell C so they are in C's demo set.
+- Tell E (lucylyx03) the demo queries so they are in E (lucylyx03)'s scenario suite; tell C (Leo37257) so they are in C (Leo37257)'s demo set.
 - Rehearse twice with a timer; warm up the MCP server and the TTS cache before going live; record a **backup video**
   of the whole demo.
 - Collect 1–2 slides from each member and assemble one consistent deck.

@@ -1,4 +1,4 @@
-"""Enrich the 2020 catalog with Amazon Reviews 2023 (McAuley Lab, Hugging Face). Owner: A.
+"""Enrich the 2020 catalog with Amazon Reviews 2023 (McAuley Lab, Hugging Face). Owner: A (wwang0731).
 
 Run:  python -m voice_commerce.data.enrich_amazon2023        (or `make enrich`)
 

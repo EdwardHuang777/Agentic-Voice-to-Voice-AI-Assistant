@@ -1,4 +1,4 @@
-"""Input guardrail. Owner: C.
+"""Input guardrail. Owner: C (Leo37257).
 
 check_input(text) -> SafetyDecision.  Rules always run first (deterministic). With GUARDRAIL_PROVIDER=llm
 and a clean rules result, a second LLM classification (prompts/guard_input.md) can still block.

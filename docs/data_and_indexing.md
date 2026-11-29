@@ -1,6 +1,6 @@
 # Data preprocessing and indexing
 
-> Owner: **A**. Code: `src/voice_commerce/data/` (enrichment + cleaning) and `src/voice_commerce/retrieval/`
+> Owner: **A** (wwang0731). Code: `src/voice_commerce/data/` (enrichment + cleaning) and `src/voice_commerce/retrieval/`
 > (index + search). Walkthrough with outputs: `notebooks/01_data_ingestion.ipynb`. Data card: `data/README.md`.
 
 ## Dataset and selected slice (with counts)
@@ -97,7 +97,7 @@ Snippets*. Embedded with `settings.embedding_model` (default `openai:text-embedd
 2. Vector top 50: cosine(query embedding, candidate vectors). Query embeddings are cached per process.
 3. BM25 top 50 (`rank_bm25.BM25Okapi`) over the same `embed_text`, tokenized with lowercase + synonym map
    (`data/index/bm25.pkl`). BM25 carries brand and model-number queries ("LEGO 75257", "Melissa & Doug").
-4. Reciprocal Rank Fusion, `Σ 1 / (60 + rank)`. `mode='vector' | 'bm25'` uses one list (E's ablation).
+4. Reciprocal Rank Fusion, `Σ 1 / (60 + rank)`. `mode='vector' | 'bm25'` uses one list (E (lucylyx03)'s ablation).
 5. Optional reranker over the fused top 30: `RERANKER_MODEL=cohere:rerank-v3.5` (+ `COHERE_API_KEY`,
    `pip install -e ".[rerank]"`); `rerank=False` disables it per call.
 6. `features_snippet`: the 1–2 bullets with the most query-term overlap, ≤ 300 chars.
@@ -113,15 +113,15 @@ ordered by the fused rank.
 | toy version exists | kitchen knife set 0.48 (toy kitchen set), car tires 0.47 (RC car tires) |
 | not in catalog | stainless steel cleaner 0.41, iphone charger 0.41, dog food 0.36, laundry detergent 0.35, vitamin supplements 0.26 |
 
-Rule of thumb for C: max score ≥ 0.52 → answer from the catalog; 0.45–0.52 → say it may be a toy version;
+Rule of thumb for C (Leo37257): max score ≥ 0.52 → answer from the catalog; 0.45–0.52 → say it may be a toy version;
 < 0.45 → say the catalog doesn't carry it (and optionally use `web.search`). Warm latency (BM25 path): p50 2.4 ms, p95 3.9 ms on a laptop, excluding the query
 embedding call. Without an index or an API key, search degrades to BM25 only (or to the fixture stub when
 `products.parquet` is missing) and logs a warning once.
 
 ## Retrieval evaluation (results live in docs/evaluation.md § Retrieval evaluation; link here)
 
-E owns the judged golden set and the ablation (hybrid vs vector vs bm25, rerank on/off) through the `mode` /
-`rerank` overrides. A's self-checks are in `tests/test_search.py`: hard filters never violated on 10 filter
+E (lucylyx03) owns the judged golden set and the ablation (hybrid vs vector vs bm25, rerank on/off) through the `mode` /
+`rerank` overrides. A (wwang0731)'s self-checks are in `tests/test_search.py`: hard filters never violated on 10 filter
 combinations, exact age ranges, must-have / exclude terms, empty result for an impossible budget, brand queries,
 field validity, ratings only from the enrichment, warm p95 < 300 ms.
 

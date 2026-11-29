@@ -1,4 +1,4 @@
-"""Text-to-speech via a hosted API. Owner: D (internal to the voice pipeline).
+"""Text-to-speech via a hosted API. Owner: D (T0MYYY, internal to the voice pipeline).
 
 synthesize(text: str, out_dir: Path | None = None) -> SpeechAudio
 
@@ -19,7 +19,7 @@ from voice_commerce.schemas import SpeechAudio
 
 
 def synthesize(text: str, out_dir: Path | None = None) -> SpeechAudio:
-    # TODO(D): hosted TTS. Mock with the final signature.
+    # TODO(D · T0MYYY): hosted TTS. Mock with the final signature.
     out_dir = out_dir or REPO_ROOT / ".cache" / "tts"
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"mock_{hashlib.sha1(text.encode()).hexdigest()[:10]}.wav"

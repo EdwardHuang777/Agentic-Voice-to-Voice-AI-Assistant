@@ -1,6 +1,6 @@
-"""A's self-check queries for search_products(). Run against the real catalog when it has been built
+"""A (wwang0731)'s self-check queries for search_products(). Run against the real catalog when it has been built
 (`make enrich data index`); skipped on a fresh clone. Uses mode='bm25' unless vectors are available, so it
-needs no API key. The judged golden set and the ablation are E's job."""
+needs no API key. The judged golden set and the ablation are E (lucylyx03)'s job."""
 import time
 
 import numpy as np

@@ -1,10 +1,10 @@
-"""Optional reranker over the fused top ~30, via a hosted API. Owner: A.
+"""Optional reranker over the fused top ~30, via a hosted API. Owner: A (wwang0731).
 
 rerank(query: str, hits: list[ProductHit], top_k: int) -> list[ProductHit]
 
 settings.reranker_model selects it: 'cohere:<model>', e.g. 'cohere:rerank-v3.5' (needs COHERE_API_KEY and
-`pip install -e ".[rerank]"`). Empty = off. search_products(rerank=False) skips it for E's ablation.
-An LLM reranker ('llm') would need a prompt in prompts/ (owned by C) and is not implemented.
+`pip install -e ".[rerank]"`). Empty = off. search_products(rerank=False) skips it for E (lucylyx03)'s ablation.
+An LLM reranker ('llm') would need a prompt in prompts/ (owned by C (Leo37257)) and is not implemented.
 
 The reranker only reorders: the hits it receives already passed every hard filter.
 Each returned hit gets 'rerank' in match_reasons; `score` keeps the retrieval relevance scale

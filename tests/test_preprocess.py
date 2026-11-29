@@ -1,4 +1,4 @@
-"""Unit tests for A's cleaning functions, on the real messy values found in the raw CSV."""
+"""Unit tests for A (wwang0731)'s cleaning functions, on the real messy values found in the raw CSV."""
 import pytest
 
 from voice_commerce.data.preprocess import (

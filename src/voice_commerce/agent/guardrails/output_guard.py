@@ -1,4 +1,4 @@
-"""Output guardrail (policy only; the critic owns grounding, prices, budget and ratings). Owner: C.
+"""Output guardrail (policy only; the critic owns grounding, prices, budget and ratings). Owner: C (Leo37257).
 
 check_output(answer_text, spoken_summary, evidence) -> SafetyDecision
   `evidence` = list of dicts: ProductHit / WebResult dumps, plus optionally {"child_age_years": <float>}.

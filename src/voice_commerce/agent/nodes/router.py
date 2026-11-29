@@ -1,4 +1,4 @@
-"""Router node. Owner: C.
+"""Router node. Owner: C (Leo37257).
 
 Intent classification + constraint extraction (budget, age, materials, brand, category...) + basic safety flag.
 Prompt: prompts/router.md. Output: Intent.

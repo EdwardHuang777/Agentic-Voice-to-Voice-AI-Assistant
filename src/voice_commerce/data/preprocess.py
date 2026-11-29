@@ -1,4 +1,4 @@
-"""Raw Amazon CSV (+ Amazon Reviews 2023 enrichment) -> products.parquet + reviews.parquet. Owner: A.
+"""Raw Amazon CSV (+ Amazon Reviews 2023 enrichment) -> products.parquet + reviews.parquet. Owner: A (wwang0731).
 
 Run:  python -m voice_commerce.data.preprocess [--slice kids|all]        (or `make data`)
       Run `make enrich` first to add ratings / brand / review snippets; without it those stay null.

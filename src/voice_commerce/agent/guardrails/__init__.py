@@ -1,4 +1,4 @@
-"""Guardrails. Owner: C (internal to the agent; nobody else calls these).
+"""Guardrails. Owner: C (Leo37257, internal to the agent; nobody else calls these).
 
 All safety logic lives here: rules, keyword lists, and safe-reply wording. The graph's input_guard /
 output_guard nodes and the retriever's tool checks call these functions and route on

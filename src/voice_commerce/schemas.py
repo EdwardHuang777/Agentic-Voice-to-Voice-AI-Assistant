@@ -1,10 +1,10 @@
 """Shared data contracts. Each team member exposes exactly ONE interface, typed with these models:
 
-    A  search_products(RagSearchInput) -> RagSearchOutput          used by B (and E for retrieval eval)
-    B  MCP server: tools `rag.search`, `web.search`                used by C (over the MCP protocol)
-    C  run_agent(text, session_id) -> AgentResult                  used by D and E
-    D  run_voice_turn(audio, session_id) -> VoiceTurn (+ the app)   used by E
-    E  eval/results/summary.json  (EvalSummary)                    used by D's evaluation tab
+    A (wwang0731)  search_products(RagSearchInput) -> RagSearchOutput          used by B (EdwardHuang777, and E (lucylyx03) for retrieval eval)
+    B (EdwardHuang777)  MCP server: tools `rag.search`, `web.search`                used by C (Leo37257, over the MCP protocol)
+    C (Leo37257)  run_agent(text, session_id) -> AgentResult                  used by D (T0MYYY) and E (lucylyx03)
+    D (T0MYYY)  run_voice_turn(audio, session_id) -> VoiceTurn (+ the app)   used by E (lucylyx03)
+    E (lucylyx03)  eval/results/summary.json  (EvalSummary)                    used by D (T0MYYY)'s evaluation tab
 
 Every interface already exists as a stub with its final signature that returns fixture data, so
 nobody waits for anybody: the owner replaces the body, and consumers keep calling the same thing.
@@ -13,7 +13,7 @@ Rules
 -----
 * Adding an optional field is fine in any PR.
 * Renaming, removing, or changing the type of a field breaks someone else's code. That needs a PR
-  approved by the owners on both sides of the boundary and by C (integration lead). See README "Ownership".
+  approved by the owners on both sides of the boundary and by C (Leo37257, integration lead). See README "Ownership".
 * `tests/test_contracts.py` validates the fixtures in `tests/fixtures/` against these models. Update the
   fixtures in the same PR when you change a model.
 """
@@ -30,7 +30,7 @@ def utcnow() -> datetime:
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════
-# 1. Private catalog retrieval: `rag.search`  (A implements the search, B exposes it over MCP)
+# 1. Private catalog retrieval: `rag.search`  (A · wwang0731 implements the search, B (EdwardHuang777) exposes it over MCP)
 # ════════════════════════════════════════════════════════════════════════════════════════════════
 
 
@@ -106,7 +106,7 @@ class RagSearchOutput(BaseModel):
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════
-# 2. Live web search: `web.search`  (B)
+# 2. Live web search: `web.search`  (B · EdwardHuang777)
 # ════════════════════════════════════════════════════════════════════════════════════════════════
 
 
@@ -147,7 +147,7 @@ class ToolError(BaseModel):
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════
-# 3. Agent internals and safety  (C; E evaluates)
+# 3. Agent internals and safety  (C · Leo37257; E (lucylyx03) evaluates)
 # ════════════════════════════════════════════════════════════════════════════════════════════════
 
 
@@ -311,7 +311,7 @@ class AgentResult(BaseModel):
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════
-# 4. Voice  (D)
+# 4. Voice  (D · T0MYYY)
 # ════════════════════════════════════════════════════════════════════════════════════════════════
 
 
@@ -353,7 +353,7 @@ class VoiceTurn(BaseModel):
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════
-# 5. Evaluation summary  (E writes eval/results/summary.json, D's UI renders it)
+# 5. Evaluation summary  (E · lucylyx03 writes eval/results/summary.json, D (T0MYYY)'s UI renders it)
 # ════════════════════════════════════════════════════════════════════════════════════════════════
 
 

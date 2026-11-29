@@ -1,4 +1,4 @@
-"""input_guard / output_guard graph nodes. Owner: C. They call agent.guardrails, append to `safety`, route on `action`."""
+"""input_guard / output_guard graph nodes. Owner: C (Leo37257). They call agent.guardrails, append to `safety`, route on `action`."""
 from __future__ import annotations
 
 import time

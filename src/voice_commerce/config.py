@@ -54,7 +54,7 @@ class Settings:
     llm_base_url: str = field(default_factory=lambda: _env("LLM_BASE_URL", ""))  # OpenAI-compatible hosted gateway
     embedding_model: str = field(default_factory=lambda: _env("EMBEDDING_MODEL", "openai:text-embedding-3-small"))
 
-    # ── A · retrieval ─────────────────────────────────────────────────────────────────────────
+    # ── A (wwang0731) · retrieval ─────────────────────────────────────────────────────────────────────────
     raw_csv: Path = field(default_factory=lambda: _path(
         "RAW_CSV", "data/raw/marketing_sample_for_amazon_com-ecommerce__20200101_20200131__10k_data.csv"))
     products_path: Path = field(default_factory=lambda: _path("PRODUCTS_PATH", "data/processed/products.parquet"))
@@ -68,7 +68,7 @@ class Settings:
     enrich_max_reviews: int = field(default_factory=lambda: _env_int("ENRICH_MAX_REVIEWS", 5))  # kept per product
     reviews_path: Path = field(default_factory=lambda: _path("REVIEWS_PATH", "data/processed/reviews.parquet"))
 
-    # ── B · MCP server ────────────────────────────────────────────────────────────────────────
+    # ── B (EdwardHuang777) · MCP server ────────────────────────────────────────────────────────────────────────
     mcp_transport: str = field(default_factory=lambda: _env("MCP_TRANSPORT", "streamable-http"))  # streamable-http | stdio
     mcp_host: str = field(default_factory=lambda: _env("MCP_HOST", "127.0.0.1"))
     mcp_port: int = field(default_factory=lambda: _env_int("MCP_PORT", 8765))
@@ -81,12 +81,12 @@ class Settings:
     tavily_api_key: str = field(default_factory=lambda: _env("TAVILY_API_KEY"), repr=False)
     brave_api_key: str = field(default_factory=lambda: _env("BRAVE_API_KEY"), repr=False)
 
-    # ── C · agent ─────────────────────────────────────────────────────────────────────────────
-    tools_mock: bool = field(default_factory=lambda: _env_bool("TOOLS_MOCK", False))  # C's client serves fixtures, no MCP
+    # ── C (Leo37257) · agent ─────────────────────────────────────────────────────────────────────────────
+    tools_mock: bool = field(default_factory=lambda: _env_bool("TOOLS_MOCK", False))  # C (Leo37257)'s client serves fixtures, no MCP
     guardrail_provider: str = field(default_factory=lambda: _env("GUARDRAIL_PROVIDER", "rules"))  # rules | llm | proofagent_nano
     proofagent_api_key: str = field(default_factory=lambda: _env("PROOFAGENT_API_KEY"), repr=False)
 
-    # ── D · voice + UI ────────────────────────────────────────────────────────────────────────
+    # ── D (T0MYYY) · voice + UI ────────────────────────────────────────────────────────────────────────
     asr_provider: str = field(default_factory=lambda: _env("ASR_PROVIDER", "openai"))  # openai | mock
     asr_model: str = field(default_factory=lambda: _env("ASR_MODEL", "whisper-1"))
     tts_provider: str = field(default_factory=lambda: _env("TTS_PROVIDER", "openai"))  # openai | elevenlabs | mock

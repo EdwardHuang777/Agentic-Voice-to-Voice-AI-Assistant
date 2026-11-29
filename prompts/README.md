@@ -1,14 +1,14 @@
-# Prompt disclosure (owner: C)
+# Prompt disclosure (owner: C (Leo37257))
 
 Every prompt the agent sends to an LLM lives in this folder and is loaded at runtime by
 `voice_commerce.llm.prompts.load_prompt(name)`. Each run records `name.md@hash` in
 `AgentResult.prompts_used` and `logs/prompts.jsonl`, so the disclosed prompts are exactly the
 ones that ran. Graded deliverable: "Prompt Disclosure: 5 pts".
 
-**One author, one template.** All prompt files here are written by C, in the template below
-(defined by C on day 1). The only LLM-facing text written by someone else is the MCP **tool
-descriptions**. They belong to B's server and reach the LLM through MCP discovery (`tools/list`), so
-they are disclosed through B's `docs/mcp_server.md`, which dumps the discovered tools, and linked from
+**One author, one template.** All prompt files here are written by C (Leo37257), in the template below
+(defined by C (Leo37257) on day 1). The only LLM-facing text written by someone else is the MCP **tool
+descriptions**. They belong to B (EdwardHuang777)'s server and reach the LLM through MCP discovery (`tools/list`), so
+they are disclosed through B (EdwardHuang777)'s `docs/mcp_server.md`, which dumps the discovered tools, and linked from
 the table below.
 
 ## Template (every prompt file follows it)
@@ -47,6 +47,6 @@ output: Intent (schemas.py)  # structured-output model, or "text" / "tool calls"
 | `guard_input.md` | `input_guard` node (when `GUARDRAIL_PROVIDER=llm`) | Input safety classification |
 | `guard_output.md` | `output_guard` node (when `GUARDRAIL_PROVIDER=llm`) | Unsupported safety/health/eco claims and unsafe-advice check |
 | `few_shots/` | router / planner / answerer | Few-shot examples, if used |
-| *(MCP tool descriptions)* | `rag.search`, `web.search` via `tools/list` | Written by B in the server; see `docs/mcp_server.md` § Tool discovery |
+| *(MCP tool descriptions)* | `rag.search`, `web.search` via `tools/list` | Written by B (EdwardHuang777) in the server; see `docs/mcp_server.md` § Tool discovery |
 
 Rule: no prompt strings hard-coded in Python. If a node needs a prompt, it goes here and in this table.

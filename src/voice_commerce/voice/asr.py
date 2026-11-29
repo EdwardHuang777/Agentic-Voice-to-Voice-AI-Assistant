@@ -1,4 +1,4 @@
-"""Speech-to-text via a hosted API. Owner: D (internal to the voice pipeline).
+"""Speech-to-text via a hosted API. Owner: D (T0MYYY, internal to the voice pipeline).
 
 transcribe(audio: str | Path | bytes, language: str | None = "en") -> Transcript
 
@@ -17,6 +17,6 @@ _MOCK_TEXT = "Recommend an eco-friendly wooden toy for a three-year-old under tw
 
 
 def transcribe(audio: str | Path | bytes, language: str | None = "en") -> Transcript:
-    # TODO(D): hosted ASR. Mock with the final signature.
+    # TODO(D · T0MYYY): hosted ASR. Mock with the final signature.
     return Transcript(text=_MOCK_TEXT, language="en", segments=[TranscriptSegment(start=0.0, end=4.0, text=_MOCK_TEXT)],
                       duration_s=4.0, backend="mock", model="mock")

@@ -1,18 +1,18 @@
-# Retrieval (A): handoff to the team
+# Retrieval (A · wwang0731): handoff to the team
 
-> **Status: A is done.** Merged in PR #5 (retrieval) and PR #7 (schema fields). This file is everything you
-> need from A; there is no separate announcement. Details: `docs/data_and_indexing.md`, `data/README.md`,
+> **Status: A (wwang0731) is done.** Merged in PR #5 (retrieval) and PR #7 (schema fields). This file is everything you
+> need from A (wwang0731); there is no separate announcement. Details: `docs/data_and_indexing.md`, `data/README.md`,
 > `notebooks/01_data_ingestion.ipynb`.
 
 ## Action items by member
 
 | Who | Action | Required? |
 |---|---|---|
-| **C** | Update 3 prompts + 1 fallback sentence that still say "the catalog has no ratings" (section 3, C) | **Yes**: otherwise ratings and reviews are never used |
-| **C** | Pass `must_have_terms` for hard material requests; use the score thresholds for "not in catalog" | Recommended |
-| **B** | Make sure the MCP server process sees `OPENAI_API_KEY`; warm up `search_products` at start-up | Recommended |
-| **D** | Copy the build commands (section 1) into the README; slide material in section 3, D | Yes (README) |
-| **E** | Build the golden set (pooling, section 3, E) and run the ablation with `mode=` / `rerank=` | Yes (E's deliverable) |
+| **C** (Leo37257) | Update 3 prompts + 1 fallback sentence that still say "the catalog has no ratings" (section 3, C (Leo37257)) | **Yes**: otherwise ratings and reviews are never used |
+| **C** (Leo37257) | Pass `must_have_terms` for hard material requests; use the score thresholds for "not in catalog" | Recommended |
+| **B** (EdwardHuang777) | Make sure the MCP server process sees `OPENAI_API_KEY`; warm up `search_products` at start-up | Recommended |
+| **D** (T0MYYY) | Copy the build commands (section 1) into the README; slide material in section 3, D (T0MYYY) | Yes (README) |
+| **E** (lucylyx03) | Build the golden set (pooling, section 3, E (lucylyx03)) and run the ablation with `mode=` / `rerank=` | Yes (E (lucylyx03)'s deliverable) |
 | Everyone | `git pull`; run section 1 if you want real search results locally | Optional |
 
 ## 1. Build the data locally
@@ -28,7 +28,7 @@ python -m voice_commerce.retrieval.search "wooden toy for a 3 year old" --max-pr
 Without these steps `search_products()` still works: no `products.parquet` → the fixture stub; no vectors or no
 API key → BM25 only (a warning is logged once). All tests pass either way.
 
-## 2. What A delivered
+## 2. What A (wwang0731) delivered
 
 * **`search_products()` is real.** Hard filters → vector (OpenAI `text-embedding-3-small`, Chroma) + BM25 → RRF
   fusion → optional Cohere rerank. The signature is unchanged; the output model only gained optional fields (below).
@@ -46,12 +46,12 @@ API key → BM25 only (a warning is logged once). All tests pass either way.
 |---|---|---|
 | `src/voice_commerce/schemas.py` (PR #7) | `ProductHit.rating` description: now "Amazon Reviews 2023 average_rating…; None when no match" (was "keep None"). `ProductFilters.min_rating`: products without a rating are kept and marked `rating_unknown`. **New optional fields** `ProductHit.rating_count: int \| None` and `ProductHit.review_snippets: list[str]` (≤ 2 excerpts, ≤ 200 chars each) | Backward compatible. Existing code and tests pass unchanged (196 passed) |
 | `tests/fixtures/sample_rag_results.json` (PR #7) | the two new fields added with empty values | none |
-| `src/voice_commerce/config.py`, `.env.example` (A section) | `ENRICH_DIR`, `ENRICH_CATEGORIES`, `ENRICH_MAX_REVIEWS`, `REVIEWS_PATH` | none |
+| `src/voice_commerce/config.py`, `.env.example` (A · wwang0731 section) | `ENRICH_DIR`, `ENRICH_CATEGORIES`, `ENRICH_MAX_REVIEWS`, `REVIEWS_PATH` | none |
 | `Makefile` | new target `enrich` | none |
 
 ## 3. Notes per member
 
-### C (agent): please update these prompts
+### C (Leo37257, agent): please update these prompts
 They still tell the model the catalog has no ratings or reviews, so the new data is never used.
 `agent/nodes/critic.py:77` is already compatible: it only flags a rating when no evidence hit carries one.
 
@@ -62,7 +62,7 @@ They still tell the model the catalog has no ratings or reviews, so the new data
 | `prompts/tool_use.md:13` | "There are no ratings, reviews or ingredients." | `rag_search` hits may include `rating`, `rating_count`, `review_snippets` (2023); prices are 2020 |
 | `agent/nodes/answerer.py:82` | "The catalog has no customer ratings, so I can't rank these by rating." | Only say this when none of the hits has a rating |
 
-Other things for C:
+Other things for C (Leo37257):
 * **"Not in catalog" threshold** (max `score` over the results, hybrid/vector mode): **≥ 0.52** in catalog;
   **0.45–0.52** probably only a toy version ("kitchen knife set" → toy kitchen set); **< 0.45** the catalog doesn't
   carry it ("stainless steel cleaner" 0.41). Results are ordered by fused rank, so use the max, not the first hit.
@@ -74,19 +74,19 @@ Other things for C:
   products (`age_unknown`, ranked lower); `total_candidates == 0` means nothing fits (results empty, never an
   over-budget item). Full semantics: the docstring of `src/voice_commerce/retrieval/search.py`.
 
-### B (MCP server)
+### B (EdwardHuang777, MCP server)
 * No code change needed; `rag.search` keeps calling `search_products(RagSearchInput)`. The new `ProductHit` fields
   appear in the tool output automatically if you return the model as-is.
 * The server process needs `OPENAI_API_KEY` for query embeddings; without it search silently degrades to BM25.
 * The first call loads the index (~1-2 s). Calling `search_products` once at start-up avoids a slow first request.
 
-### D (voice + UI, README, slides)
+### D (T0MYYY, voice + UI, README, slides)
 * README: copy section 1.
 * Slides: `docs/data_and_indexing.md` (data reality vs. INSTRUCTION.md, enrichment join, hybrid search,
   calibration table) and the charts in `notebooks/01_data_ingestion.ipynb`.
 * The UI can show `rating` / `rating_count` when present (always label them as Amazon ratings from 2023).
 
-### E (evaluation)
+### E (lucylyx03, evaluation)
 * Ablation: `search_products(inp, mode="bm25" | "vector" | "hybrid", rerank=True | False)`. Rerank needs
   `RERANKER_MODEL=cohere:rerank-v3.5`, `COHERE_API_KEY` and `uv sync --extra rerank`.
 * Golden set (`eval/retrieval/golden_queries.jsonl` has 1 example row). Suggested method, **pooling**: for each of

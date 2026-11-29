@@ -1,6 +1,6 @@
 # MCP server: tools, schemas, operations
 
-> Owner: **B**. Status: skeleton. Fill every section before the final submission.
+> Owner: **B** (EdwardHuang777). Status: skeleton. Fill every section before the final submission.
 
 ## Server overview and transport
 
@@ -30,7 +30,7 @@ TODO
 
 TODO
 
-## Mock provider and fixture format (used by tests and by E for fault injection)
+## Mock provider and fixture format (used by tests and by E (lucylyx03) for fault injection)
 
 TODO
 

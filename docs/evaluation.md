@@ -1,6 +1,6 @@
 # Evaluation methodology and results
 
-> Owner: **E**. Status: skeleton. Fill every section before the final submission.
+> Owner: **E** (lucylyx03). Status: skeleton. Fill every section before the final submission.
 
 ## Evaluation plan: what is evaluated (end-to-end agent, not just the LLM) and why
 

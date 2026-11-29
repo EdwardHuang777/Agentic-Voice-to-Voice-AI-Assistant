@@ -1,5 +1,5 @@
 """finalize node: builds the AgentResult for every path (answer / blocked / clarify / out-of-scope / chitchat /
-no results), updates session memory, and writes logs/runs/<run_id>.json. Owner: C."""
+no results), updates session memory, and writes logs/runs/<run_id>.json. Owner: C (Leo37257)."""
 from __future__ import annotations
 
 import time

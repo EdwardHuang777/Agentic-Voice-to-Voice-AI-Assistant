@@ -1,7 +1,7 @@
-"""Shared LLM and embedding factory (hosted APIs only). Maintained by C, usable by everyone.
+"""Shared LLM and embedding factory (hosted APIs only). Maintained by C (Leo37257), usable by everyone.
 
-It ships working so that nobody waits on anybody: A uses `get_embeddings()` (and optionally
-`get_chat_model("fast")` for attribute extraction), C uses `get_chat_model()` in every node, and E
+It ships working so that nobody waits on anybody: A (wwang0731) uses `get_embeddings()` (and optionally
+`get_chat_model("fast")` for attribute extraction), C (Leo37257) uses `get_chat_model()` in every node, and E (lucylyx03)
 may use it for LLM-judge scoring.
 
     get_chat_model(role="default" | "fast") -> BaseChatModel   # settings.llm_model / llm_model_fast
@@ -11,7 +11,7 @@ Both take LangChain "provider:model" strings, so changing provider is an `.env` 
     LLM_MODEL=anthropic:claude-opus-5-5 | openai:<model> | google_genai:<model>
     EMBEDDING_MODEL=openai:text-embedding-3-small | google_genai:<model> | cohere:<model>
 
-Never import a provider SDK anywhere else. C adds a `structured()` helper here for schema-constrained
+Never import a provider SDK anywhere else. C (Leo37257) adds a `structured()` helper here for schema-constrained
 output. Note: Claude Opus 5.5 / Sonnet 5.5 reject forced tool_choice, so use
 `with_structured_output(..., method="json_schema")` for anthropic models.
 """

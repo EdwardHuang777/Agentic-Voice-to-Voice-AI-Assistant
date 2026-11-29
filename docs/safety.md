@@ -1,6 +1,6 @@
 # Safety and guardrails
 
-> Owner: **C** (implements the guardrails). E evaluates them in docs/evaluation.md. Code: `src/voice_commerce/agent/guardrails/`. Tests: `tests/test_guardrails.py`, `tests/test_agent_graph.py`.
+> Owner: **C** (Leo37257, implements the guardrails). E (lucylyx03) evaluates them in docs/evaluation.md. Code: `src/voice_commerce/agent/guardrails/`. Tests: `tests/test_guardrails.py`, `tests/test_agent_graph.py`.
 
 ## Threat model for a shopping assistant
 

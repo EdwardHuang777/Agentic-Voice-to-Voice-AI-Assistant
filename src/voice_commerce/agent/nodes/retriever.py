@@ -1,4 +1,4 @@
-"""Retriever node. Owner: C.
+"""Retriever node. Owner: C (Leo37257).
 
 Executes the plan over MCP: guardrails.check_tool_call -> call -> check_tool_result -> ToolCallRecord.
 rag steps run concurrently, then web steps (whose query is rewritten from the top catalog candidate's

@@ -3,10 +3,10 @@
 * `get_logger(name)`: standard Python logger, one format for the whole project.
 * `append_jsonl(stream, record)`: append one JSON record to `logs/<stream>.jsonl`. Use it for the
   audit trails INSTRUCTION.md asks for:
-    - "mcp_tool_calls": every MCP request/response (B)
-    - "prompts":        every LLM call: prompt name + hash, model, latency (C)
-    - "guardrails":     every SafetyDecision (C)
-* `write_run(result)`: dump a whole AgentResult to `logs/runs/<run_id>.json` (C calls this per turn).
+    - "mcp_tool_calls": every MCP request/response (B · EdwardHuang777)
+    - "prompts":        every LLM call: prompt name + hash, model, latency (C · Leo37257)
+    - "guardrails":     every SafetyDecision (C · Leo37257)
+* `write_run(result)`: dump a whole AgentResult to `logs/runs/<run_id>.json` (C · Leo37257 calls this per turn).
 
 Never log API keys. Pass dicts through `redact()` if they might contain one.
 """
