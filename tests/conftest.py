@@ -1,10 +1,10 @@
-"""Test-wide defaults: logs go to a temp dir (never the repo's logs/), tools run on fixtures."""
+"""Test-wide defaults: logs go to a temp dir (never the repo's logs/), tools run on fixtures, ASR/TTS run on mocks."""
 import os
 import tempfile
 
 os.environ.setdefault("LOG_DIR", tempfile.mkdtemp(prefix="vc-test-logs-"))
 os.environ.setdefault("TOOLS_MOCK", "1")
-os.environ.setdefault("ASR_PROVIDER", "mock")  # D: no hosted ASR/TTS calls in tests
+os.environ.setdefault("ASR_PROVIDER", "mock")
 os.environ.setdefault("TTS_PROVIDER", "mock")
 
 import pytest
