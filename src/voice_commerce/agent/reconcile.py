@@ -21,6 +21,8 @@ from voice_commerce.schemas import ProductHit, Reconciliation, WebResult
 BRAND_TITLE_MIN = 80.0  # spec says 85; the long catalog title vs short web title scores 81 on the fixtures. Re-tune on real web results.
 TITLE_ONLY_MIN = 92.0
 PRICE_CONFLICT_PCT = 0.10
+OUTLIER_LOW = 0.40   # a live price under 40% of the catalog price is most likely a used / resale / part listing
+OUTLIER_HIGH = 3.0   # over 3x is most likely a bundle or another pack size
 
 _ASIN_IN_PATH = re.compile(r"/(?:dp|gp/product|product)/([A-Z0-9]{10})(?:[/?#]|$)", re.IGNORECASE)
 _ASIN_TOKEN = re.compile(r"(?<![A-Za-z0-9])(B0[A-Z0-9]{8})(?![A-Za-z0-9])")
@@ -39,8 +41,15 @@ def _norm(text: str) -> str:
     return " ".join(_NORM.sub(" ", (text or "").lower()).split())
 
 
+def _price_outlier(hit: ProductHit, w: WebResult) -> bool:
+    return bool(hit.price and w.price is not None and not OUTLIER_LOW <= w.price / hit.price <= OUTLIER_HIGH)
+
+
 def _candidates(hit: ProductHit, w: WebResult) -> tuple[int, float, str] | None:
-    """(tier, score, method) of the best evidence that `w` is the same product as `hit`, or None."""
+    """(tier, score, method) of the best evidence that `w` is the same product as `hit`, or None.
+    A listing whose price is wildly off the catalog price is not used as the live price (see OUTLIER_*)."""
+    if _price_outlier(hit, w):
+        return None
     if hit.sku and hit.sku.upper() in extract_asins(w):
         return 1, 1.0, "sku"
     ratio = fuzz.token_set_ratio(_norm(hit.title), _norm(w.title))

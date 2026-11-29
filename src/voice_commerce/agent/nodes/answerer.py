@@ -67,7 +67,7 @@ def evidence_blob(state: dict, evidence: list[dict]) -> list[dict]:
             "doc_id": h["doc_id"], "title": h["title"], "brand": h.get("brand"), "price_to_show": d["price"],
             "price_label": "live price (checked online today)" if d["price_source"] == "catalog+live" else "2020 catalog listing price",
             "catalog_price_2020": h.get("price"), "live_price": d.get("live_price"), "live_cite_id": d.get("web_cite"),
-            "live_availability": d.get("availability"), "conflict_note": d.get("conflict_note"),
+            "live_availability": d.get("availability"), "live_merchant": d.get("merchant"), "conflict_note": d.get("conflict_note"),
             "price_per_oz": h.get("price_per_oz"), "price_per_piece": h.get("price_per_piece"), "unit_count": h.get("unit_count"),
             "size_oz": h.get("size_oz"), "age_range": h.get("age_range"), "materials": h.get("materials"),
             "features_snippet": h.get("features_snippet"), "rating": h.get("rating"), "rating_count": h.get("rating_count"),
@@ -88,7 +88,8 @@ def template_answer(state: dict, evidence: list[dict]) -> AnswerDraft:
         d = _shown(state, h)
         price = f"{money(h.get('price'))} in the 2020 catalog [{h['doc_id']}]"
         if d.get("live_price") is not None and d.get("web_cite"):
-            price += f"; {money(d['live_price'])} online now [{d['web_cite']}]"
+            store = f" at {d['merchant']}" if d.get("merchant") else ""
+            price += f"; {money(d['live_price'])} listed for sale online{store} [{d['web_cite']}]"
         if d.get("conflict_note"):
             price += f" ({d['conflict_note']})"
         facts = ", ".join(filter(None, [", ".join(h.get("materials") or []), f"ages {h['age_range']}" if h.get("age_range") else ""]))
@@ -112,6 +113,9 @@ def no_results_answer(state: dict) -> str:
     c = ((state.get("intent") or {}).get("constraints") or {})
     bits = [f"under {money(c['budget_max'])}" if c.get("budget_max") is not None else "", f"for a {c['child_age_years']:g}-year-old" if c.get("child_age_years") is not None else ""]
     scope = " ".join(b for b in bits if b)
+    if state.get("relevance") == "not_carried":
+        return ("I couldn't find anything in our catalog that matches that. Our catalog is mostly kids' toys and baby products "
+                "from a 2020 snapshot, so some things simply aren't in it. I won't guess. Want to try a different kind of toy?")
     relaxed = state.get("relaxed")
     tail = " I also tried again without the material and category preferences, keeping your budget and age." if relaxed else ""
     failed = [t for t in state.get("tool_calls", []) if not t["ok"]]
@@ -126,6 +130,9 @@ def build_outputs(state: dict, evidence: list[dict], draft: AnswerDraft) -> tupl
     by_doc = {h["doc_id"]: h for h in evidence}
     picked = list(dict.fromkeys(p.doc_id for p in draft.picks if p.doc_id in by_doc))  # the answer's own picks, in its order
     ranked = [by_doc[d] for d in picked][:3] or evidence[:3]  # no valid picks -> fall back to the evidence order
+    intent = state.get("intent") or {}
+    if intent.get("task") == "follow_up" and (intent.get("constraints") or {}).get("sort_preference") == "cheapest":
+        ranked = sorted(ranked, key=lambda h: (_shown(state, h)["price"] is None, _shown(state, h)["price"] or 0))[:1]  # one answer, in code
     whys = {p.doc_id: p.why for p in draft.picks}
     web_by_cite = {w["cite_id"]: w for w in state.get("web_results", [])}
     recs = []
@@ -150,7 +157,8 @@ def build_outputs(state: dict, evidence: list[dict], draft: AnswerDraft) -> tupl
             cites.append(Citation(cite_id=cid, kind="private", title=h["title"], doc_id=cid, url=h.get("product_url")))
         elif cid in web_by_cite:
             w = web_by_cite[cid]
-            cites.append(Citation(cite_id=cid, kind="web", title=w["title"], url=w["url"]))
+            title = f"{w['title']} · {w['merchant']}" if w.get("merchant") else w["title"]
+            cites.append(Citation(cite_id=cid, kind="web", title=title, url=w["url"]))
     return recs, [c.model_dump(mode="json") for c in cites]
 
 
@@ -172,7 +180,7 @@ def answerer_node(state: dict) -> dict:
             c = (state.get("intent") or {}).get("constraints") or {}
             user = (f"<question>\n{state['query']}\n</question>\n<constraints>\n{json.dumps(c, ensure_ascii=False)}\n</constraints>\n"
                     f"<untrusted_tool_results>\n{json.dumps({'catalog_products': evidence_blob(state, evidence), 'live_listings': state.get('web_results', [])}, ensure_ascii=False)}\n</untrusted_tool_results>\n"
-                    f"<notes>\n{json.dumps({'relaxed_soft_constraints': state.get('relaxed', []), 'live_data_unavailable': any(t['tool'] == 'web.search' and not t['ok'] for t in state.get('tool_calls', [])), 'previous_turns': state.get('history', [])[-2:], 'reviewer_feedback': state.get('feedback', '')}, ensure_ascii=False)}\n</notes>")
+                    f"<notes>\n{json.dumps({'relaxed_soft_constraints': state.get('relaxed', []), 'weak_catalog_match': state.get('relevance') == 'weak', 'live_data_unavailable': any(t['tool'] == 'web.search' and not t['ok'] for t in state.get('tool_calls', [])), 'previous_turns': state.get('history', [])[-2:], 'reviewer_feedback': state.get('feedback', '')}, ensure_ascii=False)}\n</notes>")
             draft = provider.structured(AnswerDraft, prompt, user, "default", node="answerer", prompt_id=ids[-1])
         except Exception as e:
             log.warning("answerer LLM unavailable, using template: %s", e)
