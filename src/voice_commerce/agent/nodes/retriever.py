@@ -11,7 +11,7 @@ from __future__ import annotations
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from voice_commerce.agent.evidence import enforce_hard_constraints
+from voice_commerce.agent.evidence import enforce_hard_constraints, product_query
 from voice_commerce.agent.guardrails import check_tool_call, check_tool_result
 from voice_commerce.agent.mcp_client import get_tool_client
 from voice_commerce.agent.nodes._common import trace
@@ -62,7 +62,7 @@ def _web_query(plan_query: str, hits: list[dict]) -> str:
     if not hits:
         return plan_query
     top = hits[0]
-    return " ".join(filter(None, [top.get("brand"), " ".join(top["title"].split()[:8])])).strip()[:120]
+    return product_query(top.get("brand"), top["title"], 8)[:120]
 
 
 def retriever_node(state: dict) -> dict:
@@ -100,6 +100,8 @@ def retriever_node(state: dict) -> dict:
     gate = relevance(unique) if rag_steps else "ok"
     usable = [] if gate == "not_carried" else enforce_hard_constraints(unique, constraints)
 
+    if web_steps and not (usable or state.get("last_hits")):
+        web_steps = []  # nothing to build the live query from (and nothing to reconcile it with): the relaxed retry plans it again
     for s in web_steps:
         s["args"] = {**s["args"], "query": _web_query(s["args"]["query"], usable or state.get("last_hits", []))}
     web_hits: list[dict] = []

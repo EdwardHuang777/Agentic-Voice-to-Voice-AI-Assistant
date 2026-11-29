@@ -21,6 +21,7 @@ from voice_commerce.agent.nodes.answerer import (
     build_outputs,
     draft_update,
     evidence_blob,
+    live_listings,
     select_evidence,
     template_answer,
 )
@@ -38,6 +39,16 @@ class LLMCheck(BaseModel):
     grounded: bool
     unsupported_claims: list[str] = Field(default_factory=list)
     notes: str = ""
+
+
+_SAYS_SUPPORTED = re.compile(r"\b(is|are|was|were)\s+(fully\s+)?supported\b|\bnot unsupported\b|\bno unsupported\b|[;,:—-]\s*supported\b|\bsupported by the evidence\b", re.IGNORECASE)
+_SAYS_UNSUPPORTED = re.compile(r"\bnot (?:supported|in the evidence|found in the evidence)\b|\bis unsupported\b|\bunsupported claim\b|\bno evidence\b", re.IGNORECASE)
+
+
+def really_unsupported(claims: list[str]) -> list[str]:
+    """Some models list claims they have themselves judged as supported ('... is in the evidence, so this is supported').
+    Keep only the claims whose own note does not say so."""
+    return [c for c in claims if not (_SAYS_SUPPORTED.search(c) and not _SAYS_UNSUPPORTED.search(c))]
 
 
 def _allowed_amounts(state: dict, evidence: list[dict]) -> list[float]:
@@ -108,10 +119,10 @@ def critic_node(state: dict) -> dict:
         try:
             prompt, ids = system_prompt("critic")
             cons = json.dumps(((state.get("intent") or {}).get("constraints") or {}), ensure_ascii=False)
-            user = (f"<constraints>\n{cons}\n</constraints>\n<untrusted_tool_results>\n{json.dumps({'catalog_products': evidence_blob(state, evidence), 'live_listings': state.get('web_results', [])}, ensure_ascii=False)}\n</untrusted_tool_results>\n"
+            user = (f"<constraints>\n{cons}\n</constraints>\n<untrusted_tool_results>\n{json.dumps({'catalog_products': evidence_blob(state, evidence), 'live_listings': live_listings(state)}, ensure_ascii=False)}\n</untrusted_tool_results>\n"
                     f"<answer>\n{state['answer_text']}\n</answer>\n<answer_lead>\n{state.get('answer_lead', '')}\n</answer_lead>")
             llm = provider.structured(LLMCheck, prompt, user, "fast", node="critic", prompt_id=ids[-1])
-            chk["unsupported"] += llm.unsupported_claims if not llm.grounded else []
+            chk["unsupported"] += really_unsupported(llm.unsupported_claims) if not llm.grounded else []
             notes = llm.notes or "LLM grounding check passed"
         except Exception as e:
             log.warning("critic LLM unavailable: %s", e)
