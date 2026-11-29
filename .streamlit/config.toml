@@ -1,0 +1,19 @@
+# Look of the Streamlit app (make app). Owner: D (T0MYYY). Only affects the UI.
+# No `base`: the app follows the system light/dark setting and uses the matching section below.
+[theme]
+font = "sans serif"
+
+[theme.light]
+primaryColor = "#10a37f"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f9f9f9"
+textColor = "#1f2937"
+
+[theme.dark]
+primaryColor = "#19c37d"
+backgroundColor = "#212121"
+secondaryBackgroundColor = "#181818"
+textColor = "#ececec"
+
+[client]
+toolbarMode = "minimal"   # hide Streamlit's Deploy button and developer menu

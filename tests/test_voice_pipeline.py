@@ -96,3 +96,33 @@ def test_audio_file_path_is_accepted(tmp_path):
 def test_compressed_audio_is_not_judged_silent_and_goes_to_asr():
     turn = pipeline.run_voice_turn(b"ID3\x04\x00" + b"\x00" * 2048, session_id="s7")   # mp3 we cannot decode
     assert turn.transcript.text   # mock ASR answered, so it was not short-circuited
+
+
+def test_text_turn_runs_agent_and_speaks_with_a_typed_transcript():
+    turn = pipeline.run_text_turn("wooden toy under 25", session_id="t1")
+    assert turn.transcript.text == "wooden toy under 25" and turn.transcript.backend == "typed"
+    assert turn.result.session_id == "t1" and turn.speech is not None and turn.asr_latency_ms == 0
+
+
+def test_text_turn_tts_failure_still_returns_text(monkeypatch):
+    def broken(text):
+        raise TTSError("ElevenLabs HTTP 429: quota")
+
+    monkeypatch.setattr(pipeline, "synthesize", broken)
+    turn = pipeline.run_text_turn("hi", session_id="t2")
+    assert turn.speech is None and turn.result.answer_text
+
+
+def test_on_stage_reports_each_stage_in_order():
+    seen = []
+    pipeline.run_voice_turn(SPEECH, session_id="t3", on_stage=seen.append)
+    assert seen == ["asr", "agent", "tts"]
+    seen.clear()
+    pipeline.run_text_turn("hi", session_id="t4", speak=False, on_stage=seen.append)
+    assert seen == ["agent"]
+
+
+def test_on_stage_on_unusable_audio_only_reports_tts():
+    seen = []
+    pipeline.run_voice_turn(b"", session_id="t5", on_stage=seen.append)
+    assert seen == ["tts"]
