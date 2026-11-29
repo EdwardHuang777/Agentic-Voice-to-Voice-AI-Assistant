@@ -55,4 +55,5 @@ class AgentState(TypedDict, total=False):
     feedback: str                  # critic / output-guard feedback for the answerer's revision
     final_kind: str                # "answer" | "blocked" | "clarify" | "out_of_scope" | "chitchat" | "no_results"
     caution_notes: list[str]
+    relevance: str                 # "ok" | "weak" | "not_carried" (best retrieval score vs A's calibration)
     result: dict | None

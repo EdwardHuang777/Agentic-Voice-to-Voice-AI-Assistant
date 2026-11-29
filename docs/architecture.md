@@ -106,6 +106,13 @@ LLM_MODEL_FAST=anthropic:claude-haiku-5-5    # router + critic (target: ≤ 8 s 
 | `logs/guardrails.jsonl` | `guardrails/audit.py` | one line per `SafetyDecision` |
 | `logs/mcp_tool_calls.jsonl` | B (EdwardHuang777)'s server | request/response per MCP call |
 
+## Real-data safeguards (retriever, reconciler, answer)
+
+- **Relevance gate** (`retriever.relevance`): with hybrid scores, a best score below 0.45 means the catalog does not carry the product, so nothing is recommended and the soft-constraint retry is skipped; 0.45 to 0.52 is a "weak match" the answer must say so about. Thresholds are A's calibration (`docs/retrieval_handoff.md`). BM25-only results are never gated, because their scores are not calibrated.
+- **Outlier live prices**: a listing priced under 40% or over 300% of the catalog price is not used as the live price (resale, parts, bundles).
+- **Live listing wording**: the store name (`merchant`) is shown in the citation title; "in stock" is only said or allowed when a listing states `in_stock` (the critic checks this); when the search worked but no listing matched, a caveat says the 2020 catalog price is shown.
+- Only a `rate_limited` `web.search` error is retried by the agent; the server already retries a slow provider once.
+
 ## Reconciliation (SKU / brand / title similarity, conflict thresholds, price display policy)
 
 `agent/reconcile.py::reconcile(hits, web)` is a pure function; one `Reconciliation` per catalog hit, one-to-one.

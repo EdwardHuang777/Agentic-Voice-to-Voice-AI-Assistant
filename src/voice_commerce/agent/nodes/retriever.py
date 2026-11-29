@@ -18,6 +18,17 @@ from voice_commerce.agent.nodes._common import trace
 from voice_commerce.schemas import ToolCallRecord, ToolError
 
 RETRYABLE = {"rate_limited", "timeout"}
+NOT_CARRIED_BELOW = 0.45   # A's calibration (hybrid scores): below this the catalog does not carry the product
+WEAK_BELOW = 0.52          # 0.45-0.52: often only a toy version of what was asked
+
+
+def relevance(hits: list[dict]) -> str:
+    """'ok' | 'weak' | 'not_carried' from the best score across the hits. Only meaningful when vectors took part
+    (BM25-only scores are not calibrated), so a result without any 'vector' match reason is never gated."""
+    if not hits or not any("vector" in (h.get("match_reasons") or []) for h in hits):
+        return "ok"
+    best = max(h.get("score") or 0.0 for h in hits)
+    return "not_carried" if best < NOT_CARRIED_BELOW else "weak" if best < WEAK_BELOW else "ok"
 
 
 def _run_step(step: dict, call_id: str) -> tuple[ToolCallRecord, list[dict]]:
@@ -31,7 +42,8 @@ def _run_step(step: dict, call_id: str) -> tuple[ToolCallRecord, list[dict]]:
         return ToolCallRecord(call_id=call_id, tool=tool, args=args, ok=False, error=f"blocked_by_policy: {guard.reason}"), decisions
     client = get_tool_client()
     out = client.call(tool, args)
-    if isinstance(out, ToolError) and out.error in RETRYABLE:
+    # web.search: the server already retried a slow provider once, so only a rate limit is retried here
+    if isinstance(out, ToolError) and out.error in RETRYABLE and not (tool == "web.search" and out.error == "timeout"):
         time.sleep(min(out.retry_after_s or 0.5, 1.5))
         out = client.call(tool, args)
     latency = round((time.perf_counter() - t0) * 1000, 1)
@@ -85,7 +97,8 @@ def retriever_node(state: dict) -> dict:
         pool = state.get("last_hits", [])
         refs = intent.get("referenced_doc_ids") or []
         unique = [h for h in pool if not refs or h["doc_id"] in refs] or pool
-    usable = enforce_hard_constraints(unique, constraints)
+    gate = relevance(unique) if rag_steps else "ok"
+    usable = [] if gate == "not_carried" else enforce_hard_constraints(unique, constraints)
 
     for s in web_steps:
         s["args"] = {**s["args"], "query": _web_query(s["args"]["query"], usable or state.get("last_hits", []))}
@@ -97,12 +110,14 @@ def retriever_node(state: dict) -> dict:
             for r in rec.result.get("results", []):
                 web_hits.append({**r, "cite_id": f"W{len(web_hits) + 1}"})
 
-    update: dict = {"rag_results": usable, "web_results": web_hits, "tool_calls": records, "safety": safety}
-    retry = bool(rag_steps) and not usable and state.get("retry_count", 0) < 1
+    update: dict = {"rag_results": usable, "web_results": web_hits, "tool_calls": records, "safety": safety,
+                    "relevance": gate}
+    retry = bool(rag_steps) and not usable and gate != "not_carried" and state.get("retry_count", 0) < 1  # relaxing filters cannot make an irrelevant result relevant
     if retry:
         update |= {"retry_pending": True, "retry_count": state.get("retry_count", 0) + 1}
     failed = [r for r in records[n0:] if not r["ok"]]
     summary = (f"{len(rag_steps)} rag + {len(web_steps)} web call(s); {len(usable)} usable catalog hit(s), {len(web_hits)} live listing(s)"
+               + ("; best match too weak: not in our catalog" if gate == "not_carried" else "; weak catalog match" if gate == "weak" else "")
                + (f"; {len(failed)} call(s) failed" if failed else "") + ("; nothing usable, relaxing soft constraints" if retry else ""))
     update["trace"] = trace(state, "retriever", t0, summary, failed=[f["error"] for f in failed])
     return update
