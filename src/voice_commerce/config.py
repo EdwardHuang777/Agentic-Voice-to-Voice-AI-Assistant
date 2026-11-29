@@ -60,6 +60,11 @@ class Settings:
     retrieval_mode: str = field(default_factory=lambda: _env("RETRIEVAL_MODE", "hybrid"))  # hybrid | vector | bm25
     reranker_model: str = field(default_factory=lambda: _env("RERANKER_MODEL", ""))  # e.g. cohere:rerank-v3.5; empty = off
     cohere_api_key: str = field(default_factory=lambda: _env("COHERE_API_KEY"), repr=False)
+    # Enrichment from Amazon Reviews 2023 (HF McAuley-Lab), joined on ASIN: ratings, brand, review snippets
+    enrich_dir: Path = field(default_factory=lambda: _path("ENRICH_DIR", "data/processed/amazon2023"))
+    enrich_categories_raw: str = field(default_factory=lambda: _env("ENRICH_CATEGORIES", "Toys_and_Games,Baby_Products"))
+    enrich_max_reviews: int = field(default_factory=lambda: _env_int("ENRICH_MAX_REVIEWS", 5))  # kept per product
+    reviews_path: Path = field(default_factory=lambda: _path("REVIEWS_PATH", "data/processed/reviews.parquet"))
 
     # ── B · MCP server ────────────────────────────────────────────────────────────────────────
     mcp_transport: str = field(default_factory=lambda: _env("MCP_TRANSPORT", "streamable-http"))  # streamable-http | stdio
@@ -95,6 +100,10 @@ class Settings:
     @property
     def web_allowed_domain_list(self) -> list[str]:
         return [d.strip().lower() for d in self.web_allowed_domains.split(",") if d.strip()]
+
+    @property
+    def enrich_categories(self) -> list[str]:
+        return [c.strip() for c in self.enrich_categories_raw.split(",") if c.strip()]
 
     @property
     def mcp_url(self) -> str:

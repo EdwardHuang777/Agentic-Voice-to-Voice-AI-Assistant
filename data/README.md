@@ -19,9 +19,40 @@ Check the Kaggle page's license before making the repo public.
 | Shipping Weight, Model Number, Image, Product Url, Is Amazon Seller, Variants | mostly filled | ASIN parsable from every Product Url (`/dp/<ASIN>`; one duplicate ASIN) |
 | **Brand Name, Asin, List Price, Quantity, Sku, Stock, Product Details, Dimensions, Color, Ingredients, Direction To Use, Size Quantity Variant, Product Description** | **0%** | entirely empty |
 
-There are **no ratings and no reviews** in this file, so `rating` stays null in the catalog (never
-invented) and `reviews.parquet` (optional in the spec) is skipped. Ratings can come only from live web results.
+There are **no ratings and no reviews** in this file. We enrich it (next section).
 
-## Processed outputs (gitignored, rebuild with `make data index`)
+## Enrichment: Amazon Reviews 2023 (joined on ASIN)
+The course announcement allows alternative datasets and enriching missing attributes from reliable external
+sources. We keep the 2020 CSV as the primary catalog (prices, features, recommended age) and add ratings, brand
+and review snippets from **Amazon Reviews 2023** (McAuley Lab, Hugging Face `McAuley-Lab/Amazon-Reviews-2023`,
+categories `Toys_and_Games` + `Baby_Products`, `raw/meta_categories` and `raw/review_categories`).
+
+- **Join key:** ASIN, parsed from the 2020 `Product Url`. A 2023 review matches if its `parent_asin` equals our
+  ASIN (`parent_asin` match) or its variant `asin` does (`child_asin` match, which also yields the parent).
+  Amazon shows one rating per product family, so a variant inherits its family's `average_rating`.
+- **Sanity check:** 2020 vs 2023 title `token_set_ratio` ≥ 40, otherwise the match is rejected (22 rejected).
+- **How it runs:** `make enrich` streams ~14 GB once (≈5 min on a fast connection), keeps only matching rows,
+  and caches ~15 MB under `processed/amazon2023/`. No API key needed.
+- **What is NOT taken from 2023:** price (2023 prices differ from the 2020 snapshot) and features.
+
+Results (kids slice, 7,495 products, built 2026-11-28):
+
+| Field | Without enrichment | With enrichment |
+|---|---|---|
+| rating (`average_rating`) + `rating_count` | 0% | **4,344 (58%)**: 3,296 parent / 1,048 child matches |
+| brand | 1,268 (17%) | **6,153 (82%)**: 4,189 from 2023, rest from spec / title / brand vocabulary |
+| recommended age | 5,412 (72%) | 5,655 (75%) (2023 age fills gaps only) |
+| review snippets (`reviews.parquet`) | none | **18,016 snippets for 4,284 products** (≤5 each, most helpful first) |
+
+Unmatched products keep `rating = null`; nothing is ever invented. Ratings are as of the 2023 crawl while prices
+are January 2020: answers should say so when they quote both.
+
+## Selected slice
+`--slice kids` (default): `category_top ∈ {Toys & Games, Baby Products}` plus rows with a missing category but a
+recommended age → 7,499 rows, 7,495 after deduplicating identical (title, price). `--slice all` keeps every row.
+
+## Processed outputs (gitignored, rebuild with `make enrich data index`)
+- `processed/amazon2023/`: enrichment cache (links, meta, raw reviews)
 - `processed/products.parquet`: schema in `src/voice_commerce/data/preprocess.py`
+- `processed/reviews.parquet`: `product_id` (= doc_id), sku, stars, summary, snippet, helpful_vote, verified_purchase, source
 - `index/`: vector store + BM25 corpus

@@ -3,10 +3,13 @@
 # C: agent CLI, D: app, E: eval*). D keeps this file and the README run instructions consistent.
 PY ?= python
 
-.PHONY: install data index mcp app agent eval eval-scenarios eval-retrieval test lint
+.PHONY: install enrich data index mcp app agent eval eval-scenarios eval-retrieval test lint
 
 install:          ## editable install with dev tools
 	$(PY) -m pip install -e ".[dev]"
+
+enrich:           ## stream Amazon Reviews 2023 -> data/processed/amazon2023 (ratings, brand, reviews; one-time, ~14 GB streamed)  (A)
+	$(PY) -m voice_commerce.data.enrich_amazon2023
 
 data:             ## raw CSV -> data/processed/products.parquet            (A)
 	$(PY) -m voice_commerce.data.preprocess
