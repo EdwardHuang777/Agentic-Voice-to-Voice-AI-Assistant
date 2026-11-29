@@ -6,7 +6,7 @@ A five-person course project. Each member works with their own Claude Code sessi
 
 1. Read `INSTRUCTION.md` in full: it is the assignment and the grading rubric.
 2. Read `README.md`: architecture, the five interfaces, team split, workflow.
-3. Ask your human which member they are (A–E) if it isn't obvious, then read `handoff/handoff_<letter>.md`.
+3. Work out which member your human is (A–E): README §3 maps each letter to a GitHub user (compare `gh api user -q .login`); ask if still unclear. Then read `handoff/handoff_<letter>.md`.
 4. Read `src/voice_commerce/schemas.py`: every interface is typed with these models.
 
 ## Rules
