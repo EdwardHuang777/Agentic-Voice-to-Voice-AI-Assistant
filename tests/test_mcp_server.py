@@ -183,3 +183,20 @@ def test_exported_schemas_are_up_to_date():
 
     for name, content in render().items():
         assert (OUT / name).read_text(encoding="utf-8") == content, f"docs/schemas/{name} is stale: run `make mcp-schemas`"
+
+
+@pytest.mark.parametrize("reasons, exists, expected", [
+    (["vector", "bm25"], True, "full"), (["bm25"], True, "bm25_only"), (["bm25"], False, "fixtures"),
+])
+def test_warm_up_reports_degraded_catalog_search(monkeypatch, tmp_path, reasons, exists, expected):
+    """A's search_products silently falls back to fixtures / BM25; the server must say so at start-up."""
+    from voice_commerce.mcp_server import server as srv
+
+    products = tmp_path / "products.parquet"
+    if exists:
+        products.write_bytes(b"")
+    monkeypatch.setattr(srv, "settings", dataclasses.replace(config.settings, products_path=products, retrieval_mode="hybrid"))
+    hit = ProductHit(doc_id="amz-x", title="t", match_reasons=reasons)
+    monkeypatch.setattr(tools, "search_products",
+                        lambda inp: RagSearchOutput(query=inp.query, filters_applied=inp.filters, results=[hit], total_candidates=1))
+    assert srv.warm_up() == expected

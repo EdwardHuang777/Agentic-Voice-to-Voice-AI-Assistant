@@ -16,9 +16,9 @@ Every failure returns isError=true with {error, message, retry_after_s}.
 ## `rag.search`: Private catalog search
 
 ```text
-Search the store's private product catalog: kids' toys and baby products from Amazon (January 2020 listings,
-enriched with Amazon ratings and review snippets). Use it FIRST for every product question: finding products,
-checking features, materials, age range, or the catalog price.
+Search the store's private product catalog: kids' toys and baby products from Amazon. Prices are January 2020
+listing prices; ratings and review snippets come from Amazon Reviews 2023, so don't present them as the same moment.
+Use it FIRST for every product question: finding products, checking features, materials, age range, or the catalog price.
 
 Returns up to k products, each with: doc_id (cite it, e.g. [amz-e757234fce03]), sku (ASIN), title, brand,
 price (USD, 2020 catalog price) and price_display, price_per_oz / price_per_piece (only when the package states a
@@ -33,10 +33,14 @@ Filters are hard constraints and are never violated:
 - category, brand: case-insensitive substring match (e.g. category 'Puzzles', brand 'Melissa').
 - min_rating: products rated lower are excluded; unrated products are kept and marked 'rating_unknown'.
 - must_have_terms / exclude_terms: matched in title, features and materials, e.g. ["wood"], ["battery"].
+  Put every HARD material or feature requirement here ("wooden" -> ["wood"], "BPA-free" -> ["bpa-free"]): the query
+  alone is semantic and can return, say, an eco-friendly plastic toy for "eco-friendly wooden toy".
 
 total_candidates = 0 means nothing in the catalog satisfies the filters: say so, or relax a soft constraint
-(materials, features, category), never the budget or the age. A best score below about 0.45 means this product
-type is probably not in the catalog. For a CURRENT price or stock status, follow up with web.search.
+(materials, features, category), never the budget or the age. Use the BEST score across the results (they are
+ordered by fused rank, not by score): >= 0.52 the catalog carries it; 0.45-0.52 often only a toy version (e.g. a toy
+kitchen set for "kitchen knife set"); < 0.45 this product type is not in the catalog. For a CURRENT price or stock
+status, follow up with web.search.
 ```
 
 | Parameter | Description |

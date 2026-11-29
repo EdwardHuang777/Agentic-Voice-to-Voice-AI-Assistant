@@ -115,14 +115,28 @@ async def web_search(
     return await anyio.to_thread.run_sync(tools.run_web_search, inp)
 
 
-def warm_up() -> None:
-    """Load A's index (and make one embedding call) before the first client connects."""
+def warm_up() -> str:
+    """Load A's index (and make one embedding call) before the first client connects, and say loudly when
+    rag.search will run degraded. A's search_products never fails on a missing index or embedding key: it falls
+    back to fixtures or to BM25 with a single warning, which is easy to miss before a demo. Only its public output
+    (match_reasons) and the configured paths are used here. Returns 'full' | 'bm25_only' | 'fixtures' | 'failed'."""
     started = time.perf_counter()
+    if not settings.products_path.exists():
+        log.warning("rag.search is serving FIXTURE products: %s is missing. Run `make data index`.",
+                    settings.products_path)
+        return "fixtures"
     try:
-        out = tools.search_products(RagSearchInput(query="wooden toy", k=1))
-        log.info("catalog warm-up: %d candidates in %.1f s", out.total_candidates, time.perf_counter() - started)
+        out = tools.search_products(RagSearchInput(query="wooden toy", k=3))
     except Exception as e:  # the server still starts; rag.search will report the problem per call
         log.warning("catalog warm-up failed: %s", e, exc_info=True)
+        return "failed"
+    status = "full" if any("vector" in h.match_reasons for h in out.results) else "bm25_only"
+    log.info("catalog warm-up: %d products, %s search, %.1f s", out.total_candidates,
+             "hybrid (vector + BM25)" if status == "full" else "BM25-only", time.perf_counter() - started)
+    if status == "bm25_only" and settings.retrieval_mode != "bm25":
+        log.warning("rag.search runs BM25-ONLY (no vector index or the embedding API failed): check the key for "
+                    "EMBEDDING_MODEL=%s in .env, then `make index` and restart.", settings.embedding_model)
+    return status
 
 
 def main() -> None:
