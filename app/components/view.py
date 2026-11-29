@@ -91,11 +91,15 @@ def _price_label(rec: Recommendation) -> str:
 
 
 def _rating_text(rec: Recommendation, hit: ProductHit | None) -> str:
+    """Ratings come from Amazon Reviews 2023 (prices are 2020), so they are labelled as Amazon ratings."""
     rating = rec.rating if rec.rating is not None else (hit.rating if hit else None)
     if rating is None:
         return "No rating"
-    count = hit.rating_count if hit and hit.rating == rating else None   # never pair a count with another score
-    return f"★ {rating:.1f} · {count:,} ratings" if count else f"★ {rating:.1f}"
+    if rec.rating is not None and rec.rating_count:
+        count = rec.rating_count
+    else:   # never pair a count with another score
+        count = hit.rating_count if hit and hit.rating == rating else None
+    return f"★ {rating:.1f} · {count:,} Amazon ratings" if count else f"★ {rating:.1f} Amazon rating"
 
 
 def _image_url(hit: ProductHit | None) -> str | None:
@@ -115,7 +119,8 @@ def _unit_price(rec: Recommendation) -> str | None:
 
 
 def _availability(rec: Recommendation) -> str:
-    return _AVAILABILITY.get(rec.availability or "", "Stock unknown")
+    """Shopping listings rarely state stock, so unknown stock shows nothing."""
+    return _AVAILABILITY.get(rec.availability or "", "")
 
 
 def card_views(result: AgentResult, index: dict[str, ProductHit]) -> list[CardView]:
@@ -123,7 +128,7 @@ def card_views(result: AgentResult, index: dict[str, ProductHit]) -> list[CardVi
     for rec in sorted(result.recommendations, key=lambda r: r.rank):
         hit = index.get(rec.doc_id)
         materials = [] if rec.highlights else rec.materials[:2]   # the highlights already say what it is made of
-        chips = [*materials, *([rec.age_range] if rec.age_range else []), _availability(rec)]
+        chips = [*materials, *([rec.age_range] if rec.age_range else []), *([_availability(rec)] if _availability(rec) else [])]
         cards.append(CardView(
             rank=rec.rank, doc_id=rec.doc_id, title=rec.title, brand=rec.brand, image_url=_image_url(hit),
             price_text=_money(rec.price) if rec.price is not None else "Price unavailable",
@@ -138,6 +143,14 @@ def md_text(text: str) -> str:
     return text.replace("$", "\\$")
 
 
+def store_name(c: Citation) -> str:
+    """The store behind a live source. Shopping URLs are all google.com, so the agent puts the store at the end of
+    the title ("… · eBay - courage1037"); fall back to the URL's domain, then the cite id."""
+    if " · " in c.title:
+        return c.title.rsplit(" · ", 1)[1].strip()
+    return urlparse(c.url).netloc if c.url else c.cite_id
+
+
 def answer_markdown(answer_text: str, citations: list[Citation]) -> str:
     """Citation tokens become small source pills, like ChatGPT/Claude: "Catalog" for a private doc id, the site's
     domain for a live web source (the ids themselves are listed in the comparison table and the sources line)."""
@@ -148,8 +161,7 @@ def answer_markdown(answer_text: str, citations: list[Citation]) -> str:
         if token.startswith("amz-"):
             return ":gray-badge[Catalog]"
         c = by_id.get(token)
-        domain = urlparse(c.url).netloc if c and c.url else ""
-        return f":blue-badge[{domain or token}]"
+        return f":blue-badge[{store_name(c) if c else token}]"
     return _CITATION.sub(pill, md_text(answer_text))
 
 
@@ -182,7 +194,7 @@ def source_rows(result: AgentResult, index: dict[str, ProductHit]) -> list[dict]
         hit = index.get(c.doc_id or c.cite_id) if c.kind == "private" else None
         rows.append({
             "cite_id": c.cite_id, "kind": c.kind, "title": c.title, "url": c.url,
-            "domain": urlparse(c.url).netloc if c.url else "",
+            "domain": store_name(c) if c.kind == "web" else "",
             "snippet": (hit.features_snippet if hit else "") if c.kind == "private" else _web_snippet(result, c.url),
         })
     return rows

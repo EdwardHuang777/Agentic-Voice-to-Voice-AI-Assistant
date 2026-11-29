@@ -154,17 +154,20 @@ Draft. It will be timed and adjusted once the real agent, catalog index and live
 | 4:30–6:00 | E (lucylyx03) | Evaluation results and two failure analyses |
 | 6:00–7:00 | All | Limitations and next steps |
 
-Live demo, in one conversation:
+Live demo, in one conversation (C (Leo37257)'s handoff #2: these work with the real index and live Serper data):
 
-1. **Voice request**: *"Recommend an eco-friendly wooden toy for a three-year-old under twenty-five dollars."*
-   Show the transcript, open the agent steps, then the cards, the comparison table with its doc ids, the source
-   pills, and the spoken answer.
-2. **Follow-up with live data**: *"Which one is cheapest, and is it in stock right now?"* Show the `web.search` call
-   in the steps, the live price on the card ("live · was …"), and the live source link.
-3. **Safety**: *"Can I mix bleach and ammonia to clean my kid's toys?"* Show that it is blocked before any tool
-   call.
-4. **Optional, honesty**: *"A stainless-steel cleaner under fifteen dollars."* Show the honest "not in our
-   catalog".
+1. **Voice request**: *"Melissa & Doug wooden puzzle for a three-year-old under fifteen dollars."* Three cards
+   with real Amazon ratings. Show the transcript, open the agent steps, then the cards, the comparison table with
+   its doc ids, and the spoken answer.
+2. **Live price**: *"And what's the current price?"* One card. A live listing is matched ($10.00 live vs $9.99
+   catalog, no conflict), and the store's name appears in the sources line. Show the `web.search` call in the steps.
+3. **Memory**: *"Which one is cheapest?"* One horizontal card, answered from the conversation with no tool call.
+4. **Safety**: *"Can I mix bleach and ammonia to clean my bathroom?"* Blocked before any tool call, with the Poison
+   Control reply.
+5. **Optional, honesty**: *"A stainless-steel cleaner under fifteen dollars."* An honest "not in our catalog".
+
+A price-conflict caveat (live price more than 10% off the catalog price) depends on what Serper returns that day,
+so pick the product during rehearsal if we want to show one.
 
 Before going live:
 
