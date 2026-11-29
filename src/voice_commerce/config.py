@@ -72,14 +72,16 @@ class Settings:
     mcp_transport: str = field(default_factory=lambda: _env("MCP_TRANSPORT", "streamable-http"))  # streamable-http | stdio
     mcp_host: str = field(default_factory=lambda: _env("MCP_HOST", "127.0.0.1"))
     mcp_port: int = field(default_factory=lambda: _env_int("MCP_PORT", 8765))
-    web_search_provider: str = field(default_factory=lambda: _env("WEB_SEARCH_PROVIDER", "mock"))  # serper | tavily | brave | mock
-    web_cache_ttl_s: int = field(default_factory=lambda: _env_int("WEB_CACHE_TTL_S", 180))
-    web_rate_limit_per_min: int = field(default_factory=lambda: _env_int("WEB_RATE_LIMIT_PER_MIN", 30))
+    web_search_provider: str = field(default_factory=lambda: _env("WEB_SEARCH_PROVIDER", "mock"))  # serper | mock
+    web_cache_ttl_s: int = field(default_factory=lambda: _env_int("WEB_CACHE_TTL_S", 180))  # spec: 60-300 s
+    web_rate_limit_per_min: int = field(default_factory=lambda: _env_int("WEB_RATE_LIMIT_PER_MIN", 30))  # upstream API calls
+    rag_rate_limit_per_min: int = field(default_factory=lambda: _env_int("RAG_RATE_LIMIT_PER_MIN", 300))
+    # Per attempt; one retry on 5xx. Keep 2 x timeout + backoff under the agent's 20 s per-call budget.
+    web_timeout_s: float = field(default_factory=lambda: _env_float("WEB_TIMEOUT_S", 6.0))
+    web_country: str = field(default_factory=lambda: _env("WEB_COUNTRY", "us"))  # search market (Serper gl)
     web_allowed_domains: str = field(default_factory=lambda: _env("WEB_ALLOWED_DOMAINS", ""))  # comma list; empty = any
     web_mock_fixtures: Path = field(default_factory=lambda: _path("WEB_MOCK_FIXTURES", "tests/fixtures/web_mock.json"))
     serper_api_key: str = field(default_factory=lambda: _env("SERPER_API_KEY"), repr=False)
-    tavily_api_key: str = field(default_factory=lambda: _env("TAVILY_API_KEY"), repr=False)
-    brave_api_key: str = field(default_factory=lambda: _env("BRAVE_API_KEY"), repr=False)
 
     # ── C (Leo37257) · agent ─────────────────────────────────────────────────────────────────────────────
     tools_mock: bool = field(default_factory=lambda: _env_bool("TOOLS_MOCK", False))  # C (Leo37257)'s client serves fixtures, no MCP

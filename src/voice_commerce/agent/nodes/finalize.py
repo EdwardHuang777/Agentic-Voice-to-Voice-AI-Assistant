@@ -29,6 +29,13 @@ def build_caveats(state: dict, recs: list[dict]) -> list[str]:
         out.append(f"I loosened {', '.join(state['relaxed'])} but kept your budget and age.")
     if recs and any(t["tool"] == "web.search" and not t["ok"] for t in state.get("tool_calls", [])):
         out.append("Live prices couldn't be checked, so these are 2020 catalog prices.")
+    web_ok = any(t["tool"] == "web.search" and t["ok"] for t in state.get("tool_calls", []))
+    if recs and web_ok:  # the search worked but found no confident listing for this product
+        matched = {r["doc_id"] for r in state.get("reconciliations", []) if r.get("match_method") not in (None, "none")}
+        for r in recs:
+            if r["doc_id"] not in matched:
+                name = " ".join(r["title"].split()[:6]).rstrip(",;:&- ")
+                out.append(f"No current US listing found for {name}; the price shown is the 2020 catalog price.")
     out += state.get("warnings", [])
     return list(dict.fromkeys(out))
 

@@ -1,0 +1,171 @@
+{
+  "_comment": "REAL Serper responses for 'Crayola Farm Animals Wooden Puzzle' (gl=us), saved 2026-11-29. Shopping trimmed to the first 10 of 40 listings and imageUrl removed; nothing else edited. No API key inside.",
+  "shopping": {
+    "searchParameters": {
+      "q": "Crayola Farm Animals Wooden Puzzle",
+      "gl": "us",
+      "hl": "en",
+      "type": "shopping",
+      "num": 40,
+      "page": 1,
+      "engine": "google"
+    },
+    "shopping": [
+      {
+        "title": "Tabitha Paige Farm Animals Wooden Puzzle",
+        "source": "Target",
+        "link": "https://www.google.com/search?ibp=oshop&q=Crayola+Farm+Animals+Wooden+Puzzle&prds=localAnnotatedOfferId:1,catalogid:17373803205510193275,gpcid:16112210750506236676,pvo:2,pvt:hg&gl=us&udm=28&pvorigin=2",
+        "price": "$24.74",
+        "rating": 5,
+        "ratingCount": 1,
+        "productId": "17373803205510193275",
+        "position": 1
+      },
+      {
+        "title": "Paint Your Own Wooden Farm Animal Puzzle, Personalised Kids Craft Kit, Birthday Party Favour, Toddler Gift, Crayola Paints",
+        "source": "Etsy",
+        "price": "$8.22",
+        "productId": "7601926242250210396",
+        "position": 2
+      },
+      {
+        "title": "Farm Animals Chunky Wooden Puzzle Set",
+        "source": "T.J.Maxx",
+        "price": "$19.99",
+        "productId": "7699930298893293413",
+        "position": 3
+      },
+      {
+        "title": "Mushie Wooden Dino Puzzle",
+        "source": "Everetts Place",
+        "link": "https://www.google.com/search?ibp=oshop&q=Crayola+Farm+Animals+Wooden+Puzzle&prds=localAnnotatedOfferId:1,catalogid:3780883089116851810,gpcid:2811791108820384655,pvo:2,pvt:hg&gl=us&udm=28&pvorigin=2",
+        "price": "$20.69",
+        "rating": 4.9,
+        "ratingCount": 23,
+        "productId": "3780883089116851810",
+        "position": 4
+      },
+      {
+        "title": "Melissa & Doug Farm Animals Jigsaw Puzzles in a Box",
+        "source": "Game On Games",
+        "link": "https://www.google.com/search?ibp=oshop&q=Crayola+Farm+Animals+Wooden+Puzzle&prds=localAnnotatedOfferId:1,catalogid:4435544074212018465,gpcid:10253704930461002394,pvo:2,pvt:hg&gl=us&udm=28&pvorigin=2",
+        "price": "$14.99",
+        "rating": 4.6,
+        "ratingCount": 56,
+        "productId": "4435544074212018465",
+        "position": 5
+      },
+      {
+        "title": "Lucas & Friends Jumbo Wooden Farm Animals Puzzle for Ages 2-5",
+        "source": "TikTok Shop",
+        "link": "https://www.google.com/search?ibp=oshop&q=Crayola+Farm+Animals+Wooden+Puzzle&prds=localAnnotatedOfferId:1,catalogid:16819345196718525883,gpcid:9577549866364280916,pvo:2,pvt:hg&gl=us&udm=28&pvorigin=2",
+        "price": "$15.99",
+        "rating": 5,
+        "ratingCount": 2,
+        "productId": "16819345196718525883",
+        "position": 6
+      },
+      {
+        "title": "MasterPieces Farm Friends 48 Piece Wood Jigsaw Puzzle",
+        "source": "Books A Million",
+        "link": "https://www.google.com/search?ibp=oshop&q=Crayola+Farm+Animals+Wooden+Puzzle&prds=localAnnotatedOfferId:1,catalogid:1131319228950171812,gpcid:8200676772555064724,pvo:2,pvt:hg&gl=us&udm=28&pvorigin=2",
+        "price": "$9.99",
+        "rating": 4.4,
+        "ratingCount": 5,
+        "productId": "1131319228950171812",
+        "position": 7
+      },
+      {
+        "title": "John Deere Wooden Farm Animal Puzzle",
+        "source": "Tractor Supply Company",
+        "link": "https://www.google.com/search?ibp=oshop&q=Crayola+Farm+Animals+Wooden+Puzzle&prds=localAnnotatedOfferId:1,catalogid:10263371250185330561,gpcid:13578693660652359364,pvo:2,pvt:hg&gl=us&udm=28&pvorigin=2",
+        "price": "$12.99",
+        "rating": 1,
+        "ratingCount": 1,
+        "productId": "10263371250185330561",
+        "position": 8
+      },
+      {
+        "title": "Farm Animals Wooden Puzzle • Toddler Educational Toy",
+        "source": "Etsy",
+        "price": "$8.21",
+        "rating": 5,
+        "ratingCount": 3,
+        "productId": "17770334173209014581",
+        "position": 9
+      },
+      {
+        "title": "Wooden Farm Animals Jigsaw Puzzle",
+        "source": "eBay - juan214",
+        "price": "$31.99",
+        "productId": "8894486407708476331",
+        "position": 10
+      }
+    ],
+    "credits": 2
+  },
+  "search": {
+    "searchParameters": {
+      "q": "Crayola Farm Animals Wooden Puzzle",
+      "gl": "us",
+      "hl": "en",
+      "type": "search",
+      "engine": "google"
+    },
+    "organic": [
+      {
+        "title": "8 Piece Paintable Kids Farm Animal Puzzle With Optional ...",
+        "link": "https://www.etsy.com/listing/1723223887/8-piece-paintable-kids-farm-animal",
+        "displayedLink": "https://www.etsy.com › listing › 1723223887 › 8-piece-paintable-kids-farm...",
+        "snippet": "Wooden farm animal puzzle with cut-out shapes of a cow, Include Crayola Paints?: Optional Personalisation and Crayola Washable Paints! ($11.04 - $13.80) ($12. ...",
+        "rating": 4.9,
+        "ratingCount": 2509,
+        "position": 1
+      },
+      {
+        "title": "Crayola - Farm Puzzle Stampers",
+        "link": "https://www.bigw.com.au/product/crayola-farm-puzzle-stampers/p/9901374364?srsltid=AY6E962eT2pvLi9kFgSS_L1OAlFIJq5NKGinMjr1LyYr5I70dh8W0mxY",
+        "displayedLink": "https://www.bigw.com.au › product › ... › 9901374364",
+        "snippet": "Toddlers will delight in the adorable farm animals featured in this Crayola Wooden Farm Puzzle, a wooden toy for toddlers that doubles as a stamp set!",
+        "position": 2
+      },
+      {
+        "title": "Crayola - Farm Puzzle Stampers | Online Toys",
+        "link": "https://www.lasoo.com.au/products/online-toys/1633183/crayola-farm-puzzle-stampers?srsltid=AY6E963R-0rbLF-QsYxjQzy9M_wGWWEgCmcUxKsi5g4bFqNi75V2Th9s",
+        "displayedLink": "https://www.lasoo.com.au › products › ... › crayola-farm-puzzle-stampers",
+        "snippet": "Toddlers will delight in the adorable farm animals featured in this Crayola Wooden Farm Puzzle, a wooden toy for toddlers that doubles as a stamp set!",
+        "rating": 4.9,
+        "ratingCount": 219,
+        "position": 3
+      },
+      {
+        "title": "Buy Crayola - Farm Puzzle Stampers",
+        "link": "https://www.kogan.com/au/buy/online-toys-australia-crayola-farm-puzzle-stampers-04-0143/",
+        "displayedLink": "https://www.kogan.com › au › buy › online-toys-australia-crayo...",
+        "snippet": "Toddlers will delight in the adorable farm animals featured in this Crayola Wooden Farm Puzzle, a wooden toy for toddlers that doubles as a stamp set!",
+        "position": 4
+      },
+      {
+        "title": "Crayola - Farm Puzzle Stampers",
+        "link": "https://www.woolworths.com.au/shop/productdetails/1112849971/crayola-farm-puzzle-stampers",
+        "displayedLink": "https://www.woolworths.com.au › shop › ... › crayola-farm-puzzle-stampers",
+        "snippet": "Toddlers will delight in the adorable farm animals featured in this Crayola Wooden Farm Puzzle, a wooden toy for toddlers that doubles as a stamp set!",
+        "position": 5
+      },
+      {
+        "title": "Crayola CIY: Popsicle Stick Animal Puzzle",
+        "link": "https://www.facebook.com/crayola/videos/crayola-ciy-popsicle-stick-animal-puzzle/517870228886627/",
+        "displayedLink": "https://www.facebook.com › crayola › ... › 517870228886627",
+        "position": 6
+      },
+      {
+        "title": "Buy Crayola - Farm Puzzle Stampers",
+        "link": "https://www.dicksmith.com.au/da/buy/online-toys-australia-crayola-farm-puzzle-stampers-04-0143/",
+        "displayedLink": "https://www.dicksmith.com.au › da › buy › online-toys-australia-crayo...",
+        "snippet": "Toddlers will delight in the adorable farm animals featured in this Crayola Wooden Farm Puzzle, a wooden toy for toddlers that doubles as a stamp set!",
+        "position": 7
+      }
+    ],
+    "credits": 1
+  }
+}

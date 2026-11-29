@@ -1,0 +1,38 @@
+{
+  "description": "What an MCP tool returns instead of results (rate limited, provider down, bad args...).",
+  "properties": {
+    "error": {
+      "enum": [
+        "rate_limited",
+        "provider_error",
+        "invalid_arguments",
+        "timeout",
+        "blocked_by_policy"
+      ],
+      "title": "Error",
+      "type": "string"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
+    },
+    "retry_after_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Retry After S"
+    }
+  },
+  "required": [
+    "error",
+    "message"
+  ],
+  "title": "ToolError",
+  "type": "object"
+}

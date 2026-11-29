@@ -80,6 +80,10 @@ def deterministic_checks(state: dict, evidence: list[dict]) -> dict[str, list[st
             out["violations"].append(f"{r['doc_id']} age range '{r.get('age_range')}' excludes the child's age {c.get('child_age_years')}")
     if _RATING.search(shown + " " + spoken) and not any(h.get("rating") is not None for h in evidence):
         out["unsupported"].append("mentions a rating, but none of these products has one in the evidence")
+    if re.search(r"\bin[- ]stock\b", shown + " " + spoken, re.IGNORECASE):
+        live_ok = any(w.get("availability") == "in_stock" for w in state.get("web_results", []))
+        if not live_ok:
+            out["unsupported"].append("says a product is in stock, but no live listing states that")
     have = [float(h["rating"]) for h in evidence if h.get("rating") is not None]
     for m in _RATING_NUM.findall(shown + " " + spoken):
         if have and not any(abs(float(m) - r) <= 0.051 for r in have):

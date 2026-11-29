@@ -19,18 +19,20 @@ def reconciler_node(state: dict) -> dict:
     hits = [ProductHit.model_validate(h) for h in state.get("rag_results", [])]
     web = [WebResult.model_validate({k: v for k, v in w.items() if k != "cite_id"}) for w in state.get("web_results", [])]
     cite_by_url = {w["url"]: w["cite_id"] for w in state.get("web_results", [])}
+    merchant_by_url = {w["url"]: w.get("merchant") for w in state.get("web_results", [])}
     recs = reconcile(hits, web) if hits and web else []
     wants_live = bool((state.get("intent") or {}).get("needs_live_data"))
     display: dict[str, dict] = {}
     for h in hits:
         display[h.doc_id] = {"price": h.price, "price_source": "catalog", "catalog_price": h.price, "live_price": None,
-                             "live_url": None, "availability": None, "conflict_note": None, "web_cite": None}
+                             "live_url": None, "availability": None, "conflict_note": None, "web_cite": None, "merchant": None}
     for r in recs:
         if r.match_method == "none":
             continue
         d = display[r.doc_id]
         d |= {"live_price": r.live_price, "live_url": r.web_url, "availability": r.live_availability,
-              "conflict_note": r.note if r.conflict else None, "web_cite": cite_by_url.get(r.web_url)}
+              "conflict_note": r.note if r.conflict else None, "web_cite": cite_by_url.get(r.web_url),
+              "merchant": merchant_by_url.get(r.web_url)}
         if wants_live and r.live_price is not None:
             d |= {"price": r.live_price, "price_source": "catalog+live"}
     matched = [r for r in recs if r.match_method != "none"]
