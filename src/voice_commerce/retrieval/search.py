@@ -37,7 +37,10 @@ Output semantics
       0.45 - 0.52   ambiguous: often a toy version of the item ('kitchen knife set' -> toy kitchen set, 0.48)
       < 0.45        probably not in the catalog ('stainless steel cleaner' 0.41, 'laundry detergent' 0.35)
     Use max(score) of the results, not a single hit, for the "not in catalog" decision.
-  * `rating`: Amazon Reviews 2023 average_rating joined on ASIN, or None. Never invented.
+  * `rating` / `rating_count`: Amazon Reviews 2023 average_rating / rating_number joined on ASIN, or None.
+    Never invented.
+  * `review_snippets`: up to 2 customer review excerpts (≤ 200 chars, most helpful first) from reviews.parquet;
+    empty when the product has no matched reviews. They are opinions, not product facts.
   * `total_candidates`: number of products passing all filters, before the top-k cut. 0 means nothing in
     the catalog satisfies the constraints (results is then empty; never a silent over-budget item).
   * `match_reasons`: 'vector', 'bm25', 'rerank', 'filter:<name>' for each active filter, 'age_unknown',
@@ -72,6 +75,7 @@ RRF_K = 60
 RERANK_DEPTH = 30
 AGE_UNKNOWN_PENALTY = 0.85
 SNIPPET_MAX = 300
+REVIEW_SNIPPETS = 2   # per hit, each ≤ 200 chars
 
 
 @dataclass
@@ -81,6 +85,7 @@ class _Index:
     vectors: np.ndarray | None          # row i <-> products.iloc[i], L2-normalized
     search_text: list[str]              # canon(title + features + materials) for term filters
     bm25_order: np.ndarray              # products row -> bm25 doc position
+    reviews: dict[str, list[str]]       # doc_id -> review snippets (most helpful first), from reviews.parquet
 
 
 _INDEX: _Index | None = None
@@ -119,6 +124,19 @@ def _load_vectors(doc_ids: list[str]) -> np.ndarray | None:
     return mat / np.clip(np.linalg.norm(mat, axis=1, keepdims=True), 1e-9, None)
 
 
+def _load_reviews() -> dict[str, list[str]]:
+    if not settings.reviews_path.exists():
+        return {}
+    r = pd.read_parquet(settings.reviews_path, columns=["product_id", "snippet", "helpful_vote"])
+    r = r.sort_values(["product_id", "helpful_vote"], ascending=[True, False])
+    return r.groupby("product_id")["snippet"].apply(lambda s: [_shorten(x) for x in s.head(REVIEW_SNIPPETS)]).to_dict()
+
+
+def _shorten(text: str, limit: int = 200) -> str:
+    text = " ".join(str(text).split())
+    return text if len(text) <= limit else text[: limit - 1].rsplit(" ", 1)[0] + "…"
+
+
 def _load() -> _Index | None:
     global _INDEX
     if _INDEX is not None:
@@ -152,6 +170,7 @@ def _load() -> _Index | None:
             vectors=_load_vectors(products["doc_id"].tolist()),
             search_text=search_text,
             bm25_order=np.array([pos[d] for d in products["doc_id"]]),
+            reviews=_load_reviews(),
         )
         if _INDEX.vectors is None:
             _warn_once("no vector index found; search runs BM25 only (run `make index` with an embedding API key)")
@@ -254,13 +273,15 @@ def _str_or_none(x):
     return x if isinstance(x, str) and x else None
 
 
-def _hit(p: pd.Series, query: str, score: float, reasons: list[str]) -> ProductHit:
+def _hit(p: pd.Series, query: str, score: float, reasons: list[str], reviews: list[str]) -> ProductHit:
     return ProductHit(
         doc_id=p["doc_id"], sku=_str_or_none(p["sku"]), title=str(p["title"]), brand=_str_or_none(p["brand"]), category=_str_or_none(p["category"]),
         price=_num_or_none(p["price"]), price_display=_str_or_none(p["price_display"]),
         size_oz=_num_or_none(p["size_oz"]), price_per_oz=_num_or_none(p["price_per_oz"]),
         unit_count=_num_or_none(p["unit_count"]), price_per_piece=_num_or_none(p["price_per_piece"]),
-        rating=_num_or_none(p["rating"]), ingredients=_str_or_none(p["ingredients"]), materials=list(p["materials"]),
+        rating=_num_or_none(p["rating"]),
+        rating_count=int(p["rating_count"]) if pd.notna(p["rating_count"]) else None,
+        review_snippets=list(reviews), ingredients=_str_or_none(p["ingredients"]), materials=list(p["materials"]),
         age_range=_str_or_none(p["age_range"]), features_snippet=_snippet(list(p["features"]), query),
         product_url=_str_or_none(p["product_url"]), image_url=_str_or_none(p["image_url"]), score=round(float(score), 4),
         match_reasons=reasons,
@@ -330,7 +351,8 @@ def search_products(inp: RagSearchInput, *, mode: str | None = None, rerank: boo
             r.append("rating_unknown")
         return r
 
-    hits = [_hit(ix.products.iloc[cand[j]], inp.query, rel(j), reasons(j)) for j in order[: max(inp.k, RERANK_DEPTH)]]
+    hits = [_hit(ix.products.iloc[cand[j]], inp.query, rel(j), reasons(j),
+                 ix.reviews.get(ix.products.at[cand[j], "doc_id"], [])) for j in order[: max(inp.k, RERANK_DEPTH)]]
     if do_rerank and settings.reranker_model:
         from voice_commerce.retrieval.rerank import rerank as _rerank
 
