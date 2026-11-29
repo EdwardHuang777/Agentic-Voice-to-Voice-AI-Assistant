@@ -52,3 +52,10 @@ def test_cheapest_followup_is_one_product_even_if_the_llm_picks_three():
     assert [r["price"] for r in recs] == [7.99]
     recs, _ = build_outputs({"intent": {"task": "product_search", "constraints": {}}}, ev, draft)
     assert len(recs) == 3
+
+
+def test_no_results_wording_keeps_budget_and_age_after_a_relaxed_retry():
+    from voice_commerce.agent.nodes.answerer import no_results_answer
+    c = {"intent": {"constraints": {"budget_max": 1, "child_age_years": 4}}}
+    assert "under $1" in no_results_answer({**c, "relevance": "not_carried", "relaxed": ["category"]})
+    assert "anything in our catalog that matches" in no_results_answer({"relevance": "not_carried"})
