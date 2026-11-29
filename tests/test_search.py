@@ -115,3 +115,15 @@ def test_warm_latency_bm25():
 def test_mode_override_validated():
     with pytest.raises(ValueError):
         _search("toy", mode="magic")
+
+
+def test_rating_count_and_review_snippets():
+    out = _search("LEGO Star Wars", k=10)
+    rated = [h for h in out.results if h.rating is not None]
+    assert rated, "expected some enriched products for a LEGO query"
+    for h in out.results:
+        assert (h.rating is None) == (h.rating_count is None)
+        assert len(h.review_snippets) <= 2 and all(len(s) <= 200 for s in h.review_snippets)
+        if h.rating is None:
+            assert h.review_snippets == []
+    assert any(h.review_snippets for h in rated)

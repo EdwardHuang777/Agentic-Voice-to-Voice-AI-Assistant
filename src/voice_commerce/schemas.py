@@ -47,7 +47,8 @@ class ProductFilters(BaseModel):
         None, ge=0, description="Keep products whose manufacturer-recommended age range includes this age."
     )
     min_rating: float | None = Field(
-        None, ge=0, le=5, description="The 2020 catalog has no ratings, so this only applies to rows that have one."
+        None, ge=0, le=5,
+        description="Minimum Amazon rating. Products without a rating (~42%) are kept and marked 'rating_unknown'.",
     )
     must_have_terms: list[str] = Field(
         default_factory=list,
@@ -76,7 +77,14 @@ class ProductHit(BaseModel):
     price_per_oz: float | None = Field(None, description="price / size_oz: INSTRUCTION.md's unit normalization for fair comparison.")
     unit_count: float | None = Field(None, description="Pieces/count in the package ('10Piece', '24-count'), when stated.")
     price_per_piece: float | None = Field(None, description="price / unit_count.")
-    rating: float | None = Field(None, description="The 2020 catalog has no ratings: keep None, never invent one.")
+    rating: float | None = Field(
+        None, description="Amazon Reviews 2023 average_rating joined on ASIN (1-5); None when the product has no match. Never invented."
+    )
+    rating_count: int | None = Field(None, description="Number of Amazon ratings behind `rating` (Amazon Reviews 2023).")
+    review_snippets: list[str] = Field(
+        default_factory=list,
+        description="Up to 2 short customer review excerpts (Amazon Reviews 2023), most helpful first. Quote them as reviews, not as product facts.",
+    )
     ingredients: str | None = Field(None, description="The 2020 catalog has no ingredients column: usually None.")
     materials: list[str] = Field(default_factory=list, description="Materials/claims extracted from text, e.g. ['wood', 'non-toxic'].")
     age_range: str | None = Field(None, description="Human-readable manufacturer-recommended age, e.g. '3 years and up'.")
