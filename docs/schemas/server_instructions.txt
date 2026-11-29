@@ -1,0 +1,5 @@
+Two tools for a voice shopping assistant over a kids' toys & baby products catalog.
+rag.search searches the store's private catalog and is the source of truth for product facts; call it first.
+web.search searches the live web for current prices, stock and merchants; call it only when the user needs
+live information, after rag.search, using the catalog product's brand and title as the query.
+Every failure returns isError=true with {error, message, retry_after_s}.

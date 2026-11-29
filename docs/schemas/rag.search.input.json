@@ -1,0 +1,144 @@
+{
+  "$defs": {
+    "ProductFilters": {
+      "description": "Metadata filters for `rag.search`. Every field is optional; None means \"don't filter\".",
+      "properties": {
+        "min_price": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lowest acceptable price in USD.",
+          "title": "Min Price"
+        },
+        "max_price": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Highest acceptable price in USD (the budget).",
+          "title": "Max Price"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Case-insensitive substring of the category path, e.g. 'Puzzles' or 'Baby Products'.",
+          "title": "Category"
+        },
+        "brand": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Case-insensitive brand/manufacturer match.",
+          "title": "Brand"
+        },
+        "child_age_years": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Keep products whose manufacturer-recommended age range includes this age.",
+          "title": "Child Age Years"
+        },
+        "min_rating": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Minimum Amazon rating. Products without a rating (~42%) are kept and marked 'rating_unknown'.",
+          "title": "Min Rating"
+        },
+        "must_have_terms": {
+          "description": "Terms that must appear in title/features/materials, e.g. ['wood', 'bpa-free'].",
+          "items": {
+            "type": "string"
+          },
+          "title": "Must Have Terms",
+          "type": "array"
+        },
+        "exclude_terms": {
+          "description": "Terms that must NOT appear.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Exclude Terms",
+          "type": "array"
+        }
+      },
+      "title": "ProductFilters",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "query": {
+      "description": "What the shopper wants, rewritten as a product search (e.g. 'eco-friendly wooden toy for toddlers'). Max 300 characters.",
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Query",
+      "type": "string"
+    },
+    "filters": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProductFilters"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Hard constraints (see the tool description). Omit or leave fields null for no constraint."
+    },
+    "k": {
+      "default": 5,
+      "description": "Number of products to return (1-20).",
+      "maximum": 20,
+      "minimum": 1,
+      "title": "K",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "query"
+  ],
+  "title": "rag_searchArguments",
+  "type": "object"
+}

@@ -1,0 +1,392 @@
+{
+  "$defs": {
+    "ProductFilters": {
+      "description": "Metadata filters for `rag.search`. Every field is optional; None means \"don't filter\".",
+      "properties": {
+        "min_price": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lowest acceptable price in USD.",
+          "title": "Min Price"
+        },
+        "max_price": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Highest acceptable price in USD (the budget).",
+          "title": "Max Price"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Case-insensitive substring of the category path, e.g. 'Puzzles' or 'Baby Products'.",
+          "title": "Category"
+        },
+        "brand": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Case-insensitive brand/manufacturer match.",
+          "title": "Brand"
+        },
+        "child_age_years": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Keep products whose manufacturer-recommended age range includes this age.",
+          "title": "Child Age Years"
+        },
+        "min_rating": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Minimum Amazon rating. Products without a rating (~42%) are kept and marked 'rating_unknown'.",
+          "title": "Min Rating"
+        },
+        "must_have_terms": {
+          "description": "Terms that must appear in title/features/materials, e.g. ['wood', 'bpa-free'].",
+          "items": {
+            "type": "string"
+          },
+          "title": "Must Have Terms",
+          "type": "array"
+        },
+        "exclude_terms": {
+          "description": "Terms that must NOT appear.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Exclude Terms",
+          "type": "array"
+        }
+      },
+      "title": "ProductFilters",
+      "type": "object"
+    },
+    "ProductHit": {
+      "description": "One catalog product returned by `rag.search`. `doc_id` is the private citation id.",
+      "properties": {
+        "doc_id": {
+          "description": "Stable private document id: 'amz-' + first 12 chars of 'Uniq Id'.",
+          "title": "Doc Id",
+          "type": "string"
+        },
+        "sku": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Amazon ASIN parsed from the product URL. Used for reconciliation.",
+          "title": "Sku"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "brand": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Brand"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Full category path, ' > ' separated.",
+          "title": "Category"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Catalog selling price in USD (Jan 2020 snapshot). None if unparseable.",
+          "title": "Price"
+        },
+        "price_display": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Original price string, e.g. '$12.79' or '$15.99 - $44.99'.",
+          "title": "Price Display"
+        },
+        "size_oz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Total content size in ounces (multi-packs summed), when stated.",
+          "title": "Size Oz"
+        },
+        "price_per_oz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "price / size_oz: INSTRUCTION.md's unit normalization for fair comparison.",
+          "title": "Price Per Oz"
+        },
+        "unit_count": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Pieces/count in the package ('10Piece', '24-count'), when stated.",
+          "title": "Unit Count"
+        },
+        "price_per_piece": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "price / unit_count.",
+          "title": "Price Per Piece"
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Amazon Reviews 2023 average_rating joined on ASIN (1-5); None when the product has no match. Never invented.",
+          "title": "Rating"
+        },
+        "rating_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Number of Amazon ratings behind `rating` (Amazon Reviews 2023).",
+          "title": "Rating Count"
+        },
+        "review_snippets": {
+          "description": "Up to 2 short customer review excerpts (Amazon Reviews 2023), most helpful first. Quote them as reviews, not as product facts.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Review Snippets",
+          "type": "array"
+        },
+        "ingredients": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The 2020 catalog has no ingredients column: usually None.",
+          "title": "Ingredients"
+        },
+        "materials": {
+          "description": "Materials/claims extracted from text, e.g. ['wood', 'non-toxic'].",
+          "items": {
+            "type": "string"
+          },
+          "title": "Materials",
+          "type": "array"
+        },
+        "age_range": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Human-readable manufacturer-recommended age, e.g. '3 years and up'.",
+          "title": "Age Range"
+        },
+        "features_snippet": {
+          "default": "",
+          "description": "Short evidence text the answerer may quote and cite.",
+          "title": "Features Snippet",
+          "type": "string"
+        },
+        "product_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Product Url"
+        },
+        "image_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Url"
+        },
+        "score": {
+          "default": 0.0,
+          "description": "Final retrieval score after fusion/rerank (higher is better).",
+          "title": "Score",
+          "type": "number"
+        },
+        "match_reasons": {
+          "description": "Why it matched, e.g. ['vector', 'bm25', 'rerank', 'filter:max_price'].",
+          "items": {
+            "type": "string"
+          },
+          "title": "Match Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "doc_id",
+        "title"
+      ],
+      "title": "ProductHit",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "query": {
+      "title": "Query",
+      "type": "string"
+    },
+    "filters_applied": {
+      "$ref": "#/$defs/ProductFilters"
+    },
+    "results": {
+      "items": {
+        "$ref": "#/$defs/ProductHit"
+      },
+      "title": "Results",
+      "type": "array"
+    },
+    "total_candidates": {
+      "default": 0,
+      "description": "Candidates before top-k cut (useful for 'nothing matched' handling).",
+      "title": "Total Candidates",
+      "type": "integer"
+    },
+    "latency_ms": {
+      "default": 0.0,
+      "title": "Latency Ms",
+      "type": "number"
+    }
+  },
+  "required": [
+    "query",
+    "filters_applied",
+    "results"
+  ],
+  "title": "RagSearchOutput",
+  "type": "object"
+}

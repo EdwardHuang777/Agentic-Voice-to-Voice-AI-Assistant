@@ -1,0 +1,34 @@
+{
+  "properties": {
+    "query": {
+      "description": "Product to look up, ideally the catalog product's brand and title. Max 300 characters.",
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Query",
+      "type": "string"
+    },
+    "max_results": {
+      "default": 5,
+      "description": "Number of results to return (1-10).",
+      "maximum": 10,
+      "minimum": 1,
+      "title": "Max Results",
+      "type": "integer"
+    },
+    "mode": {
+      "default": "shopping",
+      "description": "'shopping' for store listings with prices (default), 'web' for ordinary web pages.",
+      "enum": [
+        "shopping",
+        "web"
+      ],
+      "title": "Mode",
+      "type": "string"
+    }
+  },
+  "required": [
+    "query"
+  ],
+  "title": "web_searchArguments",
+  "type": "object"
+}

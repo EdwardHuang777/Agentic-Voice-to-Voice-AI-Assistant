@@ -1,0 +1,143 @@
+{
+  "$defs": {
+    "WebResult": {
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "snippet": {
+          "default": "",
+          "title": "Snippet",
+          "type": "string"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "USD. None when no price is shown or it is in another currency.",
+          "title": "Price"
+        },
+        "price_display": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Display"
+        },
+        "availability": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "'in_stock' | 'out_of_stock' | 'limited' | None (unknown).",
+          "title": "Availability"
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rating"
+        },
+        "source_domain": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Host of `url` (for shopping listings this is google.com).",
+          "title": "Source Domain"
+        },
+        "merchant": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Store selling the item, for shopping listings (e.g. 'Target').",
+          "title": "Merchant"
+        }
+      },
+      "required": [
+        "title",
+        "url"
+      ],
+      "title": "WebResult",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "query": {
+      "title": "Query",
+      "type": "string"
+    },
+    "results": {
+      "items": {
+        "$ref": "#/$defs/WebResult"
+      },
+      "title": "Results",
+      "type": "array"
+    },
+    "provider": {
+      "description": "'serper' | 'tavily' | 'brave' | 'mock' ...",
+      "title": "Provider",
+      "type": "string"
+    },
+    "cached": {
+      "default": false,
+      "title": "Cached",
+      "type": "boolean"
+    },
+    "fetched_at": {
+      "format": "date-time",
+      "title": "Fetched At",
+      "type": "string"
+    },
+    "latency_ms": {
+      "default": 0.0,
+      "title": "Latency Ms",
+      "type": "number"
+    }
+  },
+  "required": [
+    "query",
+    "results",
+    "provider"
+  ],
+  "title": "WebSearchOutput",
+  "type": "object"
+}

@@ -122,11 +122,12 @@ class WebResult(BaseModel):
     title: str
     url: str
     snippet: str = ""
-    price: float | None = None
+    price: float | None = Field(None, description="USD. None when no price is shown or it is in another currency.")
     price_display: str | None = None
     availability: str | None = Field(None, description="'in_stock' | 'out_of_stock' | 'limited' | None (unknown).")
     rating: float | None = None
-    source_domain: str | None = None
+    source_domain: str | None = Field(None, description="Host of `url` (for shopping listings this is google.com).")
+    merchant: str | None = Field(None, description="Store selling the item, for shopping listings (e.g. 'Target').")
 
 
 class WebSearchOutput(BaseModel):

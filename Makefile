@@ -4,7 +4,7 @@
 # Runs inside the uv-locked .venv by default (no activation needed); override with `make PY=python`.
 PY ?= uv run python
 
-.PHONY: install enrich data index mcp app agent eval eval-scenarios eval-retrieval test lint
+.PHONY: install enrich data index mcp mcp-schemas app agent eval eval-scenarios eval-retrieval test lint
 
 install:          ## create/update .venv from uv.lock (all extras + dev tools)
 	uv sync --all-extras
@@ -20,6 +20,9 @@ index:            ## products.parquet -> data/index (vectors + BM25)         (A 
 
 mcp:              ## start the two-tool MCP server on $$MCP_HOST:$$MCP_PORT  (B · EdwardHuang777)
 	$(PY) -m voice_commerce.mcp_server.server
+
+mcp-schemas:      ## export tools/list + JSON schemas to docs/schemas/         (B · EdwardHuang777)
+	$(PY) -m voice_commerce.mcp_server.export_schemas
 
 agent:            ## one text turn from the CLI: make agent Q="wooden toy under 25"   (C · Leo37257)
 	$(PY) -m voice_commerce.agent.runner "$(Q)"
