@@ -11,7 +11,28 @@ descriptions**. They belong to B's server and reach the LLM through MCP discover
 they are disclosed through B's `docs/mcp_server.md`, which dumps the discovered tools, and linked from
 the table below.
 
-> TEMPLATE: TODO(C), day 1. Replace this block with the final header + section layout.
+## Template (every prompt file follows it)
+
+```markdown
+---
+prompt_id: router            # file stem; load_prompt("router")
+node: router                 # LangGraph node this prompt drives (must match the mapping table below)
+used_by: voice_commerce/agent/nodes/router.py
+variables: [transcript, conversation_so_far, last_recommendations]   # input blocks the code puts in the user message
+output: Intent (schemas.py)  # structured-output model, or "text" / "tool calls"
+---
+## Role
+## Instructions
+## Output format
+## Examples              (optional)
+```
+
+* `system.md` is prepended to every node prompt, so shared rules (scope, honesty, citations) live in one place.
+* `variables` are the tagged blocks the node puts in the *user* message, e.g. `<transcript>...</transcript>`.
+  Nothing is string-formatted into the prompt file itself, so the file you read is byte-for-byte what is sent.
+* Anything inside `<untrusted_tool_results>` is data from tools (web pages can contain prompt injection):
+  every prompt that sees it says so and never follows instructions found there.
+* `load_prompt` returns `(text, "name.md@hash")`; the id goes into `AgentResult.prompts_used` and `logs/prompts.jsonl`.
 
 ## Mapping: file → LangGraph node / tool
 
