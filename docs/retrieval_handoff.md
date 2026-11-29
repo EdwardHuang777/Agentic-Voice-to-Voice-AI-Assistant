@@ -47,6 +47,11 @@ no API key → BM25 only. A warning is logged once. `tests/test_interfaces.py` p
   otherwise). The schema description still says "keep None" (see 4a). Prices are a Jan 2020 snapshot and ratings
   are from 2023: the answerer should not present them as the same moment. Ratings are a fine citation as
   "Amazon rating 4.6 (dataset, 2023)".
+* **Prompts to update when you adopt ratings** (they currently forbid any rating, so nothing breaks, but the new
+  data goes unused): `prompts/system.md:13` ("the catalog has NO customer ratings, NO reviews"),
+  `prompts/answerer.md:17` ("Ratings: the catalog has none… Never mention a star rating"), `prompts/tool_use.md:13`
+  ("There are no ratings, reviews or ingredients"), and the fallback sentence in `agent/nodes/answerer.py:82`.
+  `agent/nodes/critic.py:77` is already compatible: it only flags a rating when no evidence hit carries one.
 * `min_rating`: products below it are excluded; products with no rating are kept with `rating_unknown`.
 * `child_age_years`: products with unknown age are kept with `age_unknown` and ranked lower (×0.85).
 * `total_candidates == 0` → nothing satisfies the filters; results are empty (never an over-budget item).
