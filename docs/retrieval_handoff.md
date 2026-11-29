@@ -1,6 +1,6 @@
 # Retrieval (A): handoff to the team
 
-> **Status: A is done.** Merged in PR #5 (retrieval) and PR #6 (schema fields). This file is everything you
+> **Status: A is done.** Merged in PR #5 (retrieval) and PR #7 (schema fields). This file is everything you
 > need from A; there is no separate announcement. Details: `docs/data_and_indexing.md`, `data/README.md`,
 > `notebooks/01_data_ingestion.ipynb`.
 
@@ -44,8 +44,8 @@ API key → BM25 only (a warning is logged once). All tests pass either way.
 
 | File | Change | Effect on you |
 |---|---|---|
-| `src/voice_commerce/schemas.py` (PR #6) | `ProductHit.rating` description: now "Amazon Reviews 2023 average_rating…; None when no match" (was "keep None"). `ProductFilters.min_rating`: products without a rating are kept and marked `rating_unknown`. **New optional fields** `ProductHit.rating_count: int \| None` and `ProductHit.review_snippets: list[str]` (≤ 2 excerpts, ≤ 200 chars each) | Backward compatible. Existing code and tests pass unchanged (196 passed) |
-| `tests/fixtures/sample_rag_results.json` (PR #6) | the two new fields added with empty values | none |
+| `src/voice_commerce/schemas.py` (PR #7) | `ProductHit.rating` description: now "Amazon Reviews 2023 average_rating…; None when no match" (was "keep None"). `ProductFilters.min_rating`: products without a rating are kept and marked `rating_unknown`. **New optional fields** `ProductHit.rating_count: int \| None` and `ProductHit.review_snippets: list[str]` (≤ 2 excerpts, ≤ 200 chars each) | Backward compatible. Existing code and tests pass unchanged (196 passed) |
+| `tests/fixtures/sample_rag_results.json` (PR #7) | the two new fields added with empty values | none |
 | `src/voice_commerce/config.py`, `.env.example` (A section) | `ENRICH_DIR`, `ENRICH_CATEGORIES`, `ENRICH_MAX_REVIEWS`, `REVIEWS_PATH` | none |
 | `Makefile` | new target `enrich` | none |
 
