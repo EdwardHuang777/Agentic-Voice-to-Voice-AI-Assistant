@@ -9,4 +9,4 @@ from voice_commerce.agent.guardrails.output_guard import check_output
 from voice_commerce.agent.guardrails.policies import safe_reply
 from voice_commerce.agent.guardrails.tool_guard import check_tool_call, check_tool_result
 
-__all__ = ["check_input", "check_tool_call", "check_tool_result", "check_output", "safe_reply"]
+__all__ = ["check_input", "check_output", "check_tool_call", "check_tool_result", "safe_reply"]

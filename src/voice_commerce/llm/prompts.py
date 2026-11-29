@@ -6,14 +6,14 @@ loaded at runtime through `load_prompt`, so the disclosed prompts are exactly th
 from __future__ import annotations
 
 import hashlib
-from functools import lru_cache
+from functools import cache
 
 from voice_commerce.config import REPO_ROOT
 
 PROMPTS_DIR = REPO_ROOT / "prompts"
 
 
-@lru_cache(maxsize=None)
+@cache
 def load_prompt(name: str) -> tuple[str, str]:
     """Return (prompt_text, 'name@hash6'). `name` is the file stem, e.g. 'router'."""
     text = (PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8")
