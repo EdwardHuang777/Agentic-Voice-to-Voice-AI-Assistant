@@ -128,6 +128,20 @@ def test_should_process_audio_only_once_per_recording():
     assert ok2 and d2 != d
 
 
+def test_clearing_the_widget_resets_so_the_same_clip_can_be_sent_again():
+    ok, d = view.should_process_audio(b"RIFF-one", None)
+    assert view.should_process_audio(None, d) == (False, None)
+    assert view.should_process_audio(b"RIFF-one", None) == (True, d)
+
+
+def test_rating_count_only_shown_next_to_its_own_rating():
+    hit = ProductHit(**{**HITS[0], "rating": 2.1, "rating_count": 10})
+    idx = {hit.doc_id: hit}
+    assert view.card_views(rec_with(rating=4.0), idx)[0].rating_text == "★ 4.0"
+    assert view.card_views(rec_with(rating=None), idx)[0].rating_text == "★ 2.1 · 10 ratings"
+    assert view.card_views(rec_with(rating=2.1), idx)[0].rating_text == "★ 2.1 · 10 ratings"
+
+
 def test_dollar_signs_are_escaped_so_markdown_does_not_render_math():
     assert view.md_text("between $12 and $25") == "between \\$12 and \\$25"
     assert view.answer_markdown("Now $22.99 [W1], was $19.99 [amz-e757234fce03].") == \

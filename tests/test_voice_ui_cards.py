@@ -63,3 +63,13 @@ def test_safety_notice_shows_category_and_escaped_reply():
 def test_css_is_a_style_block():
     css = cards.css()
     assert css.startswith("<style>") and ".vc-card" in css and css.endswith("</style>")
+
+
+def test_agent_panel_timeline_escapes_html_in_summaries():
+    from app.components.agent_panel import timeline_markdown
+    from voice_commerce.schemas import TraceEvent
+
+    md = timeline_markdown([TraceEvent(node="router", latency_ms=410, summary='brand <iframe src="x"></iframe> & $25'),
+                            TraceEvent(node="planner<b>", latency_ms=900, summary="")])
+    assert "<iframe" not in md and "&lt;iframe" in md and "<b>" not in md
+    assert "\\$25" in md and "**router**" in md

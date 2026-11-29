@@ -77,7 +77,7 @@ def _rating_text(rec: Recommendation, hit: ProductHit | None) -> str:
     rating = rec.rating if rec.rating is not None else (hit.rating if hit else None)
     if rating is None:
         return "No rating"
-    count = hit.rating_count if hit else None
+    count = hit.rating_count if hit and hit.rating == rating else None   # never pair a count with another score
     return f"★ {rating:.1f} · {count:,} ratings" if count else f"★ {rating:.1f}"
 
 
@@ -166,6 +166,6 @@ def source_rows(result: AgentResult, index: dict[str, ProductHit]) -> list[dict]
 def should_process_audio(data: bytes | None, last_digest: str | None) -> tuple[bool, str | None]:
     """Streamlit keeps a recording in the widget across reruns: only a new, non-empty one is processed."""
     if not data:
-        return False, last_digest
+        return False, None   # widget cleared: the same clip may be sent again later
     digest = hashlib.sha256(data).hexdigest()
     return digest != last_digest, digest

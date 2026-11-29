@@ -17,14 +17,13 @@ if str(ROOT) not in sys.path:
 import streamlit as st  # noqa: E402
 
 from app.components import cards, view  # noqa: E402
+from app.components.turns import commit_turn  # noqa: E402
 from app.components.agent_panel import render_agent_panel  # noqa: E402
 from app.components.eval_tab import render_eval_tab  # noqa: E402
 from voice_commerce import config  # noqa: E402
 from voice_commerce.pipeline import run_text_turn, run_voice_turn  # noqa: E402
 from voice_commerce.schemas import VoiceTurn  # noqa: E402
-from voice_commerce.voice.asr import ASRError  # noqa: E402
 
-STAGE_LABELS = {"asr": "Transcribing…", "agent": "Thinking…", "tts": "Speaking…"}
 AUDIO_TYPES = ["wav", "mp3", "m4a", "webm", "ogg", "flac"]
 
 st.set_page_config(page_title="Voice Shopping Assistant", page_icon="🛍️", layout="wide")
@@ -36,12 +35,17 @@ state.setdefault("turns", [])            # VoiceTurn, or str for a turn that fai
 state.setdefault("last_mic_digest", None)
 state.setdefault("last_upload_digest", None)
 state.setdefault("autoplayed_run_id", None)
+state.setdefault("pending_text", None)    # typed question not yet stored as a turn (survives an aborted run)
+state.setdefault("widget_gen", 0)         # bumped by "New conversation" so the mic/upload widgets reset
 
 
 def new_conversation() -> None:
     state.session_id = uuid.uuid4().hex[:12]
     state.turns = []
     state.autoplayed_run_id = None
+    state.pending_text = None
+    state.last_mic_digest = state.last_upload_digest = None
+    state.widget_gen += 1
 
 
 # ── sidebar ────────────────────────────────────────────────────────────────────────────────────
@@ -109,17 +113,11 @@ def render_turn(turn: VoiceTurn, index: dict, newest: bool) -> None:
             st.caption("🔇 Voice unavailable for this answer.")
 
 
-def run_turn(fn, payload, status_box) -> None:
-    with status_box.status("Working…", expanded=False) as status:
-        try:
-            turn = fn(payload, session_id=state.session_id, speak=speak,
-                      on_stage=lambda stage: status.update(label=STAGE_LABELS.get(stage, "Working…")))
-        except ASRError as e:
-            state.turns.append(f"Couldn't transcribe: {e}. Type your question instead.")
-            status.update(label="Transcription failed", state="error")
-            return
-        status.update(label="Done", state="complete")
-    state.turns.append(turn)
+def run_turn(fn, payload, status_box, **commit_kwargs) -> None:
+    # No Streamlit call between the pipeline returning and the turn being stored (see app/components/turns.py).
+    status = status_box.status("Listening, thinking and answering…", expanded=False)
+    commit_turn(state, fn, payload, speak=speak, **commit_kwargs)
+    status.update(label="Done", state="complete")
 
 
 # ── page ───────────────────────────────────────────────────────────────────────────────────────
@@ -131,20 +129,26 @@ with tab_chat:
         history = st.container()
         status_box = st.container()
         mic_col, upload_col = st.columns([1, 1])
-        audio = mic_col.audio_input("Speak your request")
-        upload = upload_col.file_uploader("…or upload a clip", type=AUDIO_TYPES)
+        audio = mic_col.audio_input("Speak your request", key=f"mic-{state.widget_gen}")
+        upload = upload_col.file_uploader("…or upload a clip", type=AUDIO_TYPES, key=f"upload-{state.widget_gen}")
         typed = st.chat_input("Ask about a product, e.g. a wooden toy for a 3-year-old under $25")
+    if typed:
+        state.pending_text = typed
 
-    new_mic, state.last_mic_digest = view.should_process_audio(audio.getvalue() if audio else None,
-                                                               state.last_mic_digest)
-    new_upload, state.last_upload_digest = view.should_process_audio(upload.getvalue() if upload else None,
-                                                                     state.last_upload_digest)
+    mic_bytes = audio.getvalue() if audio else None
+    upload_bytes = upload.getvalue() if upload else None
+    new_mic, mic_digest = view.should_process_audio(mic_bytes, state.last_mic_digest)
+    new_upload, upload_digest = view.should_process_audio(upload_bytes, state.last_upload_digest)
+    if not mic_bytes:
+        state.last_mic_digest = None
+    if not upload_bytes:
+        state.last_upload_digest = None
     if new_mic:
-        run_turn(run_voice_turn, audio.getvalue(), status_box)
+        run_turn(run_voice_turn, mic_bytes, status_box, digest_key="last_mic_digest", digest=mic_digest)
     elif new_upload:
-        run_turn(run_voice_turn, upload.getvalue(), status_box)
-    elif typed:
-        run_turn(run_text_turn, typed, status_box)
+        run_turn(run_voice_turn, upload_bytes, status_box, digest_key="last_upload_digest", digest=upload_digest)
+    elif state.pending_text:
+        run_turn(run_text_turn, state.pending_text, status_box, clears_pending=True)
 
     turns = [t for t in state.turns if isinstance(t, VoiceTurn)]
     index = view.evidence_index([t.result for t in turns])

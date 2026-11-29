@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import json
+from html import escape
 
 import streamlit as st
 
 from app.components.view import md_text
-from voice_commerce.schemas import VoiceTurn
+from voice_commerce.schemas import TraceEvent, VoiceTurn
 
 _ACTION_COLOR = {"allow": "green", "caution": "orange", "block": "red"}
 _VERDICT_COLOR = {"pass": "green", "revise": "orange", "fail": "red"}
@@ -14,6 +15,19 @@ _VERDICT_COLOR = {"pass": "green", "revise": "orange", "fail": "red"}
 
 def _ms(value: float) -> str:
     return f"{value / 1000:.1f} s" if value >= 1000 else f"{value:.0f} ms"
+
+
+def timeline_markdown(trace: list[TraceEvent]) -> str:
+    """One line per node; node names and summaries are HTML-escaped (they carry user-derived text)."""
+    slowest = max(trace, key=lambda e: e.latency_ms) if trace else None
+    lines = []
+    for ev in trace:
+        mark = "🐢" if ev is slowest and len(trace) > 1 else "✓"
+        line = f"{mark} **{escape(ev.node)}** · {_ms(ev.latency_ms)}"
+        if ev.summary:
+            line += f"  \n<small>{md_text(escape(ev.summary))}</small>"
+        lines.append(line)
+    return "  \n".join(lines)
 
 
 def render_agent_panel(turn: VoiceTurn | None, show_debug: bool) -> None:
@@ -29,11 +43,8 @@ def render_agent_panel(turn: VoiceTurn | None, show_debug: bool) -> None:
                 f":gray-badge[TTS {tts}]", unsafe_allow_html=True)
 
     if r.trace:
-        slowest = max(r.trace, key=lambda e: e.latency_ms)
-        lines = [f"{'🐢' if ev is slowest and len(r.trace) > 1 else '✓'} **{ev.node}** · {_ms(ev.latency_ms)}"
-                 + (f"  \n<small>{md_text(ev.summary)}</small>" if ev.summary else "") for ev in r.trace]
         with st.container(border=True):
-            st.markdown("  \n".join(lines), unsafe_allow_html=True)
+            st.markdown(timeline_markdown(r.trace), unsafe_allow_html=True)
     else:
         st.caption("No steps recorded for this turn.")
 
