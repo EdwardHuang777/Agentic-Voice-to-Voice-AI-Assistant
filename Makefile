@@ -4,10 +4,13 @@
 # Runs inside the uv-locked .venv by default (no activation needed); override with `make PY=python`.
 PY ?= uv run python
 
-.PHONY: install data index mcp app agent eval eval-scenarios eval-retrieval test lint
+.PHONY: install enrich data index mcp app agent eval eval-scenarios eval-retrieval test lint
 
 install:          ## create/update .venv from uv.lock (all extras + dev tools)
 	uv sync --all-extras
+
+enrich:           ## stream Amazon Reviews 2023 -> data/processed/amazon2023 (ratings, brand, reviews; one-time, ~14 GB streamed)  (A)
+	$(PY) -m voice_commerce.data.enrich_amazon2023
 
 data:             ## raw CSV -> data/processed/products.parquet            (A)
 	$(PY) -m voice_commerce.data.preprocess
