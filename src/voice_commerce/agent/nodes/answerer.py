@@ -113,7 +113,7 @@ def no_results_answer(state: dict) -> str:
     c = ((state.get("intent") or {}).get("constraints") or {})
     bits = [f"under {money(c['budget_max'])}" if c.get("budget_max") is not None else "", f"for a {c['child_age_years']:g}-year-old" if c.get("child_age_years") is not None else ""]
     scope = " ".join(b for b in bits if b)
-    if state.get("relevance") == "not_carried":
+    if state.get("relevance") == "not_carried" and not state.get("relaxed"):  # after a relaxed retry the budget / age wording below is the accurate one
         return ("I couldn't find anything in our catalog that matches that. Our catalog is mostly kids' toys and baby products "
                 "from a 2020 snapshot, so some things simply aren't in it. I won't guess. Want to try a different kind of toy?")
     relaxed = state.get("relaxed")
