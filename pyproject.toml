@@ -49,6 +49,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # so tests can import the Streamlit app package (app/)
 
 [tool.ruff]
 line-length = 120
