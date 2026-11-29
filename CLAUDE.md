@@ -33,7 +33,7 @@ A five-person course project. Each member works with their own Claude Code sessi
 ## Commands
 
 ```bash
-pip install -e ".[dev]"      # setup (Python 3.12)
+uv sync --all-extras         # setup: .venv from uv.lock (Python 3.12); add deps with `uv add <pkg>`
 make test                    # interface + contract tests
 make data && make index      # build catalog + index (A)
 make mcp                     # MCP server (B), keep running for the agent

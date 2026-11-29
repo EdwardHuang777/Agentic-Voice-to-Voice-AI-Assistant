@@ -148,11 +148,15 @@ Shared by everyone: 1–2 slides each (D assembles), and recording voice clips f
 
 ```bash
 git clone <repo-url> && cd Agentic-Voice-to-Voice-AI-Assistant
-conda create -n v2v python=3.12 -y && conda activate v2v    # or reuse the course env
-pip install -e ".[dev]"
-cp .env.example .env                                         # add your API keys
-make test                                                    # interface + contract tests must pass
+uv sync --all-extras          # creates .venv (Python 3.12) with the exact versions in uv.lock
+cp .env.example .env          # add your API keys
+make test                     # interface + contract tests must pass
 ```
+
+Dependencies are locked in `uv.lock` (install uv: `brew install uv`). `make` targets run inside `.venv`
+automatically; to use it directly, `source .venv/bin/activate` or prefix commands with `uv run`.
+To add a dependency, run `uv add <package>` and commit `pyproject.toml` + `uv.lock` with the code that needs it.
+If `uv.lock` conflicts on a rebase, take `main`'s version and re-run `uv lock`; never hand-edit it.
 
 Switches for working independently of upstream teammates:
 
