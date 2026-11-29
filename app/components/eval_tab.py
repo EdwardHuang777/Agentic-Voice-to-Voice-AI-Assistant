@@ -74,3 +74,15 @@ def render_eval_tab(results_dir: Path = RESULTS_DIR, fixture: Path = SAMPLE) -> 
         st.caption("No failure cases recorded.")
     if summary.reports:
         st.markdown("**Reports**  \n" + "  \n".join(f"- {label}: `{path}`" for label, path in summary.reports.items()))
+
+    from voice_commerce import config
+
+    cfg = config.settings   # model and provider names only, never keys
+    st.markdown("**System**")
+    st.caption("  \n".join([
+        f"LLM: {cfg.llm_model}" + (f" (fast: {cfg.llm_model_fast})" if cfg.llm_model_fast else ""),
+        f"Embeddings: {cfg.embedding_model}",
+        f"Web search: {cfg.web_search_provider}",
+        f"ASR: {cfg.asr_provider} · {cfg.asr_model or 'provider default'}",
+        f"TTS: {cfg.tts_provider} · {cfg.tts_model or 'provider default'} · voice {cfg.tts_voice or 'provider default'}",
+    ]))

@@ -45,9 +45,15 @@ def test_page_loads_with_one_composer_and_no_turns(fixture_agent):
     assert len(at.tabs) == 0   # evaluation is its own page now, not a tab
 
 
-def test_agent_steps_sit_inside_the_answer(fixture_agent):
+def test_agent_steps_are_one_collapsed_line_inside_the_answer(fixture_agent):
     at = ask(start(), "wooden toy")
-    assert any(e.label.startswith("Agent steps") for e in at.expander)
+    assert any('class="vc-steps"' in str(h.value) for h in at.html)
+    assert len(at.expander) == 0 and len(at.toggle) == 0
+
+
+def test_typed_question_is_not_read_aloud(fixture_agent):
+    at = ask(start(), "wooden toy")
+    assert len(at.get("audio")) == 0
 
 
 def test_typed_question_renders_cards_and_agent_panel(fixture_agent):
@@ -55,8 +61,10 @@ def test_typed_question_renders_cards_and_agent_panel(fixture_agent):
     assert len(at.chat_message) == 2
     assert any('class="vc-card"' in str(h.value) for h in at.html)
     text = all_text(at)
-    for node in ("input_guard", "router", "planner", "critic"):
-        assert node in text, node
+    for step in ("Checked the request is safe", "Understood the request", "Planned the search",
+                 "Checked prices, citations and constraints"):
+        assert step in text, step
+    assert "input_guard" not in text   # internal node names stay out of the UI
 
 
 def test_second_question_appends_a_turn(fixture_agent):
@@ -87,7 +95,10 @@ def test_config_panel_never_shows_keys(fixture_agent, monkeypatch):
         config.settings, elevenlabs_api_key=secret, cohere_api_key=secret, serper_api_key=secret))
     at = ask(start(), "wooden toy")
     assert secret not in all_text(at)
-    assert "LLM" in "\n".join(str(c.value) for c in [*at.sidebar.caption, *at.sidebar.markdown])
+    ev = AppTest.from_string("from app.components.eval_tab import render_eval_tab\nrender_eval_tab()",
+                             default_timeout=30)
+    ev.run()
+    assert secret not in all_text(ev) and "LLM" in all_text(ev)
 
 
 def test_evaluation_page_shows_sample_banner():

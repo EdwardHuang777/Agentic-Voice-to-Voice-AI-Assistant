@@ -16,14 +16,18 @@ CARD = CardView(
     citations=["amz-e757234fce03", "W1"], live_url="https://shop.example.com/p/crayola")
 
 
-def test_card_shows_all_fields():
+def test_card_shows_what_a_shopper_needs():
     html = cards.product_card_html(CARD)
     for text in ["vc-card", "https://img.example.com/a.jpg", "Crayola Farm Animals Wooden Puzzle", "Crayola",
-                 "$22.99", "live · was $19.99", "★ 4.6 · 1,234 ratings", "wood", "3 years and up", "In stock",
-                 "$2.30 / piece", "Wooden and nontoxic", "amz-e757234fce03", "W1"]:
+                 "$22.99", "★ 4.6 · 1,234 ratings", "3 years and up", "wood", "In stock"]:
         assert text in html, text
-    assert 'class="vc-live"' in html and 'href="https://shop.example.com/p/crayola"' in html
-    assert 'target="_blank"' in html and 'rel="noopener"' in html
+    assert 'href="https://shop.example.com/p/crayola"' in html and 'target="_blank"' in html
+    assert 'rel="noopener"' in html
+
+
+def test_card_leaves_ids_and_reasons_to_the_answer_and_table():
+    html = cards.product_card_html(CARD)
+    assert "amz-e757234fce03" not in html and "Wooden and nontoxic" not in html and "#1" not in html
 
 
 def test_card_escapes_markup_in_text():
@@ -33,11 +37,11 @@ def test_card_escapes_markup_in_text():
     assert "&lt;script&gt;" in html and "A&amp;B" in html
 
 
-def test_conflict_badge_and_note():
+def test_live_price_shows_the_catalog_price_it_replaced():
     html = cards.product_card_html(CARD)
-    assert "vc-conflict" in html and "15.0% above" in html
-    html = cards.product_card_html(replace(CARD, conflict_note=None))
-    assert "vc-conflict" not in html and "vc-note" not in html
+    assert "vc-conflict" in html and "live · was $19.99" in html
+    html = cards.product_card_html(replace(CARD, conflict_note=None, price_label="2020 catalog"))
+    assert "vc-conflict" not in html and "2020 catalog" in html
 
 
 def test_missing_image_uses_placeholder_and_no_live_link():
@@ -50,6 +54,26 @@ def test_card_row_wraps_cards_in_rank_order():
     html = cards.card_row_html([CARD, second])
     assert html.startswith('<div class="vc-cards">') and html.count('class="vc-card"') == 2
     assert html.index("Crayola Farm") < html.index("Small Foot")
+
+
+ROWS = [{"Product": "Crayola <Puzzle>", "Price": "$22.99", "Price source": "live · was $19.99", "Rating": "No rating",
+         "Materials": "wood", "Age": "3 years and up", "Source": "Private + Live", "Citations": "amz-e757234fce03 W1"}]
+
+
+def test_comparison_table_shows_private_doc_ids_and_escapes():
+    html = cards.comparison_table_html(ROWS)
+    assert html.startswith('<table class="vc-table">')
+    for text in ["Product", "Price", "Rating", "Source", "Citation", "amz-e757234fce03", "No rating", "$22.99"]:
+        assert text in html, text
+    assert "Crayola &lt;Puzzle&gt;" in html and "<Puzzle>" not in html
+
+
+def test_sources_line_lists_doc_ids_and_live_links():
+    html = cards.sources_html([
+        {"cite_id": "amz-e757234fce03", "kind": "private", "title": "Crayola", "url": None, "domain": ""},
+        {"cite_id": "W1", "kind": "web", "title": "Shop", "url": "https://shop.example.com/p/x", "domain": "shop.example.com"},
+    ])
+    assert "amz-e757234fce03" in html and 'href="https://shop.example.com/p/x"' in html and "shop.example.com" in html
 
 
 def test_safety_notice_shows_category_and_escaped_reply():
@@ -65,11 +89,25 @@ def test_css_is_a_style_block():
     assert css.startswith("<style>") and ".vc-card" in css and css.endswith("</style>")
 
 
-def test_agent_panel_timeline_escapes_html_in_summaries():
-    from app.components.agent_panel import timeline_markdown
-    from voice_commerce.schemas import TraceEvent
+def test_steps_line_is_one_collapsed_summary_with_plain_language_steps():
+    from app.components.agent_panel import steps_html
+    from voice_commerce import mocks
+    from voice_commerce.schemas import Transcript, VoiceTurn
 
-    md = timeline_markdown([TraceEvent(node="router", latency_ms=410, summary='brand <iframe src="x"></iframe> & $25'),
-                            TraceEvent(node="planner<b>", latency_ms=900, summary="")])
-    assert "<iframe" not in md and "&lt;iframe" in md and "<b>" not in md
-    assert "\\$25" in md and "**router**" in md
+    turn = VoiceTurn(transcript=Transcript(text="wooden toy", backend="typed"),
+                     result=mocks.mock_run_agent("wooden toy", "s1"), agent_latency_ms=6100)
+    html = steps_html(turn)
+    assert html.startswith('<details class="vc-steps">') and "<details open" not in html
+    summary = html[html.index("<summary>"):html.index("</summary>")]
+    assert "Searched the catalog and live prices" in summary and "6.1 s" in summary
+    assert "Understood the request" in html and "rag.search" in html
+
+
+def test_steps_line_escapes_html_in_summaries():
+    from app.components.agent_panel import steps_html
+    from voice_commerce.schemas import AgentResult, TraceEvent, Transcript, VoiceTurn
+
+    r = AgentResult(run_id="x", session_id="s", transcript="t", answer_text="a", spoken_summary="a",
+                    trace=[TraceEvent(node="router", latency_ms=410, summary='brand <iframe src="x"></iframe>')])
+    html = steps_html(VoiceTurn(transcript=Transcript(text="t", backend="typed"), result=r))
+    assert "<iframe" not in html and "&lt;iframe" in html

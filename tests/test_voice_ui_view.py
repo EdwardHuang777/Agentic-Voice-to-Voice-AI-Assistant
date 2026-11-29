@@ -97,9 +97,11 @@ def test_chips_and_unit_price():
     assert card.unit_price_text == "$0.50 / oz · $2.00 / piece" and card.chips[-1] == "Limited stock"
 
 
-def test_answer_markdown_turns_citations_into_badges():
-    assert view.answer_markdown("Pick [amz-e757234fce03] now [W1].") == \
-        "Pick :gray-badge[amz-e757234fce03] now :blue-badge[W1]."
+def test_answer_markdown_turns_citations_into_source_pills():
+    r = RESULT   # citations: three private doc ids, W1 = shop.example.com
+    assert view.answer_markdown("Pick [amz-e757234fce03] now [W1].", r.citations) == \
+        "Pick :gray-badge[Catalog] now :blue-badge[shop.example.com]."
+    assert view.answer_markdown("Unknown [W9].", r.citations) == "Unknown :blue-badge[W9]."
 
 
 def test_table_rows_and_source_rows_match_recommendations_and_citations():
@@ -128,5 +130,5 @@ def test_rating_count_only_shown_next_to_its_own_rating():
 
 def test_dollar_signs_are_escaped_so_markdown_does_not_render_math():
     assert view.md_text("between $12 and $25") == "between \\$12 and \\$25"
-    assert view.answer_markdown("Now $22.99 [W1], was $19.99 [amz-e757234fce03].") == \
-        "Now \\$22.99 :blue-badge[W1], was \\$19.99 :gray-badge[amz-e757234fce03]."
+    assert view.answer_markdown("Now $22.99 [W1], was $19.99 [amz-e757234fce03].", RESULT.citations) == \
+        "Now \\$22.99 :blue-badge[shop.example.com], was \\$19.99 :gray-badge[Catalog]."

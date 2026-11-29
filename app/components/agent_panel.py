@@ -1,80 +1,68 @@
-"""What the agent did in one turn, shown inside the answer's "Agent steps" expander. Owner: D (T0MYYY)."""
+"""What the agent did in one turn: one collapsed line above the answer, like Claude's "Searched the web ›".
+Owner: D (T0MYYY). Pure function returning HTML for `st.html`; node summaries carry user-derived text, so they are
+escaped.
+"""
 from __future__ import annotations
 
-import json
 from html import escape
 
-import streamlit as st
+from voice_commerce.schemas import AgentResult, VoiceTurn
 
-from app.components.view import md_text
-from voice_commerce.schemas import TraceEvent, VoiceTurn
-
-_ACTION_COLOR = {"allow": "green", "caution": "orange", "block": "red"}
-_VERDICT_COLOR = {"pass": "green", "revise": "orange", "fail": "red"}
+_STEP_NAMES = {
+    "input_guard": "Checked the request is safe",
+    "router": "Understood the request",
+    "planner": "Planned the search",
+    "retriever": "Searched",
+    "reconciler": "Compared catalog and live prices",
+    "answerer": "Wrote the answer",
+    "critic": "Checked prices, citations and constraints",
+    "output_guard": "Final safety check",
+    "finalize": "Saved the conversation",
+}
 
 
 def _ms(value: float) -> str:
     return f"{value / 1000:.1f} s" if value >= 1000 else f"{value:.0f} ms"
 
 
-def timeline_markdown(trace: list[TraceEvent]) -> str:
-    """One line per node; node names and summaries are HTML-escaped (they carry user-derived text)."""
-    slowest = max(trace, key=lambda e: e.latency_ms) if trace else None
-    lines = []
-    for ev in trace:
-        mark = "🐢" if ev is slowest and len(trace) > 1 else "✓"
-        line = f"{mark} **{escape(ev.node)}** · {_ms(ev.latency_ms)}"
-        if ev.summary:
-            line += f"  \n<small>{md_text(escape(ev.summary))}</small>"
-        lines.append(line)
-    return "  \n".join(lines)
+def _headline(r: AgentResult) -> str:
+    if any(d.stage == "input" and d.action == "block" for d in r.safety):
+        return "Blocked by the safety check"
+    tools = {c.tool for c in r.tool_calls}
+    if {"rag.search", "web.search"} <= tools:
+        return "Searched the catalog and live prices"
+    if "rag.search" in tools:
+        return "Searched the catalog"
+    if "web.search" in tools:
+        return "Checked live prices"
+    return "Answered from the conversation"
 
 
-def steps_label(turn: VoiceTurn) -> str:
-    total = turn.asr_latency_ms + turn.agent_latency_ms + turn.tts_latency_ms
-    return f"Agent steps · {_ms(total)}"
-
-
-def render_agent_steps(turn: VoiceTurn, show_debug: bool) -> None:
-    """Body of the "Agent steps" expander. No expanders inside (Streamlit forbids nesting them)."""
-    r = turn.result
-
-    asr = _ms(turn.asr_latency_ms) if turn.transcript.backend != "typed" else "typed"
-    tts = _ms(turn.tts_latency_ms) if turn.speech else "–"
-    st.markdown(f"**Latency** &nbsp; :gray-badge[ASR {asr}] :gray-badge[Agent {_ms(turn.agent_latency_ms)}] "
-                f":gray-badge[TTS {tts}]", unsafe_allow_html=True)
-
-    if r.trace:
-        with st.container(border=True):
-            st.markdown(timeline_markdown(r.trace), unsafe_allow_html=True)
-    else:
-        st.caption("No steps recorded for this turn.")
-
-    if r.tool_calls:
-        st.markdown("**Tool calls**")
-        st.dataframe([{
-            "tool": c.tool, "args": json.dumps(c.args, ensure_ascii=False)[:120], "latency": _ms(c.latency_ms),
-            "cached": "yes" if c.cached else "no", "results": c.result_count, "status": "ok" if c.ok else (c.error or "error"),
-        } for c in r.tool_calls], hide_index=True, use_container_width=True)
-
-    if r.safety:
-        st.markdown("**Safety**  \n" + "  \n".join(
-            f":{_ACTION_COLOR.get(d.action, 'gray')}-badge[{d.action}] {d.stage}"
-            + (f" · {d.category.replace('_', ' ')}" if d.category else "") for d in r.safety))
-
-    if r.critic:
-        st.markdown(f"**Critic** :{_VERDICT_COLOR.get(r.critic.verdict, 'gray')}-badge[{r.critic.verdict}]"
-                    + (" · grounded" if r.critic.grounded else " · not grounded"))
-        if r.critic.notes:
-            st.caption(md_text(r.critic.notes))
-
-    if r.intent:
-        st.caption("Intent")
-        st.json(r.intent.model_dump(mode="json"), expanded=False)
-    if r.plan:
-        st.caption("Plan")
-        st.json(r.plan.model_dump(mode="json"), expanded=False)
-    if show_debug:
-        st.caption("Raw result (debug)")
-        st.json(r.model_dump(mode="json"), expanded=False)
-    st.caption(f"{r.model or 'model n/a'} · run {r.run_id} · {_ms(r.total_latency_ms)} total")
+def steps_html(turn: VoiceTurn) -> str:
+    r, t = turn.result, turn.transcript
+    agent_ms = max(turn.agent_latency_ms, r.total_latency_ms)   # the agent's own timing when it reports one
+    total = turn.asr_latency_ms + agent_ms + turn.tts_latency_ms
+    rows = []
+    if t.backend != "typed" and t.segments:
+        heard = " ".join(f"[{s.start:.1f}–{s.end:.1f}s] {s.text}" for s in t.segments)
+        rows.append(("Heard", heard, turn.asr_latency_ms))
+    for ev in r.trace:
+        rows.append((_STEP_NAMES.get(ev.node, ev.node), ev.summary, ev.latency_ms))
+    if turn.speech:
+        rows.append(("Spoke the summary", f"{turn.speech.duration_s or 0:.1f} s of audio", turn.tts_latency_ms))
+    steps = "".join(
+        f'<li><span class="vc-step-name">{escape(name)}</span>'
+        + (f'<span class="vc-step-detail">{escape(detail)}</span>' if detail else "")
+        + f'<span class="vc-step-ms">{_ms(ms)}</span></li>' for name, detail, ms in rows)
+    tools = "".join(
+        f'<li><span class="vc-mono">{escape(c.tool)}</span> '
+        f'<span class="vc-step-detail">{escape(str(c.args.get("query", "")))}</span>'
+        f'<span class="vc-step-ms">{c.result_count} results · {_ms(c.latency_ms)}'
+        f'{" · cached" if c.cached else ""}{"" if c.ok else " · " + escape(c.error or "error")}</span></li>'
+        for c in r.tool_calls)
+    return (
+        f'<details class="vc-steps"><summary>{escape(_headline(r))} · {_ms(total)}</summary>'
+        f'<ol class="vc-step-list">{steps}</ol>'
+        + (f'<div class="vc-step-head">Tool calls</div><ul class="vc-step-list">{tools}</ul>' if tools else "")
+        + "</details>"
+    )

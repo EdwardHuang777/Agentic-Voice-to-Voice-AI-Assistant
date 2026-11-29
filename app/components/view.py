@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import urlparse
 
-from voice_commerce.schemas import AgentResult, ProductHit, Recommendation, SafetyDecision
+from voice_commerce.schemas import AgentResult, Citation, ProductHit, Recommendation, SafetyDecision
 
 _AVAILABILITY = {"in_stock": "In stock", "out_of_stock": "Out of stock", "limited": "Limited stock"}
 _CITATION = re.compile(r"\[(amz-[0-9a-f]+|W\d+)\]")
@@ -104,7 +104,7 @@ def card_views(result: AgentResult, index: dict[str, ProductHit]) -> list[CardVi
     cards = []
     for rec in sorted(result.recommendations, key=lambda r: r.rank):
         hit = index.get(rec.doc_id)
-        chips = [*rec.materials, *([rec.age_range] if rec.age_range else []), _availability(rec)]
+        chips = [*rec.materials[:2], *([rec.age_range] if rec.age_range else []), _availability(rec)]
         cards.append(CardView(
             rank=rec.rank, doc_id=rec.doc_id, title=rec.title, brand=rec.brand, image_url=_image_url(hit),
             price_text=_money(rec.price) if rec.price is not None else "Price unavailable",
@@ -119,12 +119,19 @@ def md_text(text: str) -> str:
     return text.replace("$", "\\$")
 
 
-def answer_markdown(answer_text: str) -> str:
-    """Citation tokens become Streamlit badges (private doc ids grey, live web sources blue); `$` escaped."""
-    def badge(m: re.Match) -> str:
+def answer_markdown(answer_text: str, citations: list[Citation]) -> str:
+    """Citation tokens become small source pills, like ChatGPT/Claude: "Catalog" for a private doc id, the site's
+    domain for a live web source (the ids themselves are listed in the comparison table and the sources line)."""
+    by_id = {c.cite_id: c for c in citations}
+
+    def pill(m: re.Match) -> str:
         token = m.group(1)
-        return f":blue-badge[{token}]" if token.startswith("W") else f":gray-badge[{token}]"
-    return _CITATION.sub(badge, md_text(answer_text))
+        if token.startswith("amz-"):
+            return ":gray-badge[Catalog]"
+        c = by_id.get(token)
+        domain = urlparse(c.url).netloc if c and c.url else ""
+        return f":blue-badge[{domain or token}]"
+    return _CITATION.sub(pill, md_text(answer_text))
 
 
 def table_rows(result: AgentResult, index: dict[str, ProductHit]) -> list[dict]:

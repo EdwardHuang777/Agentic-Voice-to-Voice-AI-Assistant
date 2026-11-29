@@ -3,3 +3,6 @@
 base = "light"
 primaryColor = "#10a37f"
 font = "sans serif"
+
+[client]
+toolbarMode = "minimal"   # hide Streamlit's Deploy button and developer menu
