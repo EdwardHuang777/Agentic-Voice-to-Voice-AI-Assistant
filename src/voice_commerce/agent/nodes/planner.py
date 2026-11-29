@@ -1,4 +1,4 @@
-"""Planner node. Owner: C.
+"""Planner node. Owner: C (Leo37257).
 
 Function calling stays ON (a course requirement): the aliased MCP tools are bound to the chat model, the LLM
 emits tool calls, and code policy then validates them into PlanSteps:

@@ -1,4 +1,4 @@
-"""C's ONE exposed interface: the agent. Used by D (UI, voice pipeline) and E (evaluation).
+"""C (Leo37257)'s ONE exposed interface: the agent. Used by D (T0MYYY, UI, voice pipeline) and E (lucylyx03, evaluation).
 
     run_agent(text: str, session_id: str = "default") -> AgentResult      (sync; one user turn)
 

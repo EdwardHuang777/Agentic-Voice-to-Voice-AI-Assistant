@@ -1,4 +1,4 @@
-"""Tool-call and tool-result guardrails. Owner: C.
+"""Tool-call and tool-result guardrails. Owner: C (Leo37257).
 
 check_tool_call(tool, args)          -> SafetyDecision   (block = the call is not made)
 check_tool_result(tool, result)      -> (sanitized_result, SafetyDecision)

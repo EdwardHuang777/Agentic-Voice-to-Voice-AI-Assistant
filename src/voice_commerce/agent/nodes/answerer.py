@@ -1,4 +1,4 @@
-"""Answerer node. Owner: C.
+"""Answerer node. Owner: C (Leo37257).
 
 answer_text (top-3, inline citations [doc_id] / [W#]) + Recommendations + spoken_summary (<= 40 words).
 Prompt: prompts/answerer.md. The LLM only sees evidence from tool results, wrapped in an <untrusted_tool_results>

@@ -1,4 +1,4 @@
-"""ASR adapter (D). Only the network is faked: ElevenLabs requests go through a real httpx client on an
+"""ASR adapter (D · T0MYYY). Only the network is faked: ElevenLabs requests go through a real httpx client on an
 httpx.MockTransport, OpenAI requests through a stand-in SDK client. Request shape and parsing are tested offline."""
 from __future__ import annotations
 

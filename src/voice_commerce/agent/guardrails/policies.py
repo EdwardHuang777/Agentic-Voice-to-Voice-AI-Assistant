@@ -1,4 +1,4 @@
-"""Guardrail policy data: patterns, categories, reply wording. Owner: C.
+"""Guardrail policy data: patterns, categories, reply wording. Owner: C (Leo37257).
 
 Rules are deliberately narrow (word-boundary regexes plus context checks) so toy-store language such as
 "bleach-free cleaner", "water gun for a pool party", "a killer deal on puzzles" and "Nerf blaster for a

@@ -1,4 +1,4 @@
-"""Reconciler node. Owner: C. Calls agent.reconcile.reconcile, then applies the display policy:
+"""Reconciler node. Owner: C (Leo37257). Calls agent.reconcile.reconcile, then applies the display policy:
 
 * user asked for live data AND the live listing matched confidently -> show the live price
   (price_source='catalog+live', both numbers kept);

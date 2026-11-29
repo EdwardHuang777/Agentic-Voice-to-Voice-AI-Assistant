@@ -1,4 +1,4 @@
-"""Speech-to-text via a hosted API. Owner: D (internal to the voice pipeline).
+"""Speech-to-text via a hosted API. Owner: D (T0MYYY, internal to the voice pipeline).
 
 transcribe(audio: str | Path | bytes, language: str | None = "en") -> Transcript
 

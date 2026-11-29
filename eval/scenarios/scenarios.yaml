@@ -1,4 +1,4 @@
-# Scenario suite for our own stage-attributed evaluation (E owns; everyone may add cases).
+# Scenario suite for our own stage-attributed evaluation (E · lucylyx03 owns; everyone may add cases).
 # Each case states what every stage SHOULD do, so a failure can be attributed to
 # ASR -> Router -> Planner -> RAG/MCP -> Answerer -> TTS (INSTRUCTION.md §7).
 #

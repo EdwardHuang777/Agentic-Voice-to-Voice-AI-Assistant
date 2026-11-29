@@ -1,4 +1,4 @@
-"""TTS adapter (D). The mock backend synthesizes silence whose length follows the word count
+"""TTS adapter (D · T0MYYY). The mock backend synthesizes silence whose length follows the word count
 (0.4 s/word), so the 15-second budget and the cache are exercised offline with real WAV files."""
 from __future__ import annotations
 

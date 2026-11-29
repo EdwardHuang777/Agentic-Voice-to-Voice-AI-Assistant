@@ -1,4 +1,4 @@
-"""run_voice_turn hardening (D): no agent call on empty, silent, too-short or unintelligible audio;
+"""run_voice_turn hardening (D · T0MYYY): no agent call on empty, silent, too-short or unintelligible audio;
 ASR failures are raised clearly; a TTS failure still returns the text answer."""
 from __future__ import annotations
 

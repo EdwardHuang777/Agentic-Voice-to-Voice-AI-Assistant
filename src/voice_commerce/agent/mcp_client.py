@@ -1,7 +1,7 @@
-"""C's MCP client: how the agent reaches B's server. Owner: C (internal to the agent).
+"""C (Leo37257)'s MCP client: how the agent reaches B (EdwardHuang777)'s server. Owner: C (Leo37257, internal to the agent).
 
-The boundary with B is the MCP protocol itself: `tools/list` for discovery, `tools/call` for calls
-(streamable HTTP at settings.mcp_url). Nothing of B's is imported here.
+The boundary with B (EdwardHuang777) is the MCP protocol itself: `tools/list` for discovery, `tools/call` for calls
+(streamable HTTP at settings.mcp_url). Nothing of B (EdwardHuang777)'s is imported here.
 
 * Tool names are aliased for LLM function calling, because OpenAI and Anthropic reject '.' in function
   names: rag.search -> rag_search, web.search -> web_search (`to_alias` / `from_alias`).

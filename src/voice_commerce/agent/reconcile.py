@@ -1,4 +1,4 @@
-"""Match live web listings to catalog products and flag conflicts. Owner: C (used by the reconciler node).
+"""Match live web listings to catalog products and flag conflicts. Owner: C (Leo37257, used by the reconciler node).
 
 reconcile(hits: list[ProductHit], web: list[WebResult]) -> list[Reconciliation]
 

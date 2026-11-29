@@ -1,4 +1,4 @@
-"""LangGraph state definition. Owner: C.
+"""LangGraph state definition. Owner: C (Leo37257).
 
 Everything in the state is a plain dict / list / str / number (pydantic models are stored as
 `model_dump(mode="json")`), so the InMemorySaver checkpointer can always serialize it.

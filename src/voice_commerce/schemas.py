@@ -1,10 +1,10 @@
 """Shared data contracts. Each team member exposes exactly ONE interface, typed with these models:
 
-    A  search_products(RagSearchInput) -> RagSearchOutput          used by B (and E for retrieval eval)
-    B  MCP server: tools `rag.search`, `web.search`                used by C (over the MCP protocol)
-    C  run_agent(text, session_id) -> AgentResult                  used by D and E
-    D  run_voice_turn(audio, session_id) -> VoiceTurn (+ the app)   used by E
-    E  eval/results/summary.json  (EvalSummary)                    used by D's evaluation tab
+    A (wwang0731)  search_products(RagSearchInput) -> RagSearchOutput          used by B (EdwardHuang777, and E (lucylyx03) for retrieval eval)
+    B (EdwardHuang777)  MCP server: tools `rag.search`, `web.search`                used by C (Leo37257, over the MCP protocol)
+    C (Leo37257)  run_agent(text, session_id) -> AgentResult                  used by D (T0MYYY) and E (lucylyx03)
+    D (T0MYYY)  run_voice_turn(audio, session_id) -> VoiceTurn (+ the app)   used by E (lucylyx03)
+    E (lucylyx03)  eval/results/summary.json  (EvalSummary)                    used by D (T0MYYY)'s evaluation tab
 
 Every interface already exists as a stub with its final signature that returns fixture data, so
 nobody waits for anybody: the owner replaces the body, and consumers keep calling the same thing.
@@ -13,7 +13,7 @@ Rules
 -----
 * Adding an optional field is fine in any PR.
 * Renaming, removing, or changing the type of a field breaks someone else's code. That needs a PR
-  approved by the owners on both sides of the boundary and by C (integration lead). See README "Ownership".
+  approved by the owners on both sides of the boundary and by C (Leo37257, integration lead). See README "Ownership".
 * `tests/test_contracts.py` validates the fixtures in `tests/fixtures/` against these models. Update the
   fixtures in the same PR when you change a model.
 """
@@ -30,7 +30,7 @@ def utcnow() -> datetime:
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════
-# 1. Private catalog retrieval: `rag.search`  (A implements the search, B exposes it over MCP)
+# 1. Private catalog retrieval: `rag.search`  (A · wwang0731 implements the search, B (EdwardHuang777) exposes it over MCP)
 # ════════════════════════════════════════════════════════════════════════════════════════════════
 
 
@@ -47,7 +47,8 @@ class ProductFilters(BaseModel):
         None, ge=0, description="Keep products whose manufacturer-recommended age range includes this age."
     )
     min_rating: float | None = Field(
-        None, ge=0, le=5, description="The 2020 catalog has no ratings, so this only applies to rows that have one."
+        None, ge=0, le=5,
+        description="Minimum Amazon rating. Products without a rating (~42%) are kept and marked 'rating_unknown'.",
     )
     must_have_terms: list[str] = Field(
         default_factory=list,
@@ -76,7 +77,14 @@ class ProductHit(BaseModel):
     price_per_oz: float | None = Field(None, description="price / size_oz: INSTRUCTION.md's unit normalization for fair comparison.")
     unit_count: float | None = Field(None, description="Pieces/count in the package ('10Piece', '24-count'), when stated.")
     price_per_piece: float | None = Field(None, description="price / unit_count.")
-    rating: float | None = Field(None, description="The 2020 catalog has no ratings: keep None, never invent one.")
+    rating: float | None = Field(
+        None, description="Amazon Reviews 2023 average_rating joined on ASIN (1-5); None when the product has no match. Never invented."
+    )
+    rating_count: int | None = Field(None, description="Number of Amazon ratings behind `rating` (Amazon Reviews 2023).")
+    review_snippets: list[str] = Field(
+        default_factory=list,
+        description="Up to 2 short customer review excerpts (Amazon Reviews 2023), most helpful first. Quote them as reviews, not as product facts.",
+    )
     ingredients: str | None = Field(None, description="The 2020 catalog has no ingredients column: usually None.")
     materials: list[str] = Field(default_factory=list, description="Materials/claims extracted from text, e.g. ['wood', 'non-toxic'].")
     age_range: str | None = Field(None, description="Human-readable manufacturer-recommended age, e.g. '3 years and up'.")
@@ -98,7 +106,7 @@ class RagSearchOutput(BaseModel):
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════
-# 2. Live web search: `web.search`  (B)
+# 2. Live web search: `web.search`  (B · EdwardHuang777)
 # ════════════════════════════════════════════════════════════════════════════════════════════════
 
 
@@ -139,7 +147,7 @@ class ToolError(BaseModel):
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════
-# 3. Agent internals and safety  (C; E evaluates)
+# 3. Agent internals and safety  (C · Leo37257; E (lucylyx03) evaluates)
 # ════════════════════════════════════════════════════════════════════════════════════════════════
 
 
@@ -303,7 +311,7 @@ class AgentResult(BaseModel):
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════
-# 4. Voice  (D)
+# 4. Voice  (D · T0MYYY)
 # ════════════════════════════════════════════════════════════════════════════════════════════════
 
 
@@ -345,7 +353,7 @@ class VoiceTurn(BaseModel):
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════
-# 5. Evaluation summary  (E writes eval/results/summary.json, D's UI renders it)
+# 5. Evaluation summary  (E · lucylyx03 writes eval/results/summary.json, D (T0MYYY)'s UI renders it)
 # ════════════════════════════════════════════════════════════════════════════════════════════════
 
 

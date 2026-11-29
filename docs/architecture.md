@@ -1,18 +1,18 @@
 # Architecture
 
-> Owner: **C**. The agent is `agent.runner.run_agent(text, session_id) -> AgentResult`; everything below is internal to it.
+> Owner: **C** (Leo37257). The agent is `agent.runner.run_agent(text, session_id) -> AgentResult`; everything below is internal to it.
 
 ## Overview diagram (Voice → ASR → Intent → Planning → RAG/MCP → Grounded Answer → TTS)
 
 ```mermaid
 flowchart LR
     V[Voice in] --> ASR[ASR · D] --> AG
-    subgraph AG["run_agent · C (LangGraph)"]
+    subgraph AG["run_agent · C (Leo37257, LangGraph)"]
         direction LR
         G1[input guard] --> R[router: intent + constraints] --> P[planner: function calling] --> RT[retriever] --> RC[reconciler] --> A[answerer] --> CR[critic] --> G2[output guard]
     end
     RT <-- "MCP: rag.search · web.search" --> MCP[MCP server · B]
-    MCP --> RAG[(catalog index · A)]
+    MCP --> RAG[(catalog index · A · wwang0731)]
     MCP --> WEB[(live web search)]
     AG --> TTS[spoken_summary → TTS · D] --> O[Voice out]
     AG --> UI[AgentResult → UI + ProofAgent]
@@ -60,7 +60,7 @@ The graph is compiled once per process with an `InMemorySaver` checkpointer; `th
 | `output_guard` | Policy check (claims, medical advice, secrets); appends required warnings; one revision on `block`, then the template | rules (+ optional LLM) | rules only |
 | `finalize` | Builds `AgentResult` for every path, updates memory, writes `logs/runs/<run_id>.json` | – | – |
 
-Every node appends a readable `TraceEvent` (for example `product_search; budget≤25, age 3, wood, eco-friendly [rules]`). D renders them; E attributes failures with them.
+Every node appends a readable `TraceEvent` (for example `product_search; budget≤25, age 3, wood, eco-friendly [rules]`). D (T0MYYY) renders them; E (lucylyx03) attributes failures with them.
 
 ## Conversation memory (multi-turn)
 
@@ -91,7 +91,7 @@ LLM_MODEL_FAST=anthropic:claude-haiku-5-5    # router + critic (target: ≤ 8 s 
 | `logs/runs/<run_id>.json` | `finalize` | the whole `AgentResult` (plan, tool calls with results, reconciliations, safety, critic, trace) |
 | `logs/prompts.jsonl` | `llm/provider.py` | one line per LLM call: node, `prompt_id` (`name.md@hash`), model, latency, ok/attempt |
 | `logs/guardrails.jsonl` | `guardrails/audit.py` | one line per `SafetyDecision` |
-| `logs/mcp_tool_calls.jsonl` | B's server | request/response per MCP call |
+| `logs/mcp_tool_calls.jsonl` | B (EdwardHuang777)'s server | request/response per MCP call |
 
 ## Reconciliation (SKU / brand / title similarity, conflict thresholds, price display policy)
 
@@ -107,7 +107,7 @@ Display policy: if the user asked for live data **and** the match is confident, 
 
 Example (fixtures): Crayola matches by SKU from the URL; live $22.99 vs catalog $19.99 = 15 % → conflict, shown as "$22.99 online now [W1] (live price $22.99 is 15% higher than the 2020 catalog price $19.99)".
 
-Threshold note: the brief says 85 for brand + title. The long catalog title vs the short web title of the small-foot fixture scores 81, so the default is 80 (`BRAND_TITLE_MIN`). It still has to be tuned on real web results once B's live provider is connected.
+Threshold note: the brief says 85 for brand + title. The long catalog title vs the short web title of the small-foot fixture scores 81, so the default is 80 (`BRAND_TITLE_MIN`). It still has to be tuned on real web results once B (EdwardHuang777)'s live provider is connected.
 
 ## Guardrails wiring (see docs/safety.md)
 
@@ -117,6 +117,6 @@ Threshold note: the brief says 85 for brand + title. The long catalog title vs t
 
 * The catalog is a 2020 Amazon snapshot: no ratings, reviews or ingredients, so the agent never states them; 67 % of it is toys, so cleaning products are an out-of-catalog case.
 * The router, planner, answerer and critic LLM paths have been tested with fake models and checked offline for schema compatibility, but not yet against a live hosted model in this repo (no keys in the build environment). Every node has a deterministic fallback, so the agent still answers if the LLM fails.
-* Retrieval-quality handling that depends on A's real index is not done: there is no "all hits below A's score threshold" test yet (only "no hits after the hard constraints").
+* Retrieval-quality handling that depends on A (wwang0731)'s real index is not done: there is no "all hits below A (wwang0731)'s score threshold" test yet (only "no hits after the hard constraints").
 * The reconciliation thresholds are tuned on fixtures only.
 * `GUARDRAIL_PROVIDER=llm` is implemented for the input stage only; `proofagent_nano` is not implemented (falls back to rules).

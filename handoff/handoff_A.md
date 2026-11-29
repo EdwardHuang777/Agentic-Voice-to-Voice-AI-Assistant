@@ -1,4 +1,4 @@
-# Handoff A: Retrieval (private catalog → `search_products()`)
+# Handoff A (wwang0731): Retrieval (private catalog → `search_products()`)
 
 ## 0. Read first, in this order
 
@@ -10,7 +10,7 @@
 5. `src/voice_commerce/schemas.py`: `RagSearchInput`, `ProductFilters`, `ProductHit`, `RagSearchOutput`.
 6. This file.
 
-> **Note for Claude Code:** you are working for member A. Everything you build is internal to
+> **Note for Claude Code:** you are working for member A (wwang0731). Everything you build is internal to
 > `search_products()`. Nobody calls your other functions, and you call nobody else's code except the
 > shared `voice_commerce.llm` / `config` / `schemas`. Stay inside the paths in §3.
 
@@ -33,8 +33,8 @@ out: RagSearchOutput = search_products(
     rerank=None,   # keyword-only override: True/False (default: on iff settings.reranker_model is set)
 )
 ```
-- **Stub status:** it already exists and returns the fixture products, so B (inside `rag.search`) and
-  E (retrieval eval) are unblocked. You replace the body; the signature and the output model stay.
+- **Stub status:** it already exists and returns the fixture products, so B (EdwardHuang777, inside `rag.search`) and
+  E (lucylyx03, retrieval eval) are unblocked. You replace the body; the signature and the output model stay.
 - Consumers rely only on what is written in `schemas.py` and in this function's docstring. So
   **document the semantics in the docstring and in `docs/data_and_indexing.md`**: inclusive price bounds,
   how unknown ages are treated, what `score` means (and its range), what `total_candidates = 0` means. Then
@@ -117,29 +117,29 @@ Small pure functions with unit tests on the real ugly inputs from the file:
 
 CLI: `python -m voice_commerce.retrieval.search "wooden toy for a 3 year old" --max-price 25 --age 3 -k 5 [--mode vector] [--no-rerank]`.
 
-### 4.6 Edge cases (E's scenarios will test them)
+### 4.6 Edge cases (E (lucylyx03)'s scenarios will test them)
 Nothing within budget → empty + `total_candidates=0` (never a silent over-budget item). Product type not
-in the catalog ("stainless-steel cleaner") → low scores; document the score scale so C can threshold it.
+in the catalog ("stainless-steel cleaner") → low scores; document the score scale so C (Leo37257) can threshold it.
 Spoken-style queries ("um, like a puzzle thing for my niece who's five"). Brand queries (LEGO, Melissa &
 Doug), which BM25 should carry.
 
 ### 4.7 Self-check while developing
 Keep a small private list of ~15 queries in `tests/test_search.py` (budget respected, age respected,
-brand found, empty when impossible). The full judged golden set and the ablation table are E's job; E
+brand found, empty when impossible). The full judged golden set and the ablation table are E (lucylyx03)'s job; E (lucylyx03)
 runs them through your `mode` / `rerank` overrides.
 
 ### 4.8 Build scripts (required deliverable) + docs
 - `make data` and `make index`: one command each from a fresh clone, safe to re-run, print rows /
   coverage / API calls / timings, fail loudly if input or API key is missing. Put the commands and expected
-  runtimes in `docs/data_and_indexing.md`; D copies them into the README.
-- `docs/data_and_indexing.md`: all sections. Give D 1–2 slides (data reality vs. INSTRUCTION.md assumptions; how hybrid search works).
+  runtimes in `docs/data_and_indexing.md`; D (T0MYYY) copies them into the README.
+- `docs/data_and_indexing.md`: all sections. Give D (T0MYYY) 1–2 slides (data reality vs. INSTRUCTION.md assumptions; how hybrid search works).
 
 ## 5. Order of work
 
 1. Cleaning functions + tests → `products.parquet` → notebook.
 2. Index with cached API embeddings → vector-only `search_products` with hard filters → swap into the stub.
 3. BM25 + RRF, term filters, snippets, unit prices in hits.
-4. Reranker (optional), overrides for E, CLI, docs, slides.
+4. Reranker (optional), overrides for E (lucylyx03), CLI, docs, slides.
 
 ## 6. Definition of done
 

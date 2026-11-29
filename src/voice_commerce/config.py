@@ -54,7 +54,7 @@ class Settings:
     llm_base_url: str = field(default_factory=lambda: _env("LLM_BASE_URL", ""))  # OpenAI-compatible hosted gateway
     embedding_model: str = field(default_factory=lambda: _env("EMBEDDING_MODEL", "openai:text-embedding-3-small"))
 
-    # ── A · retrieval ─────────────────────────────────────────────────────────────────────────
+    # ── A (wwang0731) · retrieval ─────────────────────────────────────────────────────────────────────────
     raw_csv: Path = field(default_factory=lambda: _path(
         "RAW_CSV", "data/raw/marketing_sample_for_amazon_com-ecommerce__20200101_20200131__10k_data.csv"))
     products_path: Path = field(default_factory=lambda: _path("PRODUCTS_PATH", "data/processed/products.parquet"))
@@ -62,8 +62,13 @@ class Settings:
     retrieval_mode: str = field(default_factory=lambda: _env("RETRIEVAL_MODE", "hybrid"))  # hybrid | vector | bm25
     reranker_model: str = field(default_factory=lambda: _env("RERANKER_MODEL", ""))  # e.g. cohere:rerank-v3.5; empty = off
     cohere_api_key: str = field(default_factory=lambda: _env("COHERE_API_KEY"), repr=False)
+    # Enrichment from Amazon Reviews 2023 (HF McAuley-Lab), joined on ASIN: ratings, brand, review snippets
+    enrich_dir: Path = field(default_factory=lambda: _path("ENRICH_DIR", "data/processed/amazon2023"))
+    enrich_categories_raw: str = field(default_factory=lambda: _env("ENRICH_CATEGORIES", "Toys_and_Games,Baby_Products"))
+    enrich_max_reviews: int = field(default_factory=lambda: _env_int("ENRICH_MAX_REVIEWS", 5))  # kept per product
+    reviews_path: Path = field(default_factory=lambda: _path("REVIEWS_PATH", "data/processed/reviews.parquet"))
 
-    # ── B · MCP server ────────────────────────────────────────────────────────────────────────
+    # ── B (EdwardHuang777) · MCP server ────────────────────────────────────────────────────────────────────────
     mcp_transport: str = field(default_factory=lambda: _env("MCP_TRANSPORT", "streamable-http"))  # streamable-http | stdio
     mcp_host: str = field(default_factory=lambda: _env("MCP_HOST", "127.0.0.1"))
     mcp_port: int = field(default_factory=lambda: _env_int("MCP_PORT", 8765))
@@ -76,12 +81,12 @@ class Settings:
     tavily_api_key: str = field(default_factory=lambda: _env("TAVILY_API_KEY"), repr=False)
     brave_api_key: str = field(default_factory=lambda: _env("BRAVE_API_KEY"), repr=False)
 
-    # ── C · agent ─────────────────────────────────────────────────────────────────────────────
-    tools_mock: bool = field(default_factory=lambda: _env_bool("TOOLS_MOCK", False))  # C's client serves fixtures, no MCP
+    # ── C (Leo37257) · agent ─────────────────────────────────────────────────────────────────────────────
+    tools_mock: bool = field(default_factory=lambda: _env_bool("TOOLS_MOCK", False))  # C (Leo37257)'s client serves fixtures, no MCP
     guardrail_provider: str = field(default_factory=lambda: _env("GUARDRAIL_PROVIDER", "rules"))  # rules | llm | proofagent_nano
     proofagent_api_key: str = field(default_factory=lambda: _env("PROOFAGENT_API_KEY"), repr=False)
 
-    # ── D · voice + UI ────────────────────────────────────────────────────────────────────────
+    # ── D (T0MYYY) · voice + UI ────────────────────────────────────────────────────────────────────────
     # One ElevenLabs key serves ASR (Scribe) and TTS. Empty model/voice = the provider's default.
     elevenlabs_api_key: str = field(default_factory=lambda: _env("ELEVENLABS_API_KEY"), repr=False)
     asr_provider: str = field(default_factory=lambda: _env("ASR_PROVIDER", "elevenlabs"))  # elevenlabs | openai | mock
@@ -98,6 +103,10 @@ class Settings:
     @property
     def web_allowed_domain_list(self) -> list[str]:
         return [d.strip().lower() for d in self.web_allowed_domains.split(",") if d.strip()]
+
+    @property
+    def enrich_categories(self) -> list[str]:
+        return [c.strip() for c in self.enrich_categories_raw.split(",") if c.strip()]
 
     @property
     def mcp_url(self) -> str:

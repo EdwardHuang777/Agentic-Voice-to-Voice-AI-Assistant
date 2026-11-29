@@ -17,13 +17,13 @@ A five-person course project. Each member works with their own Claude Code sessi
 - **Stay inside your member's owned paths** (README §3/§4 and your handoff). If something outside them
   must change, stop and tell your human.
 - **Don't change an interface** (signature or the `schemas.py` models it uses) without its owner's,
-  its consumers', and C's agreement. Adding an optional field is OK. Keep `tests/test_interfaces.py`
+  its consumers', and C (Leo37257)'s agreement. Adding an optional field is OK. Keep `tests/test_interfaces.py`
   passing, and update `tests/fixtures/` in the same PR.
 - **API models only.** No local models: no local LLMs, Whisper, sentence-transformers, or local TTS.
   LLM and embedding calls go through `voice_commerce.llm` (`get_chat_model`, `get_embeddings`); ASR/TTS
   SDK calls live only in `voice/`, web-search API calls only in `mcp_server/`, and the reranker API only in
   `retrieval/rerank.py`. Every model/provider choice comes from `config.settings`.
-- **No hard-coded prompts in Python.** Agent prompts live in `prompts/*.md` (C's template, listed in `prompts/README.md`).
+- **No hard-coded prompts in Python.** Agent prompts live in `prompts/*.md` (C (Leo37257)'s template, listed in `prompts/README.md`).
 - **Grounding:** the catalog has no ratings, no reviews, and no ingredients column. Never generate, mock,
   or default a rating, price, or product claim that isn't in retrieved evidence.
 - **Secrets:** keys come from `.env` only. Never print, log, or commit them; `logging_utils.redact` helps.
@@ -35,9 +35,9 @@ A five-person course project. Each member works with their own Claude Code sessi
 ```bash
 uv sync --all-extras         # setup: .venv from uv.lock (Python 3.12); add deps with `uv add <pkg>`
 make test                    # interface + contract tests
-make data && make index      # build catalog + index (A)
-make mcp                     # MCP server (B), keep running for the agent
-make agent Q="wooden toy for a 3 year old under 25"   # one text turn (C)
-make app                     # Streamlit UI (D)
-make eval                    # ProofAgent (E)
+make data && make index      # build catalog + index (A · wwang0731)
+make mcp                     # MCP server (B · EdwardHuang777), keep running for the agent
+make agent Q="wooden toy for a 3 year old under 25"   # one text turn (C · Leo37257)
+make app                     # Streamlit UI (D · T0MYYY)
+make eval                    # ProofAgent (E · lucylyx03)
 ```

@@ -1,4 +1,4 @@
-# Handoff C: Agent (LangGraph, guardrails, prompts) · Integration Lead
+# Handoff C (Leo37257): Agent (LangGraph, guardrails, prompts) · Integration Lead
 
 ## 0. Read first, in this order
 
@@ -10,7 +10,7 @@
 4. `src/voice_commerce/schemas.py`: you produce `AgentResult` and everything in it; you maintain this file.
 5. This file. Then skim `handoff_B.md` §2 (the MCP tools you call) and `handoff_A.md` §2 (what `rag.search` results mean).
 
-> **Note for Claude Code:** you are working for member C. Your only dependency is B's MCP server, reached
+> **Note for Claude Code:** you are working for member C (Leo37257). Your only dependency is B (EdwardHuang777)'s MCP server, reached
 > over the MCP protocol: import nothing from `mcp_server/` or `retrieval/`. Everything the agent needs
 > (reconciliation, guardrails, prompts, MCP client, memory) is internal to your part. Stay inside the paths in §3.
 
@@ -30,14 +30,14 @@ from voice_commerce.agent.runner import run_agent
 result: AgentResult = run_agent("wooden toy for a 3 year old under $25", session_id="abc")
 ```
 - Sync (Streamlit and ProofAgent are sync). Memory is keyed by `session_id`; a new conversation is a new id.
-- **Stub status:** it already returns the fixture `AgentResult`, so D and E are unblocked today. You replace
+- **Stub status:** it already returns the fixture `AgentResult`, so D (T0MYYY) and E (lucylyx03) are unblocked today. You replace
   the body. `AGENT_MOCK=1` must keep forcing the fixture (consumers use it).
 - `AgentResult` must be fully populated: `answer_text`, `spoken_summary`, `recommendations`, `citations`,
-  `intent`, `plan`, `tool_calls` (with `result` dumps: E scores retrievals from them), `reconciliations`,
-  `safety`, `critic`, `trace`, `prompts_used`, `model`, `total_latency_ms`. **E's failure attribution and D's
+  `intent`, `plan`, `tool_calls` (with `result` dumps: E (lucylyx03) scores retrievals from them), `reconciliations`,
+  `safety`, `critic`, `trace`, `prompts_used`, `model`, `total_latency_ms`. **E (lucylyx03)'s failure attribution and D (T0MYYY)'s
   UI are built from these fields alone**, so fill them carefully and they will never need to ask you.
 
-**You consume:** B's MCP server at `settings.mcp_url`: tools `rag.search`, `web.search`. It already runs
+**You consume:** B (EdwardHuang777)'s MCP server at `settings.mcp_url`: tools `rag.search`, `web.search`. It already runs
 on fixtures (`make mcp`), so you can connect for real from day 1. For offline graph tests, `TOOLS_MOCK=1`
 makes your client serve fixtures without a server.
 
@@ -59,7 +59,7 @@ makes your client serve fixtures without a server.
 
 ### 4.0 Day 1: prompt template (`prompts/README.md`)
 You are the only prompt author, and Prompt Disclosure (5 pts) is graded on these files. Fix the template
-before writing any prompt: replace the `TEMPLATE: TODO(C)` block in `prompts/README.md`. A starting point:
+before writing any prompt: replace the `TEMPLATE: TODO(C · Leo37257)` block in `prompts/README.md`. A starting point:
 
 ```markdown
 ---
@@ -75,7 +75,7 @@ output: Intent (schemas.py)  # structured output model, or "text"
 ## Examples              (optional; few-shots may live in prompts/few_shots/)
 ```
 `load_prompt` returns `(text, "name.md@hash")`. Strip the front matter before sending if you like, but keep
-it in the file (it is the disclosure). The MCP tool descriptions are B's (disclosed in `docs/mcp_server.md`); link them in the table.
+it in the file (it is the disclosure). The MCP tool descriptions are B (EdwardHuang777)'s (disclosed in `docs/mcp_server.md`); link them in the table.
 
 ### 4.1 LLM access (`llm/provider.py`, already working)
 `get_chat_model(role="default" | "fast")` wraps `init_chat_model(settings.llm_model / llm_model_fast)`, hosted APIs only.
@@ -106,7 +106,7 @@ START → input_guard ─block→ finalize
 ```
 Compile once per process with a checkpointer (`InMemorySaver`), `thread_id = session_id`. Export the diagram:
 `python -m voice_commerce.agent.graph --mermaid > docs/graph.mmd`. Every node appends a readable `TraceEvent`
-("product_search; budget≤25, age 3, wood; needs_live_data"), since D shows it and E attributes failures with it.
+("product_search; budget≤25, age 3, wood; needs_live_data"), since D (T0MYYY) shows it and E (lucylyx03) attributes failures with it.
 
 ### 4.4 Nodes
 - **router** (`router.md`) → `Intent`: task type; constraints incl. spoken numbers ("fifteen bucks"), ages
@@ -122,7 +122,7 @@ Compile once per process with a checkpointer (`InMemorySaver`), `thread_id = ses
 - **retriever** → executes the plan over MCP: `check_tool_call` → call → `check_tool_result` → `ToolCallRecord`
   (args, `result` dump, `sources`, latency, `cached`, error). Run independent calls concurrently. `ToolError`:
   retry once on `rate_limited`/`timeout`, otherwise record it and let the answer say live data was unavailable.
-  **Agentic loop:** 0 usable hits (none, or all below A's documented score threshold) → back to the planner once to
+  **Agentic loop:** 0 usable hits (none, or all below A (wwang0731)'s documented score threshold) → back to the planner once to
   relax *soft* constraints (materials, features, category), **never budget or age**, and say so in the answer.
   Still nothing → an honest "not in our catalog".
 - **reconciler** → `reconcile(hits, web_results)` (§4.5), then the display policy: the live price when the user
@@ -175,7 +175,7 @@ Document everything in `docs/safety.md`.
 
 ### 4.7 Integration lead duties
 Run the kickoff (README §8). Review PRs touching the shared layer or an interface. Keep a demo query set
-(10–15 queries) and run it after each real implementation lands (A's search, B's real provider). Give D the
+(10–15 queries) and run it after each real implementation lands (A (wwang0731)'s search, B (EdwardHuang777)'s real provider). Give D (T0MYYY) the
 architecture summary and run order for the README, plus 2 slides (architecture; the agent trace of the demo query).
 Latency budget ≤ 8 s per turn of agent time (parallel tool calls, `fast` model for router/critic, small contexts).
 
@@ -185,7 +185,7 @@ Latency budget ≤ 8 s per turn of agent time (parallel tool calls, `fast` model
 2. Graph skeleton with pass-through nodes → `run_agent` returns a real `AgentResult` on `TOOLS_MOCK=1`.
 3. MCP client against the running skeleton server (`make mcp`) → router → planner (function calling) → retriever → answerer → critic.
 4. Reconciliation, guardrails, memory/follow-ups, the relax loop.
-5. Prompt tuning on the demo set (and on E's failure reports when they come); Mermaid export; docs; model-swap proof.
+5. Prompt tuning on the demo set (and on E (lucylyx03)'s failure reports when they come); Mermaid export; docs; model-swap proof.
 
 ## 6. Definition of done
 

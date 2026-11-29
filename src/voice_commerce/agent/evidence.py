@@ -1,4 +1,4 @@
-"""Small pure helpers over catalog evidence (age ranges, hard constraints, price display). Owner: C."""
+"""Small pure helpers over catalog evidence (age ranges, hard constraints, price display). Owner: C (Leo37257)."""
 from __future__ import annotations
 
 import re

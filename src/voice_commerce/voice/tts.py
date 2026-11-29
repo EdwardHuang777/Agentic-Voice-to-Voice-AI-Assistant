@@ -1,4 +1,4 @@
-"""Text-to-speech via a hosted API. Owner: D (internal to the voice pipeline).
+"""Text-to-speech via a hosted API. Owner: D (T0MYYY, internal to the voice pipeline).
 
 synthesize(text: str, out_dir: Path | None = None) -> SpeechAudio
 

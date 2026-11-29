@@ -1,6 +1,6 @@
 # Voice (ASR/TTS) and UI
 
-> Owner: **D**. Status: skeleton. Fill every section before the final submission.
+> Owner: **D** (T0MYYY). Status: skeleton. Fill every section before the final submission.
 
 ## ASR (hosted API): provider, model, settings, timestamps
 
