@@ -95,4 +95,18 @@ def test_questions_about_the_assistant_get_the_fixed_explanation(fake_llm, fake_
     fake_guard()
     fake_llm["RouterOutput"] = RouterOutput(task="about_assistant")
     out = router_node({"masked": "How did you find those things?", "trace": [], "safety": [], "history": [], "shown_products": []})
-    assert out["final_kind"] == "chitchat" and out["answer_text"] == replies.HOW_IT_WORKS and out["reply_source"] == "template"
+    assert out["final_kind"] == "chitchat" and out["answer_text"] == replies.HOW_IT_WORKS and out["reply_source"] == "template"   # no reply written: template
+
+
+def test_early_exits_use_the_routers_own_words(fake_llm, fake_guard):
+    fake_guard()
+    fake_llm["RouterOutput"] = RouterOutput(task="out_of_scope", reply="We don't carry vacuums; our catalog is kids' toys and baby products.")
+    out = router_node({"masked": "a vacuum cleaner?", "trace": [], "safety": [], "history": [], "shown_products": []})
+    assert out["answer_text"].startswith("We don't carry vacuums") and out["reply_source"] == "router"
+
+
+def test_early_exit_without_a_reply_uses_the_template(fake_llm, fake_guard):
+    fake_guard()
+    fake_llm["RouterOutput"] = RouterOutput(task="chitchat")
+    out = router_node({"masked": "hi", "trace": [], "safety": [], "history": [], "shown_products": []})
+    assert out["answer_text"] == replies.CHITCHAT and out["reply_source"] == "template"

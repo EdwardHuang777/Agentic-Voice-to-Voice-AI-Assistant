@@ -149,3 +149,19 @@ def test_plain_lead():
             Recommendation(rank=2, doc_id="b", title="Barnyard", price=7.99)]
     assert plain_lead(recs) == "My top pick is Melissa & Doug Safari Wooden Chunky Puzzle, at $9.99. I found 1 other option too."
     assert replies._scope([_need("n1", "age", "equals", number=4), _need("n2", "age", "equals", number=6)]) == " for ages 4 and 6"
+
+
+def test_nothing_found_is_explained_by_the_answerer(fake_llm):
+    from voice_commerce.schemas import NotFound
+    fake_llm["AnswerOutput"] = AnswerOutput(outcome="none_fit", lead="I mostly found reading games. What does your child enjoy?", spoken="What does your child enjoy?")
+    r = RouterOutput(task="find_products", needs=[_need("n1", "age", "equals", number=8)])
+    st = {"router": r.model_dump(), "evidence": Evidence(not_found=[NotFound(task="candidates", reason="low_relevance")]).model_dump(), "masked": "8", "trace": []}
+    out = answerer_node(st)
+    assert out["answer"]["lead"].startswith("I mostly found") and out["lead_source"] == "llm" and "low_relevance" in fake_llm["_seen"][-1][1]
+
+
+def test_nothing_found_falls_back_to_the_template_when_the_llm_fails(fake_llm):
+    fake_llm["AnswerOutput"] = RuntimeError("down")
+    r = RouterOutput(task="find_products")
+    out = answerer_node({"router": r.model_dump(), "evidence": Evidence().model_dump(), "masked": "x", "trace": []})
+    assert out["answer"]["outcome"] == "none_fit" and out["lead_source"] == "code"

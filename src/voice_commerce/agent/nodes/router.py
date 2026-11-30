@@ -27,6 +27,8 @@ from voice_commerce.schemas import Constraints, Intent, RouterOutput, SafetyDeci
 log = get_logger(__name__)
 SHORT_FIELD = 80
 LONG_FIELD = 300
+EXIT_TEMPLATES = {"chitchat": ("chitchat", replies.CHITCHAT), "about_assistant": ("chitchat", replies.HOW_IT_WORKS),
+                  "out_of_scope": ("out_of_scope", replies.OUT_OF_SCOPE)}   # used when the router wrote no reply
 _TASKS = {"find_products": "product_search", "compare_products": "product_comparison", "product_question": "product_question",
           "chitchat": "chitchat", "about_assistant": "chitchat", "out_of_scope": "out_of_scope"}
 
@@ -78,6 +80,7 @@ def validate_router(out: RouterOutput, user_turns: list[str]) -> tuple[RouterOut
     clean = RouterOutput.model_validate({**out.model_dump(), "needs": [n.model_dump() for n in needs],
                                          "named_products": [p.model_dump() for p in named], "asks_for": [a.model_dump() for a in asks],
                                          "clarification_question": _cap(out.clarification_question, LONG_FIELD, "clarifying question", notes),
+                                         "reply": _cap(out.reply, LONG_FIELD, "reply", notes),
                                          "safety": safety.model_dump()})
     return clean, notes
 
@@ -152,15 +155,10 @@ def router_node(state: dict) -> dict:
         update |= {"final_kind": "blocked", "answer_text": reply, "reply_source": "router" if out.safety.reply else "template",
                    "safety": [*state.get("safety", []), d.model_dump(mode="json")]}
         summary = f"block ({out.safety.category})"
-    elif out.task == "chitchat":
-        update |= {"final_kind": "chitchat", "answer_text": replies.CHITCHAT, "reply_source": "template"}
-        summary = "chitchat"
-    elif out.task == "about_assistant":
-        update |= {"final_kind": "chitchat", "answer_text": replies.HOW_IT_WORKS, "reply_source": "template"}
-        summary = "about the assistant: fixed explanation"
-    elif out.task == "out_of_scope":
-        update |= {"final_kind": "out_of_scope", "answer_text": replies.OUT_OF_SCOPE, "reply_source": "template"}
-        summary = "out of scope"
+    elif out.task in EXIT_TEMPLATES:
+        kind, template = EXIT_TEMPLATES[out.task]
+        update |= {"final_kind": kind, "answer_text": out.reply or template, "reply_source": "router" if out.reply else "template"}
+        summary = out.task.replace("_", " ") + ("" if out.reply else " (template)")
     elif out.clarification_question:
         update |= {"final_kind": "clarify", "answer_text": out.clarification_question, "reply_source": "router"}
         summary = "asks a clarifying question"

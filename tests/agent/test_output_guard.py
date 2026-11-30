@@ -79,3 +79,9 @@ def test_parse_check_keeps_the_review_rules_and_risks():
     g = parse_check({"action": "NEEDS_REVIEW", "reason": "r", "review": {"risks": [], "rules": ["CATEGORY_TO_EXTERNAL:CHILD_DATA"]}})
     assert g.review_rules == ("CATEGORY_TO_EXTERNAL:CHILD_DATA",) and g.risks == () and g.data_flow_review_only
     assert not parse_check({"action": "NEEDS_REVIEW", "reason": "r"}).data_flow_review_only
+
+
+def test_router_written_chitchat_is_checked_and_falls_back_to_the_template(fake_guard):
+    fake_guard({"check_reply": GuardCheck("BLOCK", "x")})
+    out = output_guard_node({"final_kind": "out_of_scope", "reply_source": "router", "answer_text": "We don't carry vacuums.", "trace": [], "safety": []})
+    assert out["answer_text"] == replies.OUT_OF_SCOPE

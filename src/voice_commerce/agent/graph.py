@@ -39,7 +39,7 @@ def after_guard(state: dict) -> str:
 
 def after_router(state: dict) -> str:
     kind = state.get("final_kind")
-    if kind in ("clarify", "blocked") and state.get("reply_source") == "router":
+    if kind in ("clarify", "blocked", "chitchat", "out_of_scope") and state.get("reply_source") == "router":
         return "output_guard"            # the router wrote this sentence: ProofAgent checks it
     return "finalize" if kind in ("chitchat", "out_of_scope", "apology", "blocked", "clarify") else "planner"
 

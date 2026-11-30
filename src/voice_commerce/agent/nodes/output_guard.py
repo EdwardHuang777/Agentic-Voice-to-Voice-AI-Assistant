@@ -45,7 +45,7 @@ def output_guard_node(state: dict) -> dict:
     t0 = time.perf_counter()
     safety = list(state.get("safety", []))
     kind = state.get("final_kind")
-    if kind in ("clarify", "blocked"):
+    if kind in ("clarify", "blocked", "chitchat", "out_of_scope"):
         if state.get("reply_source") != "router":
             return {"trace": trace(state, "output_guard", t0, "fixed reply: not checked")}
         action, provider, reason = _verdict(state.get("answer_text", ""))
@@ -57,7 +57,8 @@ def output_guard_node(state: dict) -> dict:
             return {"final_kind": "guard_unavailable", "answer_text": replies.GUARD_UNAVAILABLE, "safety": safety,
                     "trace": trace(state, "output_guard", t0, "ProofAgent unavailable: turn rejected")}
         safety.append(_decision("block", provider, reason))
-        return {"answer_text": replies.SAFE_REPLY, "reply_source": "template", "safety": safety,
+        fallback = {"chitchat": replies.CHITCHAT, "out_of_scope": replies.OUT_OF_SCOPE}.get(kind, replies.SAFE_REPLY)
+        return {"answer_text": fallback, "reply_source": "template", "safety": safety,
                 "trace": trace(state, "output_guard", t0, f"router reply blocked ({provider}): safe reply")}
 
     if not state.get("answer"):

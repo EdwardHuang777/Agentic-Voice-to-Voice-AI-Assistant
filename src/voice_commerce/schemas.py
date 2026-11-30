@@ -338,6 +338,7 @@ class RouterOutput(BaseModel):
     needs: list[Need] = Field(default_factory=list, description="The complete needs of this turn (merged with earlier turns).")
     asks_for: list[AskFor] = Field(default_factory=list)
     clarification_question: str | None = None
+    reply: str | None = Field(None, description="Chitchat, about the assistant or out of scope: the router's short reply.")
     safety: RouterSafety = Field(default_factory=RouterSafety)
 
 

@@ -193,7 +193,11 @@ def _user_message(state: dict, r: RouterOutput, s: Strategy, ev: Evidence) -> st
                "needs": [n.model_dump(mode="json", exclude={"id"}) | {"id": n.id} for n in r.needs],
                "asks_for": [a.info for a in r.asks_for], "named_products": [p.model_dump(mode="json") for p in r.named_products],
                "criteria": list(s.criteria)}
-    notes = {"not_found": [n.model_dump(mode="json") for n in ev.not_found], "relaxed_needs": list(ev.relaxed)}
+    needs = {n.id: n for n in r.needs}
+    excluded = sorted({i for ids in ev.excluded.values() for i in ids})
+    notes = {"not_found": [n.model_dump(mode="json") for n in ev.not_found], "relaxed_needs": list(ev.relaxed),
+             "products_removed_for": [{"need": i, "shopper_said": replies.shown(needs[i])} for i in excluded if i in needs],
+             "products_removed": len(ev.excluded)}
     parts = [f"<question>\n{state.get('masked', '')}\n</question>",
              f"<request>\n{json.dumps(request, ensure_ascii=False)}\n</request>",
              f"<untrusted_tool_results>\n{json.dumps({'catalog_products': products, 'live_listings': live}, ensure_ascii=False)}\n</untrusted_tool_results>",
@@ -276,8 +280,18 @@ def answerer_node(state: dict) -> dict:
     ids: list[str] = []
     notes: list[str] = []
     degraded = None
-    if not ev.products:
-        a, source = _no_evidence_answer(ev, r), "no evidence"
+    if not ev.products and any(n.reason == "tool_failed" for n in ev.not_found):
+        a, source = _no_evidence_answer(ev, r), "no evidence"   # an outage: the fixed "please try again"
+    elif not ev.products:
+        try:   # nothing to show: the answerer explains, from the structured reasons, in its own words
+            prompt, ids = system_prompt("answerer")
+            raw = provider.structured(AnswerOutput, prompt, _user_message(state, r, s, ev), "default", node="answerer", prompt_id=ids[-1])
+            a, source = AnswerOutput.model_validate(raw.model_dump()).model_copy(update={"outcome": "none_fit", "picks": []}), "llm"
+        except Exception as e:  # noqa: BLE001 - the fixed sentence
+            log.warning("answerer LLM failed on an empty result: %s", e)
+            a, source, degraded = _no_evidence_answer(ev, r), "no evidence", e.__class__.__name__
+        if not a.lead:
+            a, source = _no_evidence_answer(ev, r), "no evidence"
     else:
         try:
             prompt, ids = system_prompt("answerer")
