@@ -68,8 +68,16 @@ def display_of(result: AgentResult) -> Display:
 
 
 def lead_markdown(result: AgentResult) -> str:
-    """`answer_lead` when the agent wrote one (the cards carry the details), else the full `answer_text`."""
-    return answer_markdown(result.answer_lead or result.answer_text, result.citations)
+    """`answer_lead` when the agent wrote one (the cards carry the details), else the full `answer_text`.
+    The agent's lead has no ids in it: the source pills come from the structured `citations` (one "Catalog" pill for
+    the private documents, one pill per live store). A lead with inline tokens (older agent results, the mock
+    fixture) still has its tokens turned into pills."""
+    lead = result.answer_lead
+    if not lead or _CITATION.search(lead):
+        return answer_markdown(lead or result.answer_text, result.citations)
+    pills = [":gray-badge[Catalog]"] if any(c.kind == "private" for c in result.citations) else []
+    pills += [f":blue-badge[{store}]" for store in dict.fromkeys(store_name(c) for c in result.citations if c.kind == "web")]
+    return " ".join([md_text(lead), *pills])
 
 
 def turn_kind(result: AgentResult) -> Literal["cards", "blocked", "text"]:
