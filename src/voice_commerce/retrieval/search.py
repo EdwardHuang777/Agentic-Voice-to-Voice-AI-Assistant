@@ -203,6 +203,13 @@ def _has_term(text: str, term: str) -> bool:
     return any(f" {v} " in text or (" " not in v and len(v) > 5 and v in flat) for v in _term_variants(term))
 
 
+def _brand_key(brands: "pd.Series") -> "pd.Series":
+    """Brands compared loosely: "Melissa and Doug", "Melissa & Doug" and "melissa&doug" are one brand
+    (ASR writes either spelling and the catalog has both)."""
+    return (brands.str.lower().str.replace("&", " and ", regex=False)
+            .str.replace(r"[^a-z0-9]+", " ", regex=True).str.strip())
+
+
 def _apply_filters(ix: _Index, f: ProductFilters) -> tuple[np.ndarray, list[str], np.ndarray, np.ndarray]:
     """Return (candidate mask, active filter names, age_unknown mask, rating_unknown mask)."""
     p = ix.products
@@ -226,7 +233,7 @@ def _apply_filters(ix: _Index, f: ProductFilters) -> tuple[np.ndarray, list[str]
         mask &= p["category"].fillna("").str.lower().str.contains(f.category.lower(), regex=False).to_numpy()
         active.append("filter:category")
     if f.brand:
-        mask &= p["brand"].fillna("").str.lower().str.contains(f.brand.lower(), regex=False).to_numpy()
+        mask &= _brand_key(p["brand"].fillna("")).str.contains(_brand_key(pd.Series([f.brand]))[0], regex=False).to_numpy()
         active.append("filter:brand")
     rating_unknown = np.zeros(len(p), dtype=bool)
     if f.min_rating is not None:
@@ -282,7 +289,8 @@ def _hit(p: pd.Series, query: str, score: float, reasons: list[str], reviews: li
         rating=_num_or_none(p["rating"]),
         rating_count=int(p["rating_count"]) if pd.notna(p["rating_count"]) else None,
         review_snippets=list(reviews), ingredients=_str_or_none(p["ingredients"]), materials=list(p["materials"]),
-        age_range=_str_or_none(p["age_range"]), features_snippet=_snippet(list(p["features"]), query),
+        age_range=_str_or_none(p["age_range"]), age_min_years=_num_or_none(p["age_min_years"]),
+        age_max_years=_num_or_none(p["age_max_years"]), features_snippet=_snippet(list(p["features"]), query),
         product_url=_str_or_none(p["product_url"]), image_url=_str_or_none(p["image_url"]), score=round(float(score), 4),
         match_reasons=reasons,
     )
