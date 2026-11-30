@@ -172,3 +172,26 @@ def test_context_reaches_the_retriever_but_is_never_a_filter(fake_chat, fake_gua
     fake_chat.calls = [[_rag()]]
     out = retriever_node(st)
     assert "blind" in fake_chat.messages[0][1].content and "blind" not in json.dumps(out["tool_calls"][0]["args"])
+
+
+def test_retry_after_a_miss_drops_the_category_guess(fake_chat, fake_guard, monkeypatch):
+    """rag-005: the LLM's `category: Puzzles` excluded a product filed under Learning & Education, and the retry
+    repeated it. After a miss the category is dropped; the must needs stay."""
+    from voice_commerce.schemas import RagSearchOutput
+    fake_guard()
+    seen: list[dict] = []
+
+    class Client:
+        def llm_tools(self):
+            from voice_commerce.agent.mcp_client import ToolClient
+            return ToolClient(mock=True).llm_tools()
+
+        def call(self, tool, args):
+            seen.append(args.get("filters") or {})
+            return RagSearchOutput.model_validate({"query": args["query"], "k": 5, "mode": "hybrid", "filters_applied": {}, "results": []})
+
+    monkeypatch.setattr(retriever, "get_tool_client", lambda: Client())
+    fake_chat.calls = [[_rag(filters={"category": "Puzzles"})], [_rag(filters={"category": "Puzzles"})]]
+    retriever_node(_state(budget=Budget(2, 0), needs=(PRICE15,)))
+    assert seen[0].get("category") == "Puzzles"
+    assert "category" not in seen[1] and seen[1].get("max_price") == 15

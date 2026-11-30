@@ -341,6 +341,9 @@ class _Run:
             self.left[tool] -= 1
             if tool == "rag.search":
                 args = enforce_filters(args, self.router.needs)
+                if task.attempts >= 1:
+                    args["filters"].pop("category", None)   # a product type is the LLM's guess at the catalog's category path
+                                                            # ("Puzzles" vs "Learning & Education"): never repeated after a miss
                 args.setdefault("k", 10 if self.exclude else 5)   # room for new products when the shown ones are left out
             else:
                 h = self.hits.get(task.target) or self.referenced.get(task.target) or {}
