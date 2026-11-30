@@ -190,3 +190,19 @@ def test_other_must_is_met_only_if_both_samples_agree(fake_llm):
     fake_llm["CriticOutput"] = lambda user: next(calls)
     out = critic_node(_state(needs=[_need("n3", "other", "must_not_have", "batteries", label="batteries")]))
     assert out["recommendations"] == []
+
+
+def test_wrong_number_dropped_when_the_stated_value_is_in_the_evidence():
+    from voice_commerce.schemas import LiveListing
+    live = [LiveListing(cite_id=c, product="amz-1", title="t", url="u", price=p, match="sku") for c, p in (("W1", 16.99), ("W3", 8.0))]
+    ev = Evidence(products=[EvidenceProduct(doc_id="amz-1", hit=_hit(), found_for="referenced")], live=live)
+    a = AnswerOutput(outcome="answer_question", lead="It is listed from eight dollars on eBay.")
+    out = CriticOutput(problems=[CriticProblem(quote="listed from eight dollars", where="lead", type="wrong_number", evidence="W1", evidence_value="16.99", answer_value="8", product="amz-1"),
+                                 CriticProblem(quote="listed from eight dollars", where="lead", type="wrong_number", evidence="W1", evidence_value="16.99", answer_value="11")])
+    clean, notes = validate_problems(out, a, ev, [])
+    assert [p.answer_value for p in clean.problems] == ["11"] and any("answer_value" in n for n in notes)
+
+
+def test_neutral_text_for_a_price_question():
+    from voice_commerce.agent.replies import neutral_lead
+    assert neutral_lead(2, [], task="product_question").startswith("Here is what I found")

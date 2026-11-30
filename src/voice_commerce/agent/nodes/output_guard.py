@@ -73,8 +73,8 @@ def output_guard_node(state: dict) -> dict:
         safety.append(_decision("caution", provider, reason))
         return {"final_kind": "guard_unavailable", "answer_text": replies.GUARD_UNAVAILABLE, "recommendations": [], "safety": safety,
                 "trace": trace(state, "output_guard", t0, "ProofAgent unavailable: turn rejected")}
-    needs = RouterOutput.model_validate(state["router"]).needs if state.get("router") else []
-    lead = replies.neutral_lead(len(recs), needs)
+    r = RouterOutput.model_validate(state["router"]) if state.get("router") else None
+    lead = replies.neutral_lead(len(recs), r.needs if r else [], r.task if r else "find_products")
     safety.append(_decision("block", provider, reason))
     return {"answer": a.model_copy(update={"lead": lead, "spoken": lead, "follow_up": None}).model_dump(), "lead_source": "code",
             "recommendations": [{**r, "why": ""} for r in recs], "safety": safety,

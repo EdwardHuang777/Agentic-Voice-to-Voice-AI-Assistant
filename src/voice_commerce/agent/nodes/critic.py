@@ -121,6 +121,32 @@ def _same_value(claimed: str | None, actual) -> bool:
     return bool(_norm(claimed)) and _norm(claimed) in _norm(text)
 
 
+def _product_numbers(doc: str | None, ev: Evidence) -> list[float]:
+    """Every structured number the evidence holds for a product (or for all products): prices, live prices,
+    rating, rating count, piece count, size, age bounds."""
+    out: list[float] = []
+    for p in ev.products:
+        if doc and p.doc_id != doc:
+            continue
+        h = p.hit
+        out += [v for v in (h.price, h.price_per_oz, h.price_per_piece, h.rating, h.rating_count, h.unit_count, h.size_oz,
+                            h.age_min_years, h.age_max_years) if v is not None]
+    out += [w.price for w in ev.live if w.price is not None and w.match in ("sku", "same_product") and (not doc or w.product == doc)]
+    return [float(v) for v in out]
+
+
+def _stated_value_in_evidence(p: CriticProblem, ev: Evidence) -> bool:
+    """A "wrong number" whose stated value is one the evidence holds for that product is not wrong."""
+    try:
+        stated = float((p.answer_value or "").replace("$", "").replace(",", "").strip())
+    except ValueError:
+        return False
+    doc = p.product or (p.evidence.split(".", 1)[0] if p.evidence and "." in p.evidence else None)
+    if doc is None and p.evidence:
+        doc = next((w.product for w in ev.live if w.cite_id == p.evidence), None)
+    return any(abs(stated - v) < 0.011 for v in _product_numbers(doc, ev))
+
+
 def _span(problem: CriticProblem, a: AnswerOutput) -> tuple[str, int, int] | None:
     """Where a (validated) quote sits in its answer field: (field key, start, end) in the normalized text."""
     text = _norm(_field_text(a, problem.where, problem.product))
@@ -163,6 +189,9 @@ def validate_problems(out: CriticOutput, a: AnswerOutput, ev: Evidence, notes: l
                 continue
             if not _same_value(p.evidence_value, actual):
                 dropped.append(f"problem dropped: evidence_value {p.evidence_value!r} is not what {p.evidence} holds")
+                continue
+            if p.type == "wrong_number" and _stated_value_in_evidence(p, ev):
+                dropped.append(f"problem dropped: answer_value {p.answer_value!r} is a value the evidence holds")
                 continue
         keep.append(p)
     notes.extend(dropped)
@@ -293,7 +322,7 @@ def critic_node(state: dict) -> dict:
         verdict = "pass"
         summary = "every pick failed a must-satisfy need: none fit"
     elif degraded:
-        lead = replies.neutral_lead(len(kept), r.needs)
+        lead = replies.neutral_lead(len(kept), r.needs, r.task)
         update |= {"recommendations": [x.model_dump(mode="json") for x in kept], "lead_source": "code",
                    "answer": a.model_copy(update={"lead": lead, "spoken": lead, "follow_up": None}).model_dump()}
         verdict = "pass"
@@ -306,7 +335,7 @@ def critic_node(state: dict) -> dict:
         summary = f"revise: {len(triggered)} problem(s), {len(removed)} pick(s) removed"
     elif triggered or removed or extra_feedback:
         named = {p.product for p in triggered if p.where == "card_why"}
-        lead = replies.neutral_lead(len(kept), r.needs)
+        lead = replies.neutral_lead(len(kept), r.needs, r.task)
         kept = [x.model_copy(update={"why": ""}) if x.doc_id in named else x for x in kept]
         update |= {"recommendations": [x.model_dump(mode="json") for x in kept], "lead_source": "code",
                    "answer": a.model_copy(update={"lead": lead, "spoken": lead, "follow_up": None}).model_dump()}

@@ -35,10 +35,12 @@ def _scope(needs: list[Need]) -> str:
     return (" " + " ".join(bits)) if bits else ""
 
 
-def neutral_lead(n_recs: int, needs: list[Need]) -> str:
+def neutral_lead(n_recs: int, needs: list[Need], task: str = "find_products") -> str:
     """The plain sentence used when the answer text could not be written or verified (critic fallback D)."""
     if n_recs == 0:
         return "I couldn't find a good match in our catalog."
+    if task in ("product_question", "compare_products"):
+        return "Here is what I found about these products. The details are on the cards."
     return (f"Here {'is' if n_recs == 1 else 'are'} {n_recs} option{'' if n_recs == 1 else 's'}{_scope(needs)}. "
             "The details are on the cards.")
 

@@ -403,6 +403,7 @@ class CriticProblem(BaseModel):
                   "missing_safety_note"]
     evidence: str | None = Field(None, description="'<doc_id>.<field>' or a W id.")
     evidence_value: str | None = Field(None, description="The value of that evidence field, copied from the evidence.")
+    answer_value: str | None = Field(None, description="For wrong_number: the number the answer states, as digits.")
     hazard: Literal["magnets", "button_batteries", "cords"] | None = None
 
 
