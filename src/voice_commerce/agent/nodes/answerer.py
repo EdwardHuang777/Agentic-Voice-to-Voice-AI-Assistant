@@ -187,7 +187,8 @@ def _no_evidence_answer(ev: Evidence, r: RouterOutput) -> AnswerOutput:
 
 
 def _user_message(state: dict, r: RouterOutput, s: Strategy, ev: Evidence) -> str:
-    products = [{k: v for k, v in p.hit.model_dump(mode="json").items() if k in EVIDENCE_FIELDS} for p in ev.products]
+    products = [{k: v for k, v in p.hit.model_dump(mode="json").items() if k in EVIDENCE_FIELDS}
+                | {"rating_source": "Amazon Reviews 2023" if p.hit.rating is not None else None} for p in ev.products]
     live = [w.model_dump(mode="json", include={"cite_id", "product", "price", "store", "availability"})
             for w in ev.live if w.match in ("sku", "same_product")]
     request = {"task": r.task, "relation_to_previous": r.relation_to_previous, "context": r.context,

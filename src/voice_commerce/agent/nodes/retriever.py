@@ -113,6 +113,19 @@ def llm_tool_specs(pending: list[Task], preference_ids: list[str]) -> list[dict]
     return specs
 
 
+def web_query(query: str, brand: str | None) -> str:
+    """A web query with the product's brand once (PR #16): the LLM sometimes writes "Melissa & Doug Melissa & Doug …".
+    The brand is the catalog's field, so this is a comparison with structured data, not a reading of the query."""
+    if not brand or not query:
+        return query
+    low, b = query.lower(), brand.lower()
+    first = low.find(b)
+    second = low.find(b, first + len(b)) if first >= 0 else -1
+    if second < 0:
+        return query
+    return " ".join((query[:second] + query[second + len(b):]).split())
+
+
 def enforce_filters(args: dict, needs: list[Need]) -> dict:
     """Write every must-satisfy need into a rag.search call's filters, whatever the LLM wrote for them."""
     out = copy.deepcopy(args)
@@ -330,6 +343,8 @@ class _Run:
                 args = enforce_filters(args, self.router.needs)
                 args.setdefault("k", 10 if self.exclude else 5)   # room for new products when the shown ones are left out
             else:
+                h = self.hits.get(task.target) or self.referenced.get(task.target) or {}
+                args["query"] = web_query(str(args.get("query", "")), h.get("brand"))
                 args.setdefault("max_results", WEB_RESULTS)
                 args.setdefault("mode", "shopping")
             self.relaxed += [x for x in relaxed if x not in self.relaxed]
