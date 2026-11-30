@@ -31,6 +31,7 @@ from voice_commerce.schemas import (
     Citation,
     CriticReport,
     Evidence,
+    Need,
     Recommendation,
     RouterOutput,
     Strategy,
@@ -206,6 +207,77 @@ def _user_message(state: dict, r: RouterOutput, s: Strategy, ev: Evidence) -> st
     return "\n".join(parts)
 
 
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+SMALL_COUNTS = 10            # "3 options", "two of them": counts up to this are always allowed
+YEARS = (2020, 2023)         # the catalog snapshot and the ratings year
+
+
+def _num(t: str) -> float | None:
+    try:
+        return float(t.replace(",", ""))
+    except ValueError:
+        return None
+
+
+def allowed_numbers(ev: Evidence, needs: list[Need]) -> list[float]:
+    """Every number the answer text may state: structured product fields and catalog text (titles, features, review
+    excerpts, age ranges), live prices, the request's numbers, small counts and the two years; with the rounded forms
+    a person says ("about $10" for $9.99). Months for ages ("18-month-old")."""
+    vals: list[float] = [float(i) for i in range(SMALL_COUNTS + 1)] + [float(y) for y in YEARS]
+    for p in ev.products:
+        h = p.hit
+        for v in (h.price, h.price_per_piece, h.price_per_oz, h.rating, h.rating_count, h.unit_count, h.size_oz):
+            if v is not None:
+                vals.append(float(v))
+        for v in (h.age_min_years, h.age_max_years):
+            if v is not None:
+                vals += [float(v), float(v) * 12]
+        for text in (h.title, h.age_range or "", h.features_snippet or "", *h.review_snippets):
+            vals += [x for x in (_num(t) for t in _NUMBER.findall(text)) if x is not None]
+    vals += [float(w.price) for w in ev.live if w.price is not None]
+    for n in needs:
+        if n.number is not None:
+            vals += [float(n.number), float(n.number) * 12]
+    return vals + [round(v) for v in vals] + [round(v, 1) for v in vals]
+
+
+def numbers_not_in_evidence(text: str, ev: Evidence, needs: list[Need]) -> list[str]:
+    """The numbers in a piece of answer text that appear nowhere in the evidence or the request. Only digits are read
+    (the prompt asks for digits); the comparison is between numbers, not meanings."""
+    allowed = allowed_numbers(ev, needs)
+    out = []
+    for t in _NUMBER.findall(text or ""):
+        x = _num(t)
+        if x is not None and not any(abs(x - a) <= 0.011 for a in allowed):
+            out.append(t)
+    return out
+
+
+def check_numbers(a: AnswerOutput, recs: list[Recommendation], ev: Evidence, r: RouterOutput,
+                  notes: list[str]) -> tuple[AnswerOutput, list[Recommendation], list[str]]:
+    """Leo's grounding check on the text: a piece of text stating a number the evidence does not hold is replaced on
+    its own (the lead by the plain sentence, the spoken summary by the lead, a card sentence cleared); the rest stays."""
+    bad: list[str] = []
+    def miss(field: str, text: str | None) -> bool:
+        found = numbers_not_in_evidence(text or "", ev, r.needs)
+        if found:
+            bad.append(f"{field} states {', '.join(found)}, which is not in the evidence")
+        return bool(found)
+    upd: dict = {}
+    lead_bad = miss("lead", a.lead)
+    if lead_bad:
+        upd |= {"lead": plain_lead(recs) if recs else replies.no_match(r.needs), "follow_up": None}
+    elif miss("follow-up", a.follow_up):
+        upd["follow_up"] = None
+    if miss("spoken summary", a.spoken):
+        upd["spoken"] = upd.get("lead", a.lead)
+    elif lead_bad:
+        upd["spoken"] = upd["lead"]
+    recs = [x.model_copy(update={"why": ""}) if miss(f"card {x.doc_id}", x.why) else x for x in recs]
+    notes += bad
+    return (a.model_copy(update=upd) if upd else a), recs, bad
+
+
 def plain_lead(recs: list[Recommendation], best: str | None = None) -> str:
     """The plain sentence used when code changed the picks (or the LLM failed or its text was blocked): it names the
     top card, so screen and voice still give the conclusion. Built from the card, never from LLM text."""
@@ -316,6 +388,12 @@ def answerer_node(state: dict) -> dict:
         lead = plain_lead(recs, label)
         a = a.model_copy(update={"picks": [AnswerPick(product=x.doc_id, why=x.why) for x in recs], "lead": lead, "spoken": lead, "follow_up": None})
         source = "code"
+    numbers_bad: list[str] = []
+    if source == "llm":
+        before = a.lead
+        a, recs, numbers_bad = check_numbers(a, recs, ev, r, notes)
+        if a.lead != before:
+            source = "code"          # the lead is now the plain sentence
     known = {p.doc_id for p in ev.products}
     data = {"source": source, "outcome": a.outcome, "picks": [p.product for p in a.picks], "removed": removed, "notes": notes,
             "dropped_picks": [p.product for p in a.picks if p.product not in known]}
@@ -323,9 +401,9 @@ def answerer_node(state: dict) -> dict:
         data["neutral"] = True
     if degraded:
         data["degraded"] = degraded
-    report = CriticReport(verdict="pass", grounded=not removed, unsupported_claims=[],
+    report = CriticReport(verdict="pass", grounded=not removed and not numbers_bad, unsupported_claims=numbers_bad,
                           constraint_violations=[f"{d} fails {', '.join(v)}" for d, v in removed.items()],
-                          notes="code checks only (picks in evidence, must needs, superlative); no LLM critic")
+                          notes="code checks only (picks in evidence, must needs, superlative, numbers in the text); no LLM critic")
     return {"answer": a.model_dump(mode="json"), "recommendations": [x.model_dump(mode="json") for x in recs],
             "lead_source": "llm" if source == "llm" else "code", "critic": {"report": report.model_dump(mode="json")},
             "prompts_used": add_prompts(state, ids),

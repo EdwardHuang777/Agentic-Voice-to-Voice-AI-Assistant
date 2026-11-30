@@ -171,3 +171,39 @@ def test_material_with_an_empty_value_uses_the_shoppers_word():
     n = _need("n1", "material", "must_have", "", quote="wooden")
     assert check_must_needs(_hit(), [n]) == {"n1": "met"}
     assert check_must_needs(_hit(materials=["plastic"]), [n]) == {"n1": "not_met"}
+
+
+# ── numbers in the answer text must come from the evidence (Leo's review, PR #18) ──────────────
+from voice_commerce.agent.nodes.answerer import numbers_not_in_evidence  # noqa: E402
+
+
+def _num_state(lead, spoken=None, why="Chunky pieces for small hands.", needs=()):
+    st = _state(needs=needs, lead=lead)
+    st["_answer"] = st["_answer"].model_copy(update={"spoken": spoken or lead, "picks": [AnswerPick(product="amz-1", why=why)]})
+    return st
+
+
+def test_numbers_from_the_evidence_and_the_request_pass():
+    ev = Evidence(products=[_ep(_hit(rating_count=6299, unit_count=8))])
+    text = "At $9.99, rated 4.9 from 6,299 ratings, 8 pieces for ages 2 to 4, under your $15 budget; 3 options from the 2020 catalog. About $10."
+    assert numbers_not_in_evidence(text, ev, [_need("n1", "price", "at_most", number=15)]) == []
+
+
+def test_a_made_up_number_is_found():
+    ev = Evidence(products=[_ep(_hit())])
+    assert numbers_not_in_evidence("It is $12.50 and rated 4.2.", ev, []) == ["12.50", "4.2"]
+
+
+def test_a_lead_with_a_made_up_price_is_replaced(fake_llm):
+    out = _run(fake_llm, _num_state("I'd go with the Safari puzzle at $12.50."))
+    assert out["answer"]["lead"].startswith("My pick is") and "$9.99" in out["answer"]["lead"] and out["lead_source"] == "code"
+
+
+def test_a_card_sentence_with_a_made_up_number_is_cleared_and_the_lead_kept(fake_llm):
+    out = _run(fake_llm, _num_state("I'd go with the Safari puzzle at $9.99.", why="Rated 4.1 by 300 parents."))
+    assert out["answer"]["lead"] == "I'd go with the Safari puzzle at $9.99." and out["recommendations"][0]["why"] == ""
+
+
+def test_spoken_with_a_made_up_number_is_replaced(fake_llm):
+    out = _run(fake_llm, _num_state("I'd go with the Safari puzzle at $9.99.", spoken="The Safari puzzle is $11.99."))
+    assert out["answer"]["lead"] == "I'd go with the Safari puzzle at $9.99." and "$11.99" not in out["answer"]["spoken"]
