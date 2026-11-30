@@ -47,3 +47,13 @@ def none_confirmed(needs: list[Need]) -> str:
     """Every pick was removed because a must-satisfy need could not be confirmed."""
     what = "; ".join(n.quote for n in needs) or "your requirements"
     return f"I couldn't confirm that any of the products I found meets: {what}. I won't guess."
+
+
+NOT_CARRIED = ("I couldn't find anything in our catalog that matches that. Our catalog is mostly kids' toys and baby products "
+               "from a 2020 snapshot, so some things simply aren't in it. I won't guess.")
+
+
+def no_match(needs: list[Need]) -> str:
+    """Nothing usable was found (after one relaxed retry): say what was kept."""
+    return (f"I couldn't find a match in our catalog{_scope(needs)}. Our catalog is mostly kids' toys and baby products "
+            "from a 2020 snapshot, so some things simply aren't in it. I won't guess.")
