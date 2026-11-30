@@ -88,7 +88,7 @@ def test_critic_sees_the_masked_user_message_but_not_explanations(fake_llm):
 def test_invalid_quotes_and_pointers_are_dropped():
     out = CriticOutput(problems=[CriticProblem(quote="not in the text", where="lead", type="unsupported"),
                                  CriticProblem(quote="rated 5 stars", where="lead", type="wrong_number", evidence="amz-1.color"),
-                                 CriticProblem(quote="rated 5 stars", where="lead", type="wrong_number", evidence="amz-1.rating")])
+                                 CriticProblem(quote="rated 5 stars", where="lead", type="wrong_number", evidence="amz-1.rating", evidence_value="4.9")])
     a = AnswerOutput(outcome="recommend", lead="It is Rated 5  stars.")
     clean, notes = validate_problems(out, a, Evidence(products=[EvidenceProduct(doc_id="amz-1", hit=_hit(), found_for="candidates")]), [])
     assert [p.evidence for p in clean.problems] == ["amz-1.rating"] and len(notes) == 2
@@ -164,3 +164,29 @@ def test_wrong_cheapest_pick_is_sent_back(fake_llm):
     st = _shown_state([cheap], [_hit("amz-1", price=9.99), _hit("amz-2", price=7.99)], ["amz-1", "amz-2"], task="compare_products")
     out = critic_node(st)
     assert out["critic"]["verdict"] == "revise" and {"type": "wrong_top_pick", "product": "amz-2", "need": "n2"} in out["feedback"]
+
+
+def test_pointer_problems_need_the_true_evidence_value():
+    ev = Evidence(products=[EvidenceProduct(doc_id="amz-1", hit=_hit(rating=4.8), found_for="candidates")])
+    a = AnswerOutput(outcome="recommend", lead="It has a 4.8 rating from 370 ratings.")
+    out = CriticOutput(problems=[CriticProblem(quote="a 4.8 rating", where="lead", type="wrong_number", evidence="amz-1.rating", evidence_value="4.5"),
+                                 CriticProblem(quote="370 ratings", where="lead", type="wrong_number", evidence="amz-1.rating", evidence_value="4.8")])
+    clean, notes = validate_problems(out, a, ev, [])
+    assert [p.quote for p in clean.problems] == ["370 ratings"] and "evidence_value" in notes[0]
+
+
+def test_two_samples_must_agree(fake_llm):
+    one = CriticProblem(quote="glows in the dark", where="lead", type="unsupported")
+    other = CriticProblem(quote="It is the best", where="lead", type="unsupported")
+    calls = iter([CriticOutput(problems=[one, other]), CriticOutput(problems=[CriticProblem(quote="glows", where="lead", type="unsupported")])])
+    fake_llm["CriticOutput"] = lambda user: next(calls)
+    out = critic_node(_state(lead="It is the best. It glows in the dark."))
+    assert [p["quote"] for p in out["critic"]["output"]["problems"]] == ["glows in the dark"] and len(fake_llm["_schemas"]) == 2
+
+
+def test_other_must_is_met_only_if_both_samples_agree(fake_llm):
+    calls = iter([CriticOutput(needs_check=[NeedCheck(product="amz-1", need="n3", status="met")]),
+                  CriticOutput(needs_check=[NeedCheck(product="amz-1", need="n3", status="unknown")])])
+    fake_llm["CriticOutput"] = lambda user: next(calls)
+    out = critic_node(_state(needs=[_need("n3", "other", "must_not_have", "batteries", label="batteries")]))
+    assert out["recommendations"] == []

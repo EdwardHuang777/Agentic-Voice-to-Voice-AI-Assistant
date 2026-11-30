@@ -46,7 +46,7 @@ def test_critic_uses_the_fixed_schema(fake_llm):
     fake_llm["CriticOutput"] = CriticOutput()
     critic_node({"router": R.model_dump(), "evidence": EV.model_dump(), "answer": AnswerOutput(outcome="recommend", picks=[AnswerPick(product="amz-1")], lead="x").model_dump(),
                  "recommendations": [Recommendation(rank=1, doc_id="amz-1", title="t", price=9.99).model_dump()], "masked": "x", "trace": []})
-    assert fake_llm["_schemas"] == ["CriticOutput"]
+    assert fake_llm["_schemas"] == ["CriticOutput", "CriticOutput"]   # two independent checks
 
 
 def test_reconcile_uses_the_fixed_schema(fake_llm):

@@ -402,6 +402,7 @@ class CriticProblem(BaseModel):
     type: Literal["unsupported", "contradicts_evidence", "wrong_number", "missed_request", "should_not_say",
                   "missing_safety_note"]
     evidence: str | None = Field(None, description="'<doc_id>.<field>' or a W id.")
+    evidence_value: str | None = Field(None, description="The value of that evidence field, copied from the evidence.")
     hazard: Literal["magnets", "button_batteries", "cords"] | None = None
 
 

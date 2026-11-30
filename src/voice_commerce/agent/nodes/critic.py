@@ -7,9 +7,11 @@ user-facing output. Never the planner's rationale, the reconcile reasons or an e
    compared with the product's fields; `not_met` or `unknown` removes the pick. "Other" must needs (e.g. "no
    batteries") are judged by the LLM; `not_met` or `unknown` removes the pick too. Every pick removed -> none fit,
    and the lead says which requirement could not be confirmed.
-2. One structured LLM check (prompts/critic.md): a list of problems, each quoting the answer exactly, with a type
-   and, for contradictions and wrong numbers, the evidence field it contradicts; plus a status per product and need.
-   Code drops problems whose quote is not in the answer or whose evidence pointer does not exist.
+2. Two independent structured LLM checks in parallel (prompts/critic.md): problems, each quoting the answer exactly,
+   with a type and, for contradictions and wrong numbers, the evidence field and its value; plus a status per
+   product and need. Code drops problems whose quote is not in the answer, whose pointer does not exist, or whose
+   copied value is not what the evidence holds; then keeps only problems both checks raised (overlapping quotes)
+   and calls a need met only if both say so. (Measured on Haiku: a single check raised false problems in most turns.)
 3. Problems of a triggering type, or a removed pick -> one revision by the answerer with those problems; still
    failing -> fallback D: the cards stay (built from evidence), the text becomes a neutral sentence. A missing
    safety note adds the fixed note to the caveats instead. A failed LLM call -> code checks only, neutral text.
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from voice_commerce.agent import replies
 from voice_commerce.agent.nodes._common import add_prompts, system_prompt, trace
@@ -27,9 +30,11 @@ from voice_commerce.logging_utils import get_logger
 from voice_commerce.schemas import (
     AnswerOutput,
     CriticOutput,
+    CriticProblem,
     CriticReport,
     Evidence,
     Need,
+    NeedCheck,
     ProductHit,
     Recommendation,
     RouterOutput,
@@ -84,23 +89,80 @@ def _field_text(a: AnswerOutput, where: str, product: str | None) -> str:
     return {"lead": a.lead, "spoken": a.spoken, "follow_up": a.follow_up or ""}[where]
 
 
+_MISSING = object()
+
+
+def _pointed_value(pointer: str | None, ev: Evidence):
+    """The evidence value a problem points at ('<doc_id>.<field>' or a W id), or _MISSING."""
+    if not pointer:
+        return _MISSING
+    w = next((x for x in ev.live if x.cite_id == pointer), None)
+    if w is not None:
+        return w.price
+    doc, _, fld = pointer.partition(".")
+    hit = next((x.hit for x in ev.products if x.doc_id == doc), None)
+    if hit is None or fld not in ProductHit.model_fields:
+        return _MISSING
+    return getattr(hit, fld)
+
+
+def _same_value(claimed: str | None, actual) -> bool:
+    """Did the critic copy the evidence value correctly? (structured comparison with the evidence field)"""
+    if claimed is None or actual is None:
+        return False
+    if isinstance(actual, bool):
+        return _norm(claimed) == _norm(str(actual))
+    if isinstance(actual, (int, float)):
+        try:
+            return abs(float(claimed.replace("$", "").replace(",", "").strip()) - float(actual)) < 0.011
+        except ValueError:
+            return False
+    text = " ".join(actual) if isinstance(actual, list) else str(actual)
+    return bool(_norm(claimed)) and _norm(claimed) in _norm(text)
+
+
+def _span(problem: CriticProblem, a: AnswerOutput) -> tuple[str, int, int] | None:
+    """Where a (validated) quote sits in its answer field: (field key, start, end) in the normalized text."""
+    text = _norm(_field_text(a, problem.where, problem.product))
+    q = _norm(problem.quote)
+    i = text.find(q)
+    return None if i < 0 else (f"{problem.where}:{problem.product or ''}", i, i + len(q))
+
+
+def agree(first: CriticOutput, second: CriticOutput, a: AnswerOutput) -> CriticOutput:
+    """Keep the problems both independent checks raised (their quotes overlap in the same answer field); a need is
+    met only if both say met, not met if either says so, else unknown."""
+    spans = [s for s in (_span(p, a) for p in second.problems) if s]
+    problems = []
+    for p in first.problems:
+        s = _span(p, a)
+        if s and any(k == s[0] and b0 < s[2] and s[1] < b1 for k, b0, b1 in spans):
+            problems.append(p)
+    statuses: dict[tuple[str, str], list[str]] = {}
+    for c in [*first.needs_check, *second.needs_check]:
+        statuses.setdefault((c.product, c.need), []).append(c.status)
+    checks = []
+    for (prod, need), sts in statuses.items():
+        status = "not_met" if "not_met" in sts else "met" if sts == ["met", "met"] else "unknown"
+        checks.append(NeedCheck(product=prod, need=need, status=status))
+    return CriticOutput(problems=problems, needs_check=checks)
+
+
 def validate_problems(out: CriticOutput, a: AnswerOutput, ev: Evidence, notes: list[str]) -> tuple[CriticOutput, list[str]]:
     """Drop problems whose quote is not in the answer field they name, or whose evidence pointer does not exist."""
     dropped: list[str] = []
-    docs = {p.doc_id for p in ev.products}
-    live = {w.cite_id for w in ev.live}
     keep = []
     for p in out.problems:
         if _norm(p.quote) not in _norm(_field_text(a, p.where, p.product)) or not _norm(p.quote):
             dropped.append(f"problem dropped: quote {p.quote!r} is not in the {p.where}")
             continue
         if p.type in NEEDS_POINTER:
-            ok = p.evidence in live
-            if not ok and p.evidence and "." in p.evidence:
-                doc, fld = p.evidence.split(".", 1)
-                ok = doc in docs and fld in ProductHit.model_fields
-            if not ok:
+            actual = _pointed_value(p.evidence, ev)
+            if actual is _MISSING:
                 dropped.append(f"problem dropped: {p.type} without a valid evidence pointer ({p.evidence!r})")
+                continue
+            if not _same_value(p.evidence_value, actual):
+                dropped.append(f"problem dropped: evidence_value {p.evidence_value!r} is not what {p.evidence} holds")
                 continue
         keep.append(p)
     notes.extend(dropped)
@@ -179,8 +241,12 @@ def critic_node(state: dict) -> dict:
     ids: list[str] = []
     degraded = None
     try:
-        out, ids = _llm_check(state, r, ev, a, recs)
-        out, _ = validate_problems(out, a, ev, notes)
+        with ThreadPoolExecutor(max_workers=2) as pool:   # two independent checks; a problem counts if both raise it
+            (first, ids), (second, _) = pool.map(lambda _: _llm_check(state, r, ev, a, recs), range(2))
+        first, _ = validate_problems(first, a, ev, notes)
+        second, _ = validate_problems(second, a, ev, [])
+        out = agree(first, second, a)
+        notes.append(f"independent checks raised {len(first.problems)} and {len(second.problems)} problem(s); {len(out.problems)} agreed")
     except Exception as e:  # noqa: BLE001 - any LLM failure: code checks only, neutral text
         log.warning("critic LLM failed, code checks only: %s", e)
         out, degraded = CriticOutput(), e.__class__.__name__
