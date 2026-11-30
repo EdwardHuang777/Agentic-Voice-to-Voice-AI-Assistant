@@ -39,7 +39,7 @@ def check_must_needs(hit: ProductHit, needs: list[Need], price: float | None = N
         if n.dimension == "price" and n.number is not None and n.relation in ("at_most", "at_least"):
             if price is not None:
                 status = "met" if (price <= n.number + 1e-9 if n.relation == "at_most" else price >= n.number - 1e-9) else "not_met"
-        elif n.dimension == "price":
+        elif n.dimension in ("price", "age", "rating") and n.number is None:
             continue                                       # no number to compare: not a checkable requirement
         elif n.dimension == "age" and n.number is not None:
             lo, hi = hit.age_min_years, hit.age_max_years

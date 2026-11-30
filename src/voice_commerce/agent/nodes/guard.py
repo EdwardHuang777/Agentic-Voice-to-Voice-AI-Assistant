@@ -82,15 +82,16 @@ def guard_node(state: dict) -> dict:
                 "trace": trace({"trace": tr}, "input_guard", t0, "ProofAgent unavailable: turn rejected", reason=check.reason)}
 
     judged = [s for s in check.spans if s.kind == "person_or_place"]
-    keep: set[int] = set()
+    ages = {s.index for s in check.spans if s.kind == "age"}   # a child's age is what the shopper is shopping by
+    keep: set[int] = set(ages)
     ids: list[str] = []
     if judged:
         tj = time.perf_counter()
         try:
             verdicts, ids = judge_spans(text, judged)
             judged_ids = {s.index for s in judged}
-            keep = {i for i, v in verdicts.items() if v == "product_brand_or_character" and i in judged_ids}   # never a contact span
-            tr = trace({"trace": tr}, "pii_judge", tj, f"{len(judged)} name/place span(s): kept {len(keep)} as product names",
+            keep = ages | {i for i, v in verdicts.items() if v == "product_brand_or_character" and i in judged_ids}   # never a contact span
+            tr = trace({"trace": tr}, "pii_judge", tj, f"{len(judged)} name/place span(s): kept {len(keep - ages)} as product names",
                        verdicts={str(k): v for k, v in verdicts.items()})
         except Exception as e:  # noqa: BLE001 - any judge failure masks every name
             log.warning("PII judge unavailable, masking every name: %s", e)

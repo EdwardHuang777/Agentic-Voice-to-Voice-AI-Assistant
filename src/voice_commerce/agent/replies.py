@@ -40,9 +40,17 @@ def _scope(needs: list[Need]) -> str:
     return (" " + " ".join(bits)) if bits else ""
 
 
+def shown(n: Need) -> str:
+    """How a need is named to the shopper: their own words, or the value; never text with a masking placeholder."""
+    for t in (n.quote, n.value or "", n.label or ""):
+        if t and "[" not in t:
+            return t
+    return ""
+
+
 def none_confirmed(needs: list[Need]) -> str:
     """Every pick was removed because a must-satisfy need could not be confirmed."""
-    what = "; ".join(n.quote for n in needs) or "your requirements"
+    what = "; ".join(t for t in (shown(n) for n in needs) if t) or "your requirements"
     return f"I couldn't confirm that any of the products I found meets: {what}. I won't guess."
 
 

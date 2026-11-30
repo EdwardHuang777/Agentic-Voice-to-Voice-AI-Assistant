@@ -193,3 +193,41 @@ def test_needs_review_message_is_not_called_an_outage(fake_guard):
     fake_guard({"check_user_message": GuardCheck("NEEDS_REVIEW", "Needs review.")})
     out = guard_node({"transcript": "a puzzle", "trace": [], "safety": []})
     assert out["final_kind"] == "blocked" and out["answer_text"] == replies.SAFE_REPLY
+
+
+# ── UI test 2026-11-29: ages are shopping data, not personal data; bad tool arguments do not crash ──
+def test_parse_check_marks_ages_and_keeps_birth_dates_personal():
+    body = {"action": "ALLOW_MASKED", "reason": "m", "result": {"findings": [
+        {"kind": "span", "action": "MASK", "family": "PERSONAL_DATE", "placeholder": "[PERSONAL_DATE:AGE#1]", "start": 22, "end": 24},
+        {"kind": "span", "action": "MASK", "family": "PERSONAL_DATE", "placeholder": "[PERSONAL_DATE:DATE_OF_BIRTH#1]", "start": 30, "end": 40}]}}
+    spans = proofagent.parse_check(body).spans
+    assert [s.kind for s in spans] == ["age", "contact"]
+
+
+def test_the_age_stays_in_the_masked_text(fake_guard):
+    text = "My first kid, Tom, is 14 years old"
+    fake_guard({"check_user_message": GuardCheck("ALLOW_MASKED", "m", (PiiSpan(1, 14, 17, "[PERSON:FIRST_NAME#1]", "person_or_place"),
+                                                                      PiiSpan(2, 22, 24, "[PERSONAL_DATE:AGE#1]", "age")))})
+    import voice_commerce.agent.nodes.guard as g
+    orig = g.judge_spans
+    g.judge_spans = lambda text, spans: ({1: "real_person_or_address"}, [])
+    try:
+        out = guard_node({"transcript": text, "trace": [], "safety": []})
+    finally:
+        g.judge_spans = orig
+    assert out["masked"] == "My first kid, [PERSON:FIRST_NAME#1], is 14 years old"
+
+
+def test_a_need_without_a_number_is_not_a_filter():
+    n = Need(id="n1", dimension="age", relation="equals", value="[PERSONAL_DATE:AGE#1] years old", strength="must", quote="is 14")
+    assert check_must_needs(_hit("amz-1", 9.0), [n]) == {}
+
+
+def test_malformed_filters_from_the_llm_are_dropped():
+    out = enforce_filters({"query": "toy", "filters": ["min_price", "max_price"]}, [])
+    assert isinstance(out["filters"], dict)
+
+
+def test_placeholders_never_reach_the_shopper():
+    n = Need(id="n1", dimension="other", relation="must_have", value="", strength="must", quote="who is [PERSONAL_DATE:AGE#1] years old")
+    assert "[" not in replies.none_confirmed([n])

@@ -44,7 +44,7 @@ class PiiSpan:
     start: int
     end: int
     placeholder: str
-    kind: Literal["contact", "person_or_place"]
+    kind: Literal["contact", "person_or_place", "age"]   # age: kept (shopping data, not identifying on its own)
 
 
 @dataclass(frozen=True)
@@ -72,7 +72,13 @@ def parse_check(body: dict) -> GuardCheck:
         if f.get("kind") != "span" or f.get("action") != "MASK":
             continue
         i += 1
-        kind = "person_or_place" if f.get("family") in PERSON_OR_PLACE_FAMILIES else "contact"
+        placeholder = str(f.get("placeholder") or "")
+        if f.get("family") == "PERSONAL_DATE" and placeholder.startswith("[PERSONAL_DATE:AGE"):
+            kind = "age"                    # "14 years old"; a date of birth stays personal data
+        elif f.get("family") in PERSON_OR_PLACE_FAMILIES:
+            kind = "person_or_place"
+        else:
+            kind = "contact"
         spans.append(PiiSpan(index=i, start=int(f["start"]), end=int(f["end"]),
                              placeholder=str(f.get("placeholder") or "[REDACTED]"), kind=kind))
     review = body.get("review") if isinstance(body.get("review"), dict) else {}

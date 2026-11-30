@@ -115,7 +115,8 @@ def llm_tool_specs(pending: list[Task], preference_ids: list[str]) -> list[dict]
 def enforce_filters(args: dict, needs: list[Need]) -> dict:
     """Write every must-satisfy need into a rag.search call's filters, whatever the LLM wrote for them."""
     out = copy.deepcopy(args)
-    f = dict(out.get("filters") or {})
+    f = out.get("filters") if isinstance(out.get("filters"), dict) else {}   # malformed filters from the LLM are dropped
+    f = dict(f)
     have = list(f.get("must_have_terms") or [])
     exclude = list(f.get("exclude_terms") or [])
     for n in needs:

@@ -130,7 +130,7 @@ def build_caveats(ev: Evidence, recs: list[Recommendation], r: RouterOutput) -> 
             store = next((stores.get(c) for c in rec.citations[1:]), None)
             out.append(f"Live price ${rec.live_price:,.2f}{f' at {store}' if store else ''}; the January 2020 catalog price was ${rec.catalog_price:,.2f}.")
     needs = {n.id: n for n in r.needs}
-    relaxed = [needs[i].quote for i in ev.relaxed if i in needs]
+    relaxed = [t for t in (replies.shown(needs[i]) for i in ev.relaxed if i in needs) if t]
     if relaxed and recs:
         out.append(f"I couldn't find a match with every preference, so I left out: {', '.join(relaxed)}.")
     shown = {rec.doc_id: rec for rec in recs}
@@ -150,8 +150,8 @@ def build_caveats(ev: Evidence, recs: list[Recommendation], r: RouterOutput) -> 
         if not p or not p.unmet:
             continue
         name = short_title(rec.title, rec.brand, 6)
-        missed = [needs[i].quote for i in p.unmet if i in needs and i not in p.unconfirmed]
-        unsure = [needs[i].quote for i in p.unconfirmed if i in needs]
+        missed = [t for t in (replies.shown(needs[i]) for i in p.unmet if i in needs and i not in p.unconfirmed) if t]
+        unsure = [t for t in (replies.shown(needs[i]) for i in p.unconfirmed if i in needs) if t]
         if missed:
             out.append(f"{name} doesn't meet: {', '.join(missed)}.")
         if unsure:
