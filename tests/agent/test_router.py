@@ -110,3 +110,8 @@ def test_early_exit_without_a_reply_uses_the_template(fake_llm, fake_guard):
     fake_llm["RouterOutput"] = RouterOutput(task="chitchat")
     out = router_node({"masked": "hi", "trace": [], "safety": [], "history": [], "shown_products": []})
     assert out["answer_text"] == replies.CHITCHAT and out["reply_source"] == "template"
+
+
+def test_legacy_intent_keeps_a_material_with_an_empty_value():
+    r = RouterOutput(task="find_products", needs=[Need(id="n1", dimension="material", relation="must_have", value="", strength="preference", quote="Wooden")])
+    assert legacy_intent(r).constraints.materials == ["Wooden"]

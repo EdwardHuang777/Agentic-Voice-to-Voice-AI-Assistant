@@ -100,8 +100,8 @@ def legacy_intent(r: RouterOutput) -> Intent:
             c.brand = n.value
         elif n.dimension == "product_type" and n.value:
             c.category = n.value
-        if n.relation == "must_have" and n.dimension == "material" and n.value:
-            c.materials.append(n.value)
+        if n.relation == "must_have" and n.dimension == "material" and (n.value or n.quote):
+            c.materials.append(n.value or n.quote)   # an empty value: the shopper's word, as the checks use it
         if n.relation == "must_not_have" and n.value:
             c.exclude.append(n.value)
         if n.dimension == "price" and n.relation == "lower_is_better":
