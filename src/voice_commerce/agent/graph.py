@@ -1,11 +1,12 @@
-"""LangGraph workflow. Owner: C (Leo37257).
+r"""LangGraph workflow. Owner: C (Leo37257).
 
-START -> input_guard --block--> finalize
-              \\-allow-> router --(unsafe | out_of_scope | chitchat | clarification)--> finalize
-                           \\-> planner -> retriever --(0 usable hits and retry_count < 1)--> planner (relax soft constraints)
-                                              \\-> reconciler -> answerer -> critic --(revise, once)--> answerer
-                                                                              \\-> output_guard --(block, once)--> answerer
-                                                                                        \\-> finalize -> END
+START -> input_guard --(blocked | guard unavailable)--> finalize
+              \-> router --(chitchat | out of scope | apology)--> finalize
+                        --(clarify | block, router-written)--> output_guard -> finalize
+                        \-> planner -> retriever -> answerer -> output_guard -> finalize -> END
+
+Four agents (the assignment's Intent -> Plan -> Retrieve/Tools -> Answer/Critic): router, planner, retriever,
+answerer (the LLM writes, code verifies). input_guard / output_guard / finalize are guardrails and bookkeeping.
 
 build_graph() -> CompiledStateGraph   compiled with an InMemorySaver checkpointer (thread_id = session_id).
 get_graph() is the once-per-process cache that runner uses.
@@ -20,36 +21,38 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
 from voice_commerce.agent.nodes.answerer import answerer_node
-from voice_commerce.agent.nodes.critic import after_critic, critic_node
 from voice_commerce.agent.nodes.finalize import finalize_node
-from voice_commerce.agent.nodes.guard_nodes import (
-    after_input_guard,
-    after_output_guard,
-    input_guard_node,
-    output_guard_node,
-)
+from voice_commerce.agent.nodes.guard import guard_node
+from voice_commerce.agent.nodes.output_guard import output_guard_node
 from voice_commerce.agent.nodes.planner import planner_node
-from voice_commerce.agent.nodes.reconciler import reconciler_node
-from voice_commerce.agent.nodes.retriever import after_retriever, retriever_node
-from voice_commerce.agent.nodes.router import after_router, router_node
+from voice_commerce.agent.nodes.retriever import retriever_node
+from voice_commerce.agent.nodes.router import router_node
 from voice_commerce.agent.state import AgentState
+
+NODES = (("input_guard", guard_node), ("router", router_node), ("planner", planner_node), ("retriever", retriever_node),
+         ("answerer", answerer_node), ("output_guard", output_guard_node), ("finalize", finalize_node))
+
+
+def after_guard(state: dict) -> str:
+    return "finalize" if state.get("final_kind") in ("blocked", "guard_unavailable") else "router"
+
+
+def after_router(state: dict) -> str:
+    kind = state.get("final_kind")
+    if kind in ("clarify", "blocked", "chitchat", "out_of_scope") and state.get("reply_source") == "router":
+        return "output_guard"            # the router wrote this sentence: ProofAgent checks it
+    return "finalize" if kind in ("chitchat", "out_of_scope", "apology", "blocked", "clarify") else "planner"
 
 
 def build_graph(checkpointer=None):
     g = StateGraph(AgentState)
-    for name, fn in (("input_guard", input_guard_node), ("router", router_node), ("planner", planner_node),
-                     ("retriever", retriever_node), ("reconciler", reconciler_node), ("answerer", answerer_node),
-                     ("critic", critic_node), ("output_guard", output_guard_node), ("finalize", finalize_node)):
+    for name, fn in NODES:
         g.add_node(name, fn)
     g.add_edge(START, "input_guard")
-    g.add_conditional_edges("input_guard", after_input_guard, {"finalize": "finalize", "router": "router"})
-    g.add_conditional_edges("router", after_router, {"finalize": "finalize", "planner": "planner"})
-    g.add_edge("planner", "retriever")
-    g.add_conditional_edges("retriever", after_retriever, {"planner": "planner", "reconciler": "reconciler"})
-    g.add_edge("reconciler", "answerer")
-    g.add_edge("answerer", "critic")
-    g.add_conditional_edges("critic", after_critic, {"answerer": "answerer", "output_guard": "output_guard"})
-    g.add_conditional_edges("output_guard", after_output_guard, {"answerer": "answerer", "finalize": "finalize"})
+    g.add_conditional_edges("input_guard", after_guard, {"finalize": "finalize", "router": "router"})
+    g.add_conditional_edges("router", after_router, {"finalize": "finalize", "output_guard": "output_guard", "planner": "planner"})
+    for a, b in (("planner", "retriever"), ("retriever", "answerer"), ("answerer", "output_guard"), ("output_guard", "finalize")):
+        g.add_edge(a, b)
     g.add_edge("finalize", END)
     return g.compile(checkpointer=checkpointer or InMemorySaver())
 
@@ -68,7 +71,4 @@ def get_graph():
 
 
 if __name__ == "__main__":
-    if "--mermaid" in sys.argv:
-        print(build_graph().get_graph().draw_mermaid())
-    else:
-        print(__doc__)
+    print(build_graph().get_graph().draw_mermaid() if "--mermaid" in sys.argv else __doc__)

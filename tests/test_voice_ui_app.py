@@ -61,8 +61,7 @@ def test_typed_question_renders_cards_and_agent_panel(fixture_agent):
     assert len(at.chat_message) == 2
     assert any('class="vc-card"' in str(h.value) for h in at.html)
     text = all_text(at)
-    for step in ("Checked the request is safe", "Understood the request", "Planned the search",
-                 "Checked prices, citations and constraints"):
+    for step in ("Checked the request is safe", "Understood the request", "Planned the search", "Wrote the answer"):
         assert step in text, step
     assert "input_guard" not in text   # internal node names stay out of the UI
 

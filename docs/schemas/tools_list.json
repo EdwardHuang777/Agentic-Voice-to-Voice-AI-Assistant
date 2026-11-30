@@ -452,6 +452,32 @@
                 "description": "Human-readable manufacturer-recommended age, e.g. '3 years and up'.",
                 "title": "Age Range"
               },
+              "age_min_years": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Lowest recommended age in years (numeric form of age_range).",
+                "title": "Age Min Years"
+              },
+              "age_max_years": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Highest recommended age in years; None = no upper bound stated.",
+                "title": "Age Max Years"
+              },
               "features_snippet": {
                 "default": "",
                 "description": "Short evidence text the answerer may quote and cite.",

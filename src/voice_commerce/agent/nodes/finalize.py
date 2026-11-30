@@ -1,75 +1,103 @@
-"""finalize node: builds the AgentResult for every path (answer / blocked / clarify / out-of-scope / chitchat /
-no results), updates session memory, and writes logs/runs/<run_id>.json. Owner: C (Leo37257)."""
+"""finalize node: builds the AgentResult for every path and updates session memory. Owner: C (Leo37257).
+
+Display (chosen in code): a block -> safety; chitchat, out of scope, a clarifying question, an apology, a guard
+outage or "none fit" -> text; one recommendation -> single_product; a comparison -> comparison; else products.
+`answer_text` is the lead plus one code-built line per product with its price and citations. The legacy
+`intent` / `plan` / `critic` / `reconciliations` fields are filled by mapping, the new `router` / `strategy` /
+`evidence` fields carry the structured hand-offs. Memory: the masked message and the spoken
+summary join `history`; recommended products not shown before join `shown_products`.
+"""
 from __future__ import annotations
 
 import time
 
-from voice_commerce.agent.nodes._common import trace, truncate_words
-from voice_commerce.agent.nodes.answerer import select_evidence
+from voice_commerce.agent import replies
+from voice_commerce.agent.nodes._common import restore_names, trace, truncate_words
+from voice_commerce.agent.nodes.answerer import build_caveats, build_citations, compose_answer_text
+from voice_commerce.agent.nodes.planner import legacy_plan
+from voice_commerce.agent.nodes.reconcile import legacy_reconciliations
+from voice_commerce.agent.nodes.router import legacy_intent
 from voice_commerce.llm.provider import model_name
 from voice_commerce.logging_utils import write_run
-from voice_commerce.schemas import AgentResult
+from voice_commerce.schemas import (
+    AgentResult,
+    AnswerOutput,
+    Evidence,
+    Recommendation,
+    RouterOutput,
+    Strategy,
+)
+
+TEXT_KINDS = ("chitchat", "out_of_scope", "clarify", "apology", "guard_unavailable")
 
 
-def choose_display(state: dict, recs: list[dict]) -> str:
-    """Layout for the UI, chosen in code."""
-    if state.get("final_kind") == "blocked":
+def _display(kind: str, r: RouterOutput | None, recs: list[Recommendation]) -> str:
+    if kind == "blocked":
         return "safety"
-    if not recs:
-        return "text"  # clarify, chitchat, out of scope, no results, apology
+    if kind in TEXT_KINDS or not recs:
+        return "text"
     if len(recs) == 1:
         return "single_product"
-    return "comparison" if ((state.get("intent") or {}).get("task") == "product_comparison") else "products"
+    return "comparison" if r and r.task == "compare_products" else "products"
 
 
-def build_caveats(state: dict, recs: list[dict]) -> list[str]:
-    """Short notes built from what the agent knows, never from LLM text."""
-    out = [r["conflict_note"] for r in recs if r.get("conflict_note")]
-    if recs and state.get("relaxed"):
-        out.append(f"I loosened {', '.join(state['relaxed'])} but kept your budget and age.")
-    if recs and any(t["tool"] == "web.search" and not t["ok"] for t in state.get("tool_calls", [])):
-        out.append("Live prices couldn't be checked, so these are 2020 catalog prices.")
-    web_ok = any(t["tool"] == "web.search" and t["ok"] for t in state.get("tool_calls", []))
-    if recs and web_ok:  # the search worked but found no confident listing for this product
-        matched = {r["doc_id"] for r in state.get("reconciliations", []) if r.get("match_method") not in (None, "none")}
-        for r in recs:
-            if r["doc_id"] not in matched:
-                name = " ".join(r["title"].split()[:6]).rstrip(",;:&- ")
-                out.append(f"No current US listing found for {name}; the price shown is the 2020 catalog price.")
-    out += state.get("warnings", [])
-    return list(dict.fromkeys(out))
+def _new_shown(state: dict, ev: Evidence, recs: list[Recommendation]) -> list[dict]:
+    shown = state.get("shown_products") or []
+    seen = {p["doc_id"] for p in shown}
+    turn = max((p.get("shown_turn") or 0 for p in shown), default=0) + 1
+    hits = {p.doc_id: p.hit for p in ev.products}
+    return [{**hits[x.doc_id].model_dump(mode="json"), "shown_turn": turn, "shown_rank": x.rank}
+            for x in recs if x.doc_id in hits and x.doc_id not in seen]
+
+
+def _with_names(result: AgentResult, pii_map: dict[str, str]) -> AgentResult:
+    """The reply to the shopper with their own names back (screen and voice); nothing else changes."""
+    if not pii_map and "[" not in result.answer_text + result.spoken_summary:
+        return result
+    def r(t: str | None) -> str | None:
+        return restore_names(t, pii_map) if t else t
+    return result.model_copy(update={
+        "answer_text": r(result.answer_text), "spoken_summary": r(result.spoken_summary), "answer_lead": r(result.answer_lead),
+        "follow_up": r(result.follow_up), "caveats": [r(c) for c in result.caveats],
+        "recommendations": [x.model_copy(update={"why": r(x.why)}) for x in result.recommendations]})
 
 
 def finalize_node(state: dict) -> dict:
     t0 = time.perf_counter()
-    answer = state.get("answer_text") or "Sorry, something went wrong. Please try again."
-    spoken = state.get("spoken_summary") or truncate_words(answer.split("\n")[0])
-    recs = state.get("recommendations", []) if state.get("final_kind") == "answer" else []
-    cites = state.get("citations", []) if recs else []
-    ev = [*state.get("trace", [])]
-    update: dict = {}
-    searched = any(t["tool"] == "rag.search" and t["ok"] for t in state.get("tool_calls", []))
-    follow_up_from_memory = (state.get("intent") or {}).get("task") == "follow_up" and not searched
-    if recs and not follow_up_from_memory:  # memory for "which one is cheapest?"; a follow-up answered from memory must not narrow it
-        shown = {r["doc_id"] for r in recs}
-        update["last_hits"] = [h for h in select_evidence(state) if h["doc_id"] in shown]
-        update["last_recommendations"] = recs
-    update["history"] = [{"user": state["query"], "assistant": spoken}]
-    state = {**state, **update, "trace": ev}
-    tr = trace(state, "finalize", t0, f"{state.get('final_kind', 'answer')}; {len(recs)} recommendation(s)")
+    kind = state.get("final_kind") or "answer"
+    r = RouterOutput.model_validate(state["router"]) if state.get("router") else None
+    s = Strategy.model_validate(state["strategy"]) if state.get("strategy") else None
+    ev = Evidence.model_validate(state.get("evidence") or {})
+    critic = state.get("critic") or {}
+    recs: list[Recommendation] = []
+    lead = follow_up = ""
+    caveats: list[str] = []
+    if kind == "answer" and state.get("answer"):
+        a = AnswerOutput.model_validate(state["answer"])
+        recs = [Recommendation.model_validate(x) for x in state.get("recommendations") or []]
+        text = compose_answer_text(a, recs, ev) if recs else (a.lead or replies.APOLOGY)
+        spoken = truncate_words(a.spoken or a.lead or text)
+        lead = a.lead if recs else ""
+        follow_up = (a.follow_up or "") if recs else ""
+        caveats = build_caveats(ev, recs, r) if r else []
+    else:
+        text = state.get("answer_text") or replies.APOLOGY
+        spoken = truncate_words(text)
+    tr = trace(state, "finalize", t0, f"{kind}; {len(recs)} recommendation(s)")
     result = AgentResult(
-        run_id=state["run_id"], session_id=state["session_id"], transcript=state["transcript"], answer_text=answer,
-        spoken_summary=spoken, recommendations=recs, citations=cites, intent=state.get("intent"), plan=state.get("plan"),
-        tool_calls=state.get("tool_calls", []), reconciliations=state.get("reconciliations", []),
-        safety=state.get("safety", []), critic=state.get("critic"), trace=tr, prompts_used=state.get("prompts_used", []),
-        model=model_name("default"), display=choose_display(state, recs),
-        answer_lead=state.get("answer_lead", "") if recs else "", caveats=build_caveats(state, recs),
-        follow_up=state.get("follow_up", "") if recs else "", total_latency_ms=round((time.perf_counter() - state["started_at"]) * 1000, 1),
+        run_id=state["run_id"], session_id=state["session_id"], transcript=state.get("masked") or "",
+        answer_text=text, spoken_summary=spoken, recommendations=recs, citations=build_citations(recs, ev) if recs else [],
+        intent=legacy_intent(r) if r else None, plan=legacy_plan(s, state.get("tool_calls") or []) if s else None,
+        tool_calls=state.get("tool_calls") or [], reconciliations=legacy_reconciliations(ev) if ev.products else [],
+        safety=state.get("safety") or [], critic=critic.get("report"), trace=tr, prompts_used=state.get("prompts_used") or [],
+        model=model_name("default"), total_latency_ms=round((time.perf_counter() - state["started_at"]) * 1000, 1),
+        display=_display(kind, r, recs), answer_lead=lead, caveats=caveats, follow_up=follow_up,
+        router=r, strategy=s, evidence=ev if (ev.products or ev.not_found) else None,
     )
     try:
-        write_run(result)
+        write_run(result)                  # the local log keeps the masked text
     except OSError:
         pass
-    update["result"] = result.model_dump(mode="json")
-    update["trace"] = tr
-    return update
+    shown = _with_names(result, state.get("pii_map") or {})
+    return {"result": shown.model_dump(mode="json"), "trace": tr,
+            "history": [{"user": state.get("masked") or "", "assistant": spoken}], "shown_products": _new_shown(state, ev, recs)}

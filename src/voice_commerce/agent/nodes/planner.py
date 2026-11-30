@@ -1,138 +1,143 @@
-"""Planner node. Owner: C (Leo37257).
+"""Planner node: where to look, what to find, how to compare. Owner: C (Leo37257).
 
-Function calling stays ON (a course requirement): the aliased MCP tools are bound to the chat model, the LLM
-emits tool calls, and code policy then validates them into PlanSteps:
-  * rag.search for every product-fact question; budget / age / exclusions are always taken from the
-    router's constraints (the LLM cannot loosen them);
-  * web.search only when needs_live_data or a cross-store comparison is asked, at most one, always after rag
-    (the retriever rewrites its query from the top catalog candidate's brand + title);
-  * at most 3 tool calls per turn.
-After an empty retrieval the planner is re-entered once and builds a RELAXED plan: soft constraints
-(materials, category) are dropped, budget and age never are.
-Prompts: prompts/planner.md + prompts/tool_use.md. Output: Plan.
+INSTRUCTION.md: "Determine which sources and tools should be used. Decide whether private RAG, live web search, or
+both are necessary. Define retrieval fields and comparison criteria." One structured LLM call (prompts/planner.md)
+-> Strategy. It references the router's needs and named products by id and never restates them; it writes no
+tool calls and no search words (the retriever does).
+
+Code then checks the strategy (rules stated in the prompt): live web only when the shopper asked for current
+price or stock; every named product is covered; unknown ids are dropped. It also sets this turn's tool budget.
+If the LLM call fails, `default_strategy` builds the same structure from the router's output.
 """
 from __future__ import annotations
 
 import json
-import re
 import time
+from dataclasses import asdict, dataclass
 
-from voice_commerce.agent.evidence import product_query
-from voice_commerce.agent.mcp_client import from_alias, get_tool_client
-from voice_commerce.agent.nodes._common import add_prompts, constraints_summary, system_prompt, trace
+from voice_commerce.agent.nodes._common import add_prompts, system_prompt, trace
+from voice_commerce.config import settings
 from voice_commerce.llm import provider
 from voice_commerce.logging_utils import get_logger
-from voice_commerce.schemas import Plan, PlanStep, ProductFilters, RagSearchInput, WebSearchInput
+from voice_commerce.schemas import Plan, PlanStep, RouterOutput, Strategy
 
 log = get_logger(__name__)
-MAX_TOOL_CALLS = 3
-_OTHER_STORES = re.compile(r"\b(other stores?|elsewhere|other sites?|amazon|walmart|target|online|compare prices?)\b", re.IGNORECASE)
+STANDARD_CRITERIA = ("price", "rating", "rating_count", "age_range", "material", "unit_price")
+LIVE_INFO = {"current_price": "current_price", "availability": "availability", "other_stores_price": "current_price"}
+MAX_PRICE_CHECKS = 3
 
 
-def _filters(c: dict, relaxed: bool) -> ProductFilters:
-    return ProductFilters(
-        min_price=c.get("budget_min"), max_price=c.get("budget_max"),          # never relaxed
-        child_age_years=c.get("child_age_years"),                               # never relaxed
-        category=None if relaxed else c.get("category"), brand=c.get("brand"),
-        must_have_terms=[] if relaxed else list(c.get("materials", [])),
-        exclude_terms=list(c.get("exclude", [])),
-    )
+@dataclass(frozen=True)
+class Budget:
+    rag: int
+    web: int
 
 
-def _default_query(state: dict, relaxed: bool) -> str:
-    if relaxed and state.get("query"):
-        return state["query"][:300]  # keep the user's own words: shrinking to the category noun scores below the relevance gate
-    c = (state.get("intent") or {}).get("constraints", {})
-    words = ([] if relaxed else c.get("materials", []) + c.get("features", [])) + [c.get("category") or "toy"]
-    q = " ".join(dict.fromkeys(w for w in words if w))
-    return q if relaxed else (q if len(q) > 3 and state["query"].lower().count(" ") < 2 else state["query"])
+def _asked_live(r: RouterOutput) -> str:
+    kinds = {LIVE_INFO[a.info] for a in r.asks_for if a.info in LIVE_INFO}
+    return "both" if len(kinds) == 2 else (kinds.pop() if kinds else "none")
 
 
-def _web_query_from_last(state: dict) -> str:
-    hits = state.get("last_hits") or []
-    refs = (state.get("intent") or {}).get("referenced_doc_ids") or []
-    pick = next((h for h in hits if h["doc_id"] in refs), hits[0] if hits else None)
-    return product_query(pick.get("brand"), pick["title"])[:120] if pick else state["query"]
+def validate_strategy(s: Strategy, r: RouterOutput) -> tuple[Strategy, list[str]]:
+    notes: list[str] = []
+    need_ids = {n.id for n in r.needs}
+    named_ids = [p.id for p in r.named_products]
+    use = [n for n in s.catalog_use_needs if n in need_ids]
+    if len(use) != len(s.catalog_use_needs):
+        notes.append("unknown need ids removed from catalog_use_needs")
+    crit = [c for c in s.criteria if c in STANDARD_CRITERIA or c in need_ids]
+    if len(crit) != len(s.criteria):
+        notes.append("unknown criteria removed")
+    named = [p for p in s.catalog_named if p in named_ids]
+    find = list(dict.fromkeys(s.catalog_find))
+    missing = [p for p in named_ids if p not in named]
+    if missing:
+        notes.append(f"named products added to the search: {', '.join(missing)}")
+        named += missing
+    catalog = s.catalog_search
+    if named:
+        catalog = True
+        if "named_products" not in find:
+            find.append("named_products")
+    if catalog and not find:
+        find = ["candidates"]
+    web, web_for = s.web_check, s.web_for
+    if web != "none" and _asked_live(r) == "none":
+        notes.append("web check removed: the shopper did not ask for current price or stock")
+        web, web_for = "none", None
+    if web == "none":
+        web_for = None
+    elif web_for is None:
+        web_for = "referenced_products" if r.referenced_products else "found_products"
+    out = Strategy(catalog_search=catalog, web_check=web, catalog_find=find if catalog else [], catalog_named=named if catalog else [],
+                   catalog_use_needs=use if catalog else [], web_for=web_for, criteria=crit, rationale=s.rationale[:500])
+    return out, notes
 
 
-def validate_steps(raw_calls: list[dict], state: dict, relaxed: bool) -> list[PlanStep]:
-    """Code policy over the LLM's tool calls (see module docstring)."""
-    intent = state.get("intent") or {}
-    c = intent.get("constraints", {})
-    wants_web = bool(intent.get("needs_live_data")) or bool(_OTHER_STORES.search(state["query"]))
-    follow_up_memory = intent.get("task") == "follow_up" and bool(state.get("last_hits"))
-    rag: list[PlanStep] = []
-    web: list[PlanStep] = []
-    for call in raw_calls:
-        tool, args = from_alias(call.get("name", "")), dict(call.get("args") or {})
-        try:
-            if tool == "rag.search" and not follow_up_memory:
-                inp = RagSearchInput(query=str(args.get("query") or _default_query(state, relaxed)),
-                                     filters=_filters(c, relaxed), k=min(int(args.get("k", 5) or 5), 8))
-                step = PlanStep(tool="rag.search", args=inp.model_dump(mode="json", exclude_none=True),
-                                purpose="Find catalog candidates that meet budget, age and materials.")
-                if all(s.args != step.args for s in rag):
-                    rag.append(step)
-            elif tool == "web.search" and wants_web and not web:
-                inp = WebSearchInput(query=str(args.get("query") or state["query"]), max_results=3, mode="shopping")
-                web.append(PlanStep(tool="web.search", args=inp.model_dump(mode="json"),
-                                    purpose="User asked for current / live data; query is rewritten from the top catalog candidate."))
-        except ValueError as e:
-            log.info("dropping invalid planner tool call %s: %s", tool, e)
-    if not rag and not follow_up_memory:
-        inp = RagSearchInput(query=_default_query(state, relaxed), filters=_filters(c, relaxed), k=5)
-        rag.append(PlanStep(tool="rag.search", args=inp.model_dump(mode="json", exclude_none=True),
-                            purpose="Find catalog candidates that meet budget, age and materials."))
-    if wants_web and not web:
-        q = _web_query_from_last(state) if follow_up_memory else state["query"]
-        web.append(PlanStep(tool="web.search", args=WebSearchInput(query=q, max_results=3, mode="shopping").model_dump(mode="json"),
-                            purpose="User asked for current / live data."))
-    return (rag[:2] + web[:1])[:MAX_TOOL_CALLS]
+def default_strategy(r: RouterOutput, n_referenced: int) -> Strategy:
+    """The strategy built from the router's output alone (used when the planner's LLM call fails)."""
+    named = [p.id for p in r.named_products]
+    catalog = bool(named) or not (r.referenced_products and r.task != "find_products")
+    find = (["named_products"] if named else []) + (["candidates"] if catalog and (r.task == "find_products" or not named) else [])
+    web = _asked_live(r)
+    order = [n.id for n in r.needs if n.relation in ("lower_is_better", "higher_is_better")]
+    return Strategy(catalog_search=catalog, web_check=web, catalog_find=find if catalog else [], catalog_named=named,
+                    catalog_use_needs=[n.id for n in r.needs] if catalog else [],
+                    web_for=None if web == "none" else ("referenced_products" if n_referenced else "found_products"),
+                    criteria=order + [c for c in ("rating", "price") if c not in order],
+                    rationale="Default strategy built from the request (the planner was unavailable).")
 
 
-def _llm_calls(state: dict) -> tuple[list[dict], str, list[str]]:
-    from langchain_core.messages import HumanMessage, SystemMessage
+def tool_budget(s: Strategy, r: RouterOutput, n_referenced: int) -> Budget:
+    """Tool calls this turn may use: one per named product, one for candidates, one relaxed retry; one web search
+    per product to price-check (at most 3). Scaled down to settings.tool_budget_cap."""
+    rag = 0
+    if s.catalog_search:
+        rag = (len(s.catalog_named) if "named_products" in s.catalog_find else 0) + (1 if "candidates" in s.catalog_find else 0) + 1
+    web = 0
+    if s.web_check != "none":
+        web = min(MAX_PRICE_CHECKS, n_referenced if s.web_for == "referenced_products" else MAX_PRICE_CHECKS)
+    cap = settings.tool_budget_cap
+    while rag + web > cap:
+        if web > (1 if s.web_check != "none" else 0) and web >= rag:
+            web -= 1
+        elif rag > 1:
+            rag -= 1
+        else:
+            web -= 1
+    return Budget(rag=rag, web=web)
 
-    prompt, ids = system_prompt("planner", "tool_use")
-    intent = state.get("intent") or {}
-    user = (f"<intent>\n{json.dumps(intent, ensure_ascii=False)}\n</intent>\n"
-            f"<previous_picks>\n{json.dumps([{k: h.get(k) for k in ('doc_id', 'title', 'brand', 'price')} for h in state.get('last_hits', [])], ensure_ascii=False)}\n</previous_picks>\n"
-            f"<transcript>\n{state['query']}\n</transcript>")
-    model = provider.get_chat_model("default").bind_tools(get_tool_client().llm_tools())
-    started = time.perf_counter()
-    try:
-        msg = model.invoke([SystemMessage(content=prompt), HumanMessage(content=user)])
-    except Exception:
-        provider.log_llm_call("planner", ids[-1], "default", started, False)
-        raise
-    provider.log_llm_call("planner", ids[-1], "default", started, True, {"tool_calls": len(msg.tool_calls)})
-    text = msg.content if isinstance(msg.content, str) else " ".join(b.get("text", "") for b in msg.content if isinstance(b, dict))
-    return list(msg.tool_calls), text.strip(), ids
+
+def legacy_plan(s: Strategy, calls: list[dict]) -> Plan:
+    """The old Plan shape (E's evaluation reads AgentResult.plan): the strategy plus the tool calls actually made."""
+    steps = [PlanStep(tool=c["tool"], args=c.get("args") or {}, purpose="retriever call") for c in calls if c.get("tool") in ("rag.search", "web.search")]
+    return Plan(use_rag=s.catalog_search, use_web=s.web_check != "none", steps=steps, comparison_criteria=list(s.criteria),
+                rationale=s.rationale)
 
 
 def planner_node(state: dict) -> dict:
     t0 = time.perf_counter()
-    intent = state.get("intent") or {}
-    c = intent.get("constraints", {})
-    relaxed = bool(state.get("retry_pending"))
+    r = RouterOutput.model_validate(state["router"])
+    shown = {p["doc_id"]: p for p in state.get("shown_products") or []}
+    referenced = [shown[d] for d in r.referenced_products if d in shown]
+    brief = [{k: p.get(k) for k in ("doc_id", "title", "brand", "price", "rating", "age_range", "materials")} for p in referenced]
+    user = (f"<request>\n{json.dumps(r.model_dump(mode='json', exclude={'safety', 'clarification_question'}), ensure_ascii=False)}\n</request>\n"
+            f"<referenced_products>\n{json.dumps(brief, ensure_ascii=False)}\n</referenced_products>\n"
+            f"<message>\n{state.get('masked', '')}\n</message>")
     ids: list[str] = []
-    rationale = ""
-    if relaxed:
-        steps = validate_steps([], state, relaxed=True)  # deterministic: no LLM needed to drop soft constraints
-        dropped = [n for n, v in (("materials", c.get("materials")), ("category", c.get("category"))) if v]
-        rationale = f"Nothing matched; retrying without soft constraints ({', '.join(dropped) or 'none to drop'}). Budget and age are kept."
-    else:
-        try:
-            raw, rationale, ids = _llm_calls(state)
-        except Exception as e:
-            log.warning("planner LLM unavailable, using deterministic plan: %s", e)
-            raw, rationale = [], "Deterministic plan (LLM unavailable)."
-        steps = validate_steps(raw, state, relaxed=False)
-        if not rationale:
-            rationale = "Private catalog for product facts" + ("; web search because live data was requested." if any(s.tool == "web.search" for s in steps) else ".")
-    plan = Plan(use_rag=any(s.tool == "rag.search" for s in steps), use_web=any(s.tool == "web.search" for s in steps),
-                steps=steps, comparison_criteria=["price", "materials", "age_range"], rationale=rationale[:500])
-    tools = "+".join(s.tool for s in steps) or "memory only"
-    return {"plan": plan.model_dump(mode="json"), "retry_pending": False, "prompts_used": add_prompts(state, ids),
-            "relaxed": [n for n in ("materials", "category") if relaxed and c.get({"materials": "materials", "category": "category"}[n])],
-            "trace": trace(state, "planner", t0, f"{tools}; {constraints_summary(c)}" + ("; relaxed" if relaxed else ""), plan=plan.model_dump(mode="json"))}
+    degraded = None
+    try:
+        prompt, ids = system_prompt("planner")
+        raw = provider.structured(Strategy, prompt, user, "fast",
+                                  node="planner", prompt_id=ids[-1])
+        s, notes = validate_strategy(Strategy.model_validate(raw.model_dump()), r)
+    except Exception as e:  # noqa: BLE001 - any LLM failure degrades to the default strategy
+        log.warning("planner LLM failed, default strategy: %s", e)
+        s, notes, degraded = default_strategy(r, len(referenced)), [], e.__class__.__name__
+    budget = tool_budget(s, r, len(referenced))
+    where = "+".join(x for x, on in (("catalog", s.catalog_search), ("web", s.web_check != "none")) if on) or "memory only"
+    data = {"strategy": s.model_dump(mode="json"), "budget": asdict(budget), "notes": notes}
+    if degraded:
+        data["degraded"] = degraded
+    return {"strategy": s.model_dump(mode="json"), "budget": asdict(budget), "prompts_used": add_prompts(state, ids),
+            "trace": trace(state, "planner", t0, f"{where}; budget rag {budget.rag}, web {budget.web}", **data)}

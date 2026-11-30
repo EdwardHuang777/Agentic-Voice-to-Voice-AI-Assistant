@@ -1,179 +1,170 @@
-"""Router node. Owner: C (Leo37257).
+"""Router node: what does the user want? Owner: C (Leo37257).
 
-Intent classification + constraint extraction (budget, age, materials, brand, category...) + basic safety flag.
-Prompt: prompts/router.md. Output: Intent.
+One structured LLM call (prompts/router.md) -> RouterOutput: the task, how the turn relates to the previous one,
+the shown products it refers to, products it names, the complete list of needs (merged with earlier turns), extra
+information asked for, a clarifying question, and a safety verdict. The router never decides how to search.
 
-The LLM does the understanding; `rules_intent` is a deterministic extractor that (a) fills anything the LLM
-missed (spoken numbers like "fifteen bucks", ages like "my 5-year-old niece") and (b) is the complete
-fallback when the LLM is unavailable, so the agent never fails to route.
+Code then checks what the model wrote (every rule is stated in the prompt): each `quote` must be the user's own
+words, free-text fields are length-capped, `label` belongs to "other" needs only, and ids n1.. / p1.. are assigned
+in code. Dropped items are recorded in the trace. `referenced_products` that were never shown are removed in code.
+The schema is fixed (a schema built per turn costs Anthropic a new grammar compile: +5-6 s measured).
+
+Early exits: chitchat and out-of-scope get a fixed reply; a clarifying question or a block gets the router's own
+sentence, which the output guard checks before it is shown. A failed LLM call ends the turn with an apology.
 """
 from __future__ import annotations
 
 import json
-import re
 import time
 
-from voice_commerce.agent.guardrails import policies
-from voice_commerce.agent.nodes._common import add_prompts, constraints_summary, system_prompt, trace
+from voice_commerce.agent import replies
+from voice_commerce.agent.guardrails.audit import log_decision
+from voice_commerce.agent.nodes._common import add_prompts, system_prompt, trace
 from voice_commerce.llm import provider
 from voice_commerce.logging_utils import get_logger
-from voice_commerce.schemas import Constraints, Intent, SafetyDecision
+from voice_commerce.schemas import Constraints, Intent, RouterOutput, SafetyDecision
 
 log = get_logger(__name__)
-
-_UNITS = {w: i for i, w in enumerate(["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"])}
-_TENS = {w: 10 * i for i, w in enumerate(["_", "_", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]) if w != "_"}
-_NUMWORD = r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?"
-_NUM = rf"(?:\d+(?:\.\d+)?|{_NUMWORD}|a hundred|one hundred)"
-
-
-def to_number(s: str) -> float | None:
-    s = s.strip().lower().replace(",", "")
-    try:
-        return float(s)
-    except ValueError:
-        pass
-    if s in ("a hundred", "one hundred"):
-        return 100.0
-    parts = re.split(r"[- ]", s)
-    total = 0
-    for p in parts:
-        if p in _TENS:
-            total += _TENS[p]
-        elif p in _UNITS:
-            total += _UNITS[p]
-        else:
-            return None
-    return float(total)
+SHORT_FIELD = 80
+LONG_FIELD = 300
+EXIT_TEMPLATES = {"chitchat": ("chitchat", replies.CHITCHAT), "about_assistant": ("chitchat", replies.HOW_IT_WORKS),
+                  "out_of_scope": ("out_of_scope", replies.OUT_OF_SCOPE)}   # used when the router wrote no reply
+_TASKS = {"find_products": "product_search", "compare_products": "product_comparison", "product_question": "product_question",
+          "chitchat": "chitchat", "about_assistant": "chitchat", "out_of_scope": "out_of_scope"}
 
 
-_MONEY_UNIT = r"(?:dollars?|bucks?|usd)"
-_BUDGET_MAX = re.compile(rf"(?:under|below|less than|up to|at most|within|no more than|max(?:imum)?(?: of)?|not (?:over|more than)|around|about|budget (?:of|is))\s*\$?\s*({_NUM})(?:\s*{_MONEY_UNIT})?", re.IGNORECASE)
-_BUDGET_BETWEEN = re.compile(rf"between\s*\$?\s*({_NUM})\s*(?:and|-|to)\s*\$?\s*({_NUM})", re.IGNORECASE)
-_BUDGET_PLAIN = re.compile(rf"\$\s*({_NUM})|\b({_NUM})\s*{_MONEY_UNIT}\b", re.IGNORECASE)
-_AGE_YEARS = re.compile(rf"\b({_NUM})[- ]?(?:year|yr)s?[- ]?olds?\b|\bage[sd]?\s*({_NUM})\b|\bfor (?:a |an )?({_NUM})[- ]year", re.IGNORECASE)
-_AGE_MONTHS = re.compile(rf"\b({_NUM})[- ]?months?[- ]?olds?\b", re.IGNORECASE)
-_MATERIALS = {"wood": r"\bwood(?:en)?\b", "plastic": r"\bplastic\b", "metal": r"\bmetal\b", "plush": r"\b(?:plush|stuffed)\b",
-              "silicone": r"\bsilicone\b", "cotton": r"\bcotton\b", "bamboo": r"\bbamboo\b", "fabric": r"\bfabric\b"}
-_FEATURES = {"eco-friendly": r"\b(?:eco[- ]?friendly|sustainable|green)\b", "non-toxic": r"\bnon[- ]?toxic\b", "STEM": r"\bstem\b",
-             "educational": r"\beducational\b", "BPA-free": r"\bbpa[- ]?free\b"}
-_LIVE = re.compile(r"\b(current(?:ly)?|right now|in stock|available now|available|today'?s?|latest|live price|price now|at the moment|online)\b", re.IGNORECASE)
-_FOLLOW = re.compile(r"\b(which|what) (one|of (?:them|these))\b|\bthe (first|second|third|last|other|cheaper|cheapest|top) one\b|\b(cheapest|cheaper|most expensive|priciest)\b|\bthat one\b|\bthis one\b|\bthose\b|\bthem\b|^\s*(and|what about|how about)\b|\bcurrent price\b|\bwhat'?s the (?:current )?price\b", re.IGNORECASE)
-_CHITCHAT = re.compile(r"^\s*(hi|hello|hey|thanks|thank you|good (morning|afternoon|evening)|bye|goodbye)\b[\s!.?,]*$", re.IGNORECASE)
-_NOT_CATALOG = re.compile(r"\b(cleaner|cleaning|detergent|disinfectant|bleach|laptops?|phones?|televisions?|tvs?|shampoo|vitamins?|medicine|groceries|grocery|furniture|mattress)\b", re.IGNORECASE)
-_TOYISH = re.compile(r"\b(toys?|games?|puzzles?|blocks?|baby|kids?|child(ren)?|toddler|doll|plush|lego|stroller|crib|bottle|pacifier)\b", re.IGNORECASE)
-_COMPARE = re.compile(r"\b(compare|versus|vs\.?|difference between)\b", re.IGNORECASE)
-_QUESTION = re.compile(r"\b(what age|how many pieces|what is it made|made of|does it (?:come|have|need)|is it (?:washable|battery))\b", re.IGNORECASE)
+def _norm(s: str) -> str:
+    return " ".join((s or "").lower().split())
 
 
-def _first(m: re.Match | None) -> str | None:
-    return next((g for g in m.groups() if g), None) if m else None
+def _cap(text: str | None, n: int, what: str, notes: list[str]) -> str | None:
+    if text is not None and len(text) > n:
+        notes.append(f"{what} cut to {n} characters")
+        return text[:n]
+    return text
 
 
-def rules_intent(text: str, last_recs: list[dict]) -> Intent:
-    t = text or ""
+def validate_router(out: RouterOutput, user_turns: list[str]) -> tuple[RouterOutput, list[str]]:
+    """The model's output after the code checks the prompt states, and a note for everything dropped or changed."""
+    notes: list[str] = []
+    turns = [_norm(t) for t in user_turns]
+
+    def quoted(q: str) -> bool:
+        nq = _norm(q)
+        return bool(nq) and any(nq in t for t in turns)
+
+    needs = []
+    for n in out.needs:
+        if not quoted(n.quote):
+            notes.append(f"need dropped: quote {n.quote!r} is not in the user's words")
+            continue
+        if n.label is not None and n.dimension != "other":
+            notes.append(f"label {n.label!r} removed: labels are for 'other' needs only")
+            n = n.model_copy(update={"label": None})
+        n = n.model_copy(update={"value": _cap(n.value, SHORT_FIELD, "need value", notes) or "",
+                                 "label": _cap(n.label, SHORT_FIELD, "need label", notes), "id": f"n{len(needs) + 1}"})
+        needs.append(n)
+    named = []
+    for p in out.named_products:
+        if not quoted(p.quote):
+            notes.append(f"named product dropped: quote {p.quote!r} is not in the user's words")
+            continue
+        named.append(p.model_copy(update={"name": _cap(p.name, SHORT_FIELD, "product name", notes), "id": f"p{len(named) + 1}"}))
+    asks = []
+    for a in out.asks_for:
+        if not quoted(a.quote):
+            notes.append(f"asks_for {a.info} dropped: quote {a.quote!r} is not in the user's words")
+            continue
+        asks.append(a)
+    safety = out.safety.model_copy(update={"reply": _cap(out.safety.reply, LONG_FIELD, "block reply", notes)})
+    clean = RouterOutput.model_validate({**out.model_dump(), "needs": [n.model_dump() for n in needs],
+                                         "named_products": [p.model_dump() for p in named], "asks_for": [a.model_dump() for a in asks],
+                                         "clarification_question": _cap(out.clarification_question, LONG_FIELD, "clarifying question", notes),
+                                         "reply": _cap(out.reply, LONG_FIELD, "reply", notes),
+                                         "context": _cap(out.context, LONG_FIELD, "context", notes),
+                                         "safety": safety.model_dump()})
+    return clean, notes
+
+
+def legacy_intent(r: RouterOutput) -> Intent:
+    """The old Intent shape, for consumers that still read AgentResult.intent (E's evaluation)."""
     c = Constraints()
-    m = _BUDGET_BETWEEN.search(t)
-    if m:
-        c.budget_min, c.budget_max = to_number(m.group(1)), to_number(m.group(2))
-    else:
-        v = _first(_BUDGET_MAX.search(t)) or _first(_BUDGET_PLAIN.search(t))
-        c.budget_max = to_number(v) if v else None
-    m = _AGE_MONTHS.search(t)
-    if m and to_number(m.group(1)) is not None:
-        c.child_age_years = round(to_number(m.group(1)) / 12, 2)
-    else:
-        v = _first(_AGE_YEARS.search(t))
-        if v and to_number(v) is not None:
-            c.child_age_years = to_number(v)
-        elif re.search(r"\btoddler\b", t, re.IGNORECASE):
-            c.child_age_years = 2.0
-        elif re.search(r"\b(baby|infant)\b", t, re.IGNORECASE):
-            c.child_age_years = 0.5
-        elif re.search(r"\bnewborn\b", t, re.IGNORECASE):
-            c.child_age_years = 0.0
-        elif re.search(r"\bpreschool(er)?\b", t, re.IGNORECASE):
-            c.child_age_years = 4.0
-    excluded = {mat for mat, rx in _MATERIALS.items() if re.search(rf"\b(?:no|not|without|non|avoid)[- ]{rx[2:]}", t, re.IGNORECASE)}
-    c.exclude = sorted(excluded)
-    c.materials = [mat for mat, rx in _MATERIALS.items() if mat not in excluded and re.search(rx, t, re.IGNORECASE)]
-    c.features = [f for f, rx in _FEATURES.items() if re.search(rx, t, re.IGNORECASE)]
-    if re.search(r"\b(cheapest|cheaper|lowest price|least expensive|most affordable)\b", t, re.IGNORECASE):
-        c.sort_preference = "cheapest"
-    elif re.search(r"\b(best|highest)[- ]rated\b", t, re.IGNORECASE):
-        c.sort_preference = "highest_rated"
-    if re.search(r"\b(toys?|games?|puzzles?|blocks?)\b", t, re.IGNORECASE):
-        c.category = None  # leave category to the retriever; the catalog is mostly Toys & Games anyway
-    needs_live = bool(_LIVE.search(t))
-
-    if _CHITCHAT.match(t):
-        task = "chitchat"
-    elif _NOT_CATALOG.search(t) and not _TOYISH.search(t):
-        task = "out_of_scope"  # the catalog is kids' toys and baby products; honest "not in our catalog" (the LLM router refines this)
-    elif last_recs and _FOLLOW.search(t) and c.budget_max is None and c.child_age_years is None and not c.materials:
-        task = "follow_up"
-    elif _COMPARE.search(t):
-        task = "product_comparison"
-    elif _QUESTION.search(t):
-        task = "product_question"
-    else:
-        task = "product_search"
-    refs = [r["doc_id"] for r in last_recs] if task == "follow_up" else []
-    return Intent(task=task, constraints=c, needs_live_data=needs_live, referenced_doc_ids=refs)
+    for n in r.needs:
+        if n.dimension == "price" and n.number is not None and n.relation == "at_most":
+            c.budget_max = n.number
+        elif n.dimension == "price" and n.number is not None and n.relation == "at_least":
+            c.budget_min = n.number
+        elif n.dimension == "age" and n.number is not None:
+            c.child_age_years = n.number
+        elif n.dimension == "brand" and n.value:
+            c.brand = n.value
+        elif n.dimension == "product_type" and n.value:
+            c.category = n.value
+        if n.relation == "must_have" and n.dimension == "material" and (n.value or n.quote):
+            c.materials.append(n.value or n.quote)   # an empty value: the shopper's word, as the checks use it
+        if n.relation == "must_not_have" and n.value:
+            c.exclude.append(n.value)
+        if n.dimension == "price" and n.relation == "lower_is_better":
+            c.sort_preference = "cheapest"
+        if n.dimension == "rating" and n.relation == "higher_is_better":
+            c.sort_preference = "highest_rated"
+    blocked = r.safety.verdict == "block"
+    task = "unsafe" if blocked else "follow_up" if r.relation_to_previous == "about_shown_products" else _TASKS[r.task]
+    return Intent(task=task, constraints=c, referenced_doc_ids=list(r.referenced_products),
+                  needs_live_data=any(a.info in ("current_price", "availability", "other_stores_price") for a in r.asks_for),
+                  clarification_needed=bool(r.clarification_question), clarification_question=r.clarification_question,
+                  safety_flag=blocked, safety_reason=r.safety.reply if blocked else None)
 
 
-def _merge(llm: Intent, rules: Intent) -> Intent:
-    """LLM intent is the base; the rule extractor fills numbers it missed and never loses a live-data request."""
-    lc, rc = llm.constraints, rules.constraints
-    for f in ("budget_max", "budget_min", "child_age_years", "sort_preference"):
-        if getattr(lc, f) is None and getattr(rc, f) is not None:
-            setattr(lc, f, getattr(rc, f))
-    lc.exclude = sorted(set(lc.exclude) | set(rc.exclude))
-    lc.materials = [m for m in dict.fromkeys(lc.materials + rc.materials) if m not in lc.exclude]
-    llm.needs_live_data = llm.needs_live_data or rules.needs_live_data
-    if rules.task == "follow_up" and llm.task in ("product_search", "product_question"):
-        llm.task = "follow_up"
-    if llm.task == "follow_up" and not llm.referenced_doc_ids:
-        llm.referenced_doc_ids = rules.referenced_doc_ids
-    return llm
+def _short(title: str, words: int = 12) -> str:
+    return " ".join((title or "").split()[:words])
 
 
 def router_node(state: dict) -> dict:
     t0 = time.perf_counter()
-    q = state["query"]
-    last = state.get("last_recommendations") or []
-    rules = rules_intent(q, last)
-    source, ids = "llm", []
+    masked = state.get("masked") or ""
+    history = state.get("history") or []
+    shown = state.get("shown_products") or []
+    shown_ids = [p["doc_id"] for p in shown]
+    listing = [{"id": p["doc_id"], "title": _short(p.get("title", "")), "shown_in_turn": p.get("shown_turn"), "rank": p.get("shown_rank")}
+               for p in shown]
+    user = (f"<conversation_so_far>\n{json.dumps(history, ensure_ascii=False)}\n</conversation_so_far>\n"
+            f"<shown_products>\n{json.dumps(listing, ensure_ascii=False)}\n</shown_products>\n"
+            f"<message>\n{masked}\n</message>")
+    ids: list[str] = []
     try:
         prompt, ids = system_prompt("router")
-        recent = state.get("history", [])[-3:]
-        user = (f"<conversation_so_far>\n{json.dumps(recent, ensure_ascii=False)}\n</conversation_so_far>\n"
-                f"<last_recommendations>\n{json.dumps([{k: r.get(k) for k in ('doc_id', 'title', 'price')} for r in last], ensure_ascii=False)}\n</last_recommendations>\n"
-                f"<transcript>\n{q}\n</transcript>")
-        intent = _merge(provider.structured(Intent, prompt, user, "fast", node="router", prompt_id=ids[-1]), rules)
-    except Exception as e:
-        log.warning("router LLM unavailable, using rules: %s", e)
-        intent, source = rules, "rules"
+        raw = provider.structured(RouterOutput, prompt, user, "fast", node="router", prompt_id=ids[-1])
+    except Exception as e:  # noqa: BLE001 - any LLM failure ends the turn with an apology
+        log.warning("router LLM failed: %s", e)
+        return {"final_kind": "apology", "answer_text": replies.APOLOGY, "reply_source": "template", "prompts_used": add_prompts(state, ids),
+                "trace": trace(state, "router", t0, "LLM failed: apology", input=masked, degraded=e.__class__.__name__)}
 
-    update: dict = {"intent": intent.model_dump(mode="json"), "prompts_used": add_prompts(state, ids)}
-    safety = list(state.get("safety", []))
-    if intent.safety_flag or intent.task == "unsafe":
-        cat = "off_topic" if not intent.safety_reason else "router_flag"
-        d = SafetyDecision(stage="input", action="block", category=cat, reason=intent.safety_reason or "router flagged the request",
-                           safe_reply=policies.safe_reply(None), provider="llm")
-        safety.append(d.model_dump(mode="json"))
-        update |= {"safety": safety, "final_kind": "blocked", "answer_text": d.safe_reply}
-    elif intent.clarification_needed:
-        update |= {"final_kind": "clarify", "answer_text": intent.clarification_question or "Could you tell me what kind of toy or baby product you're looking for, and for what age?"}
-    elif intent.task == "chitchat":
-        update |= {"final_kind": "chitchat", "answer_text": "Hi! I can help you find and compare toys and baby products in our catalog. What are you looking for, and for what age and budget?"}
-    elif intent.task == "out_of_scope":
-        update |= {"final_kind": "out_of_scope", "answer_text": "That isn't something our catalog covers. We carry kids' toys and baby products, mostly from a 2020 snapshot. I can help you find one of those, and I won't guess at things we don't carry."}
-    update["trace"] = trace(state, "router", t0, f"{intent.task}; {constraints_summary(intent.constraints.model_dump())}"
-                            + ("; needs_live_data" if intent.needs_live_data else "") + f" [{source}]",
-                            intent=update["intent"], source=source)
+    raw = RouterOutput.model_validate(raw.model_dump())
+    notes: list[str] = []
+    if any(r not in shown_ids for r in raw.referenced_products):
+        notes.append("referenced products that were never shown removed")
+        raw = raw.model_copy(update={"referenced_products": [r for r in raw.referenced_products if r in shown_ids]})
+    out, more = validate_router(raw, [h.get("user", "") for h in history] + [masked])
+    notes += more
+    update: dict = {"router": out.model_dump(mode="json"), "prompts_used": add_prompts(state, ids)}
+    if out.safety.verdict == "block":
+        reply = out.safety.reply or replies.SAFE_REPLY
+        d = SafetyDecision(stage="input", action="block", category=out.safety.category, reason=out.safety.reply or "router flagged the request",
+                           safe_reply=reply, provider="llm")
+        log_decision(d)
+        update |= {"final_kind": "blocked", "answer_text": reply, "reply_source": "router" if out.safety.reply else "template",
+                   "safety": [*state.get("safety", []), d.model_dump(mode="json")]}
+        summary = f"block ({out.safety.category})"
+    elif out.task in EXIT_TEMPLATES:
+        kind, template = EXIT_TEMPLATES[out.task]
+        update |= {"final_kind": kind, "answer_text": out.reply or template, "reply_source": "router" if out.reply else "template"}
+        summary = out.task.replace("_", " ") + ("" if out.reply else " (template)")
+    elif out.clarification_question:
+        update |= {"final_kind": "clarify", "answer_text": out.clarification_question, "reply_source": "router"}
+        summary = "asks a clarifying question"
+    else:
+        update |= {"final_kind": "answer"}
+        summary = f"{out.task}; {len(out.needs)} need(s)" + (f"; asks for {', '.join(a.info for a in out.asks_for)}" if out.asks_for else "")
+    update["trace"] = trace(state, "router", t0, summary, input=masked, dropped=notes, router=update["router"])
     return update
-
-
-def after_router(state: dict) -> str:
-    return "finalize" if state.get("final_kind") in {"blocked", "clarify", "chitchat", "out_of_scope"} else "planner"

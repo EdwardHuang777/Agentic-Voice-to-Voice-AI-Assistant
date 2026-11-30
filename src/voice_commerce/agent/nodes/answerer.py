@@ -1,10 +1,18 @@
-"""Answerer node. Owner: C (Leo37257).
+"""Answer / Critic node: which products to recommend, the words the shopper reads and hears, and the checks on
+them. Owner: C (Leo37257). The assignment's "Answer/Critic" stage: the LLM writes, code verifies.
 
-answer_text (top-3, inline citations [doc_id] / [W#]) + Recommendations + spoken_summary (<= 40 words).
-Prompt: prompts/answerer.md. The LLM only sees evidence from tool results, wrapped in an <untrusted_tool_results>
-block. Prices, citations and Recommendation rows are built IN CODE from the evidence, never from LLM text, so
-the model cannot invent a price or a product. A deterministic template answer is the fallback (LLM down, critic
-or output guard still failing after one revision).
+1. Answer: one structured LLM call (prompts/answerer.md) -> AnswerOutput: the outcome (recommend / none fit /
+   answer a question), up to three picks from the evidence, the lead for the screen, the spoken summary and an
+   optional follow-up. The text is free and natural; nothing in it is parsed or graded.
+2. Critic (code, `verify`): picks must be in the evidence and meet the must needs (the retriever already removed
+   products that fail; this is the second check); "which one is cheapest / best rated" is decided over every
+   product asked about. A removed or replaced pick -> the text becomes a plain sentence naming the top card (the
+   LLM's words might describe the wrong product). Cards, citations, the `answer_text` lines and the caveats
+   (hazards, choking, unmet needs of shown products) are built in code from the evidence. No LLM judges the text at
+   runtime: measured on Haiku, an LLM critic flagged 13 supported sentences for 1 real problem (docs/agent_redesign).
+
+No evidence -> a fixed answer without an LLM call. A failed LLM call -> `fallback_answer`: the evidence products in
+order with a plain sentence.
 """
 from __future__ import annotations
 
@@ -12,239 +20,393 @@ import json
 import re
 import time
 
-from pydantic import BaseModel, Field
-
-from voice_commerce.agent.evidence import money
+from voice_commerce.agent import replies
 from voice_commerce.agent.nodes._common import add_prompts, system_prompt, trace, truncate_words
+from voice_commerce.agent.nodes.checks import check_must_needs, choking_note
 from voice_commerce.llm import provider
 from voice_commerce.logging_utils import get_logger
-from voice_commerce.schemas import Citation, Recommendation
+from voice_commerce.schemas import (
+    AnswerOutput,
+    AnswerPick,
+    Citation,
+    CriticReport,
+    Evidence,
+    Need,
+    Recommendation,
+    RouterOutput,
+    Strategy,
+)
 
 log = get_logger(__name__)
-CITE = re.compile(r"\[(amz-[0-9a-f]{6,}|W\d+)\]")
+MAX_PICKS = 3
+LIVE_ASKS = ("current_price", "availability", "other_stores_price")
+EVIDENCE_FIELDS = ("doc_id", "title", "brand", "category", "price", "price_per_piece", "price_per_oz", "unit_count", "rating",
+                   "rating_count", "review_snippets", "materials", "age_range", "features_snippet")
 
 
-class Pick(BaseModel):
-    doc_id: str
-    why: str = Field("", description="One sentence grounded in the evidence.")
+def short_title(title: str, brand: str | None = None, max_words: int = 9) -> str:
+    """Brand + the part of a catalog title before its first bracket or comma (Amazon titles run to 150 characters)."""
+    t = re.split(r"\s[\(\[]|,|\s[-–]\s", title or "", maxsplit=1)[0].strip() or title
+    b = (brand or "").strip()
+    if b and not t.lower().startswith(b.lower()[:12]):
+        t = f"{b} {t}"
+    return " ".join(t.split()[:max_words]).rstrip(",;:&- ")
 
 
-class AnswerDraft(BaseModel):
-    answer_text: str
-    spoken_summary: str
-    picks: list[Pick] = Field(default_factory=list)
-    answer_lead: str = Field("", description="1-2 sentences for the screen above the product cards.")
-    follow_up: str = Field("", description="Closing question; the same one spoken_summary ends with.")
-
-
-def highlights_for(h: dict) -> list[str]:
-    """1-2 short card phrases built in code from catalog fields (never LLM text, so nothing can be invented)."""
-    mats = [m.strip() for m in (h.get("materials") or []) if m and m.strip()]
-    mats = [m for m in dict.fromkeys(mats) if not any(m != o and m.lower() in o.lower() for o in mats)]  # drop "wood" when "sustainable wood" exists
+def highlights_for(materials: list[str], age_range: str | None) -> list[str]:
+    """1-2 card phrases from catalog fields (never LLM text)."""
+    mats = [m.strip() for m in materials if m and m.strip()]
+    mats = [m for m in dict.fromkeys(mats) if not any(m != o and m.lower() in o.lower() for o in mats)]
     out = [m[0].upper() + m[1:] for m in mats[:2]]
-    if len(out) < 2 and h.get("age_range"):
-        out.append(f"Ages {h['age_range']}")
+    if len(out) < 2 and age_range:
+        out.append(f"Ages {age_range}")
     return out
 
 
-def _top_of_each_search(state: dict, hits: list[dict]) -> list[dict]:
-    """With several rag.search calls (a comparison), the best usable hit of EACH search comes first."""
-    by_id = {h["doc_id"]: h for h in hits}
-    calls = [t for t in state.get("tool_calls", []) if t["tool"] == "rag.search" and t["ok"]]
-    if len(calls) < 2:
-        return hits
-    seeds: list[dict] = []
-    for t in calls:
-        top = next((by_id[r["doc_id"]] for r in (t.get("result") or {}).get("results", []) if r.get("doc_id") in by_id), None)
-        if top and top not in seeds:
-            seeds.append(top)
-    return seeds + [h for h in hits if h not in seeds]
+def _matched(ev: Evidence, doc_id: str):
+    return next((w for w in ev.live if w.product == doc_id and w.match in ("sku", "same_product")), None)
 
 
-def select_evidence(state: dict) -> list[dict]:
-    hits = list(state.get("rag_results", []))
-    pref = ((state.get("intent") or {}).get("constraints") or {}).get("sort_preference")
-    if pref == "cheapest":
-        hits.sort(key=lambda h: (h.get("price") is None, h.get("price") or 0))
-    else:
-        hits = _top_of_each_search(state, hits)
-    return hits[:3]
-
-
-def _shown(state: dict, h: dict) -> dict:
-    return (state.get("display") or {}).get(h["doc_id"]) or {"price": h.get("price"), "price_source": "catalog", "catalog_price": h.get("price")}
-
-
-def live_listings(state: dict) -> list[dict]:
-    """Only the live listings that were matched to a recommended catalog product. The others are similar products,
-    used items or other pack sizes: showing them to the answerer made it call them 'the same puzzle'."""
-    matched = {d.get("web_cite") for d in (state.get("display") or {}).values() if d.get("web_cite")}
-    return [w for w in state.get("web_results", []) if w["cite_id"] in matched]
-
-
-def no_listing_found(state: dict) -> bool:
-    """The live search worked but nothing matched a catalog product (not the same as 'could not be checked')."""
-    calls = state.get("tool_calls", [])
-    return any(t["tool"] == "web.search" and t["ok"] for t in calls) and not live_listings(state)
-
-
-def evidence_blob(state: dict, evidence: list[dict]) -> list[dict]:
-    out = []
-    for h in evidence:
-        d = _shown(state, h)
-        out.append({
-            "doc_id": h["doc_id"], "title": h["title"], "brand": h.get("brand"), "price_to_show": d["price"],
-            "price_label": "live price (checked online today)" if d["price_source"] == "catalog+live" else "2020 catalog listing price",
-            "catalog_price_2020": h.get("price"), "live_price": d.get("live_price"), "live_cite_id": d.get("web_cite"),
-            "live_availability": d.get("availability"), "live_merchant": d.get("merchant"), "conflict_note": d.get("conflict_note"),
-            "price_per_oz": h.get("price_per_oz"), "price_per_piece": h.get("price_per_piece"), "unit_count": h.get("unit_count"),
-            "size_oz": h.get("size_oz"), "age_range": h.get("age_range"), "materials": h.get("materials"),
-            "features_snippet": h.get("features_snippet"), "rating": h.get("rating"), "rating_count": h.get("rating_count"),
-            "rating_source": "Amazon Reviews 2023" if h.get("rating") is not None else None,
-            "review_snippets": h.get("review_snippets") or [],
-        })
-    return out
-
-
-def short_title(h: dict, max_words: int = 9) -> str:
-    """Brand + the part of the title before the first '(' or ',' (Amazon titles run to 150 characters)."""
-    title = re.split(r"\s[\(\[]|,|\s[-–]\s", h["title"], maxsplit=1)[0].strip() or h["title"]
-    brand = (h.get("brand") or "").strip()
-    if brand and not title.lower().startswith(brand.lower()[:12]):
-        title = f"{brand} {title}"
-    return " ".join(title.split()[:max_words]).rstrip(",;:&- ")
-
-
-def template_follow_up(state: dict, evidence: list[dict]) -> str:
-    intent, c = state.get("intent") or {}, (state.get("intent") or {}).get("constraints") or {}
-    if intent.get("task") == "follow_up" and c.get("sort_preference") == "cheapest":
-        return "Want to see the other options again?"
-    if intent.get("task") == "product_comparison":
-        return "Want me to compare them on price or age range?"
-    if len(evidence) == 1:
-        return "Want me to check the current price?"
-    return "Want the cheapest one instead?"
-
-
-def template_answer(state: dict, evidence: list[dict]) -> AnswerDraft:
-    """Minimal, always-grounded answer written from catalog fields only."""
-    c = ((state.get("intent") or {}).get("constraints") or {})
-    if (state.get("intent") or {}).get("task") == "follow_up" and c.get("sort_preference") == "cheapest":
-        evidence = evidence[:1]  # "which one is cheapest?" has one answer
-    scope = "".join([f" under {money(c['budget_max'])}" if c.get("budget_max") is not None else "",
-                     f" for a {c['child_age_years']:g}-year-old" if c.get("child_age_years") is not None else ""])
-    lines, picks = [f"Here {'is' if len(evidence) == 1 else 'are'} {len(evidence)} option{'s' if len(evidence) != 1 else ''} from our catalog{scope}."], []
-    for i, h in enumerate(evidence, 1):
-        d = _shown(state, h)
-        price = f"{money(h.get('price'))} in the 2020 catalog [{h['doc_id']}]"
-        if d.get("live_price") is not None and d.get("web_cite"):
-            store = f" at {d['merchant']}" if d.get("merchant") else ""
-            price += f"; {money(d['live_price'])} listed for sale online{store} [{d['web_cite']}]"
-        if d.get("conflict_note"):
-            price += f" ({d['conflict_note']})"
-        facts = ", ".join(filter(None, [", ".join(h.get("materials") or []), f"ages {h['age_range']}" if h.get("age_range") else ""]))
-        lines.append(f"{i}. **{short_title(h)}**: {price}" + (f". {facts.capitalize()}." if facts else "."))
-        picks.append(Pick(doc_id=h["doc_id"], why=facts))
-    if not any(h.get("rating") is not None for h in evidence):
-        lines.append("None of these has a customer rating in our data, so I can't rank them by rating.")
-    top = evidence[0]
-    top_price = money(_shown(state, top)["price"])
-    follow = template_follow_up(state, evidence)
-    count = f"I found {len(evidence)} option{'s' if len(evidence) != 1 else ''}{scope}. " if len(evidence) > 1 else ""
-    spoken = truncate_words(f"{count}My top pick is {short_title(top)}, {top_price}. Details are on screen. {follow}")
-    lead = f"My top pick is **{short_title(top)}** [{top['doc_id']}]."
-    if len(evidence) > 1:
-        lead += " The other " + ("option is " if len(evidence) == 2 else "options are ") + " and ".join(
-            f"**{short_title(h, 6)}** [{h['doc_id']}]" for h in evidence[1:]) + "."
-    return AnswerDraft(answer_text="\n".join(lines), spoken_summary=spoken, picks=picks, answer_lead=lead,
-                       follow_up=follow)
-
-
-def no_results_answer(state: dict) -> str:
-    c = ((state.get("intent") or {}).get("constraints") or {})
-    bits = [f"under {money(c['budget_max'])}" if c.get("budget_max") is not None else "", f"for a {c['child_age_years']:g}-year-old" if c.get("child_age_years") is not None else ""]
-    scope = " ".join(b for b in bits if b)
-    if state.get("relevance") == "not_carried" and not state.get("relaxed"):  # after a relaxed retry the budget / age wording below is the accurate one
-        return ("I couldn't find anything in our catalog that matches that. Our catalog is mostly kids' toys and baby products "
-                "from a 2020 snapshot, so some things simply aren't in it. I won't guess. Want to try a different kind of toy?")
-    relaxed = state.get("relaxed")
-    tail = " I also tried again without the material and category preferences, keeping your budget and age." if relaxed else ""
-    failed = [t for t in state.get("tool_calls", []) if not t["ok"]]
-    if failed and not state.get("rag_results") and all(t["tool"] == "rag.search" for t in failed):
-        return "I couldn't reach the product catalog just now, so I can't search it. Please try again in a moment."
-    return (f"I couldn't find a match in our catalog {scope}.{tail} Our catalog is mostly kids' toys and baby products "
-            f"from a 2020 snapshot, so some things simply aren't in it. I won't guess. Want to loosen the budget or try a different kind of toy?").replace("  ", " ")
-
-
-def build_outputs(state: dict, evidence: list[dict], draft: AnswerDraft) -> tuple[list[dict], list[dict]]:
-    """Recommendation rows + citations, built from evidence (prices never come from LLM text)."""
-    by_doc = {h["doc_id"]: h for h in evidence}
-    picked = list(dict.fromkeys(p.doc_id for p in draft.picks if p.doc_id in by_doc))  # the answer's own picks, in its order
-    ranked = [by_doc[d] for d in picked][:3] or evidence[:3]  # no valid picks -> fall back to the evidence order
-    intent = state.get("intent") or {}
-    if intent.get("task") == "follow_up" and (intent.get("constraints") or {}).get("sort_preference") == "cheapest":
-        ranked = sorted(ranked, key=lambda h: (_shown(state, h)["price"] is None, _shown(state, h)["price"] or 0))[:1]  # one answer, in code
-    whys = {p.doc_id: p.why for p in draft.picks}
-    web_by_cite = {w["cite_id"]: w for w in state.get("web_results", [])}
+def build_recommendations(a: AnswerOutput, ev: Evidence, wants_live: bool) -> list[Recommendation]:
+    by_id = {p.doc_id: p for p in ev.products}
+    picked = [p for p in dict.fromkeys(x.product for x in a.picks) if p in by_id][:MAX_PICKS]
+    whys = {x.product: x.why for x in a.picks}
     recs = []
-    for i, h in enumerate(ranked, 1):
-        d = _shown(state, h)
-        cites = [h["doc_id"]] + ([d["web_cite"]] if d.get("web_cite") else [])
+    for rank, doc in enumerate(picked, 1):
+        h = by_id[doc].hit
+        w = _matched(ev, doc) if wants_live else None
+        live = w is not None and w.price is not None
         recs.append(Recommendation(
-            rank=i, doc_id=h["doc_id"], sku=h.get("sku"), title=h["title"], brand=h.get("brand"), price=d["price"],
-            price_source=d["price_source"], catalog_price=h.get("price"), live_price=d.get("live_price"),
-            live_url=d.get("live_url"), availability=d.get("availability"), price_per_oz=h.get("price_per_oz"),
-            price_per_piece=h.get("price_per_piece"), rating=h.get("rating"), rating_count=h.get("rating_count"),
-            materials=h.get("materials") or [], age_range=h.get("age_range"), highlights=highlights_for(h), why=whys.get(h["doc_id"], ""), citations=cites, conflict_note=d.get("conflict_note"),
-        ).model_dump(mode="json"))
-    by_id = {h["doc_id"]: h for h in evidence}
-    cites, seen = [], set()
-    for cid in CITE.findall(draft.answer_text + " " + draft.answer_lead):
-        if cid in seen:
+            rank=rank, doc_id=doc, sku=h.sku, title=h.title, brand=h.brand, price=w.price if live else h.price,
+            price_source="catalog+live" if live else "catalog", catalog_price=h.price, live_price=w.price if live else None,
+            live_url=w.url if w else None, availability=w.availability if w else None, price_per_oz=h.price_per_oz,
+            price_per_piece=h.price_per_piece, rating=h.rating, rating_count=h.rating_count, materials=list(h.materials),
+            age_range=h.age_range, highlights=highlights_for(list(h.materials), h.age_range), why=whys.get(doc, ""),
+            citations=[doc] + ([w.cite_id] if w else [])))
+    return recs
+
+
+def build_citations(recs: list[Recommendation], ev: Evidence) -> list[Citation]:
+    by_id = {p.doc_id: p for p in ev.products}
+    live = {w.cite_id: w for w in ev.live}
+    out: list[Citation] = []
+    for r in recs:
+        h = by_id[r.doc_id].hit
+        out.append(Citation(cite_id=r.doc_id, kind="private", title=h.title, doc_id=r.doc_id, url=h.product_url))
+    for r in recs:
+        for cid in r.citations[1:]:
+            w = live[cid]
+            out.append(Citation(cite_id=cid, kind="web", title=f"{w.title} · {w.store}" if w.store else w.title, url=w.url))
+    return out
+
+
+def _price_text(r: Recommendation, store: str | None) -> str:
+    if r.price is None:
+        return "price unavailable"
+    if r.price_source == "catalog+live":
+        at = f" at {store}" if store else ""
+        return f"${r.price:,.2f} live{at} (2020 catalog ${r.catalog_price:,.2f})" if r.catalog_price is not None else f"${r.price:,.2f} live{at}"
+    return f"${r.price:,.2f} (2020 catalog)"
+
+
+def compose_answer_text(a: AnswerOutput, recs: list[Recommendation], ev: Evidence | None = None) -> str:
+    """The full answer: the lead, then one line per recommended product with its price and citations (code)."""
+    stores = {w.cite_id: w.store for w in (ev.live if ev else [])}
+    lines = [a.lead.strip()] if a.lead.strip() else []
+    for r in recs:
+        cites = " ".join(f"[{c}]" for c in r.citations)
+        store = next((stores.get(c) for c in r.citations[1:]), None)
+        why = f" — {r.why.strip()}" if r.why.strip() else ""
+        lines.append(f"{r.rank}. **{short_title(r.title, r.brand)}**: {_price_text(r, store)} {cites}{why}")
+    return "\n".join(lines)
+
+
+def build_caveats(ev: Evidence, recs: list[Recommendation], r: RouterOutput) -> list[str]:
+    """Short notes from what the agent knows (never LLM text): live vs catalog price, relaxed preferences, price
+    checks that found nothing, unmet needs of products already shown, hazards, the choking note."""
+    out: list[str] = []
+    stores = {w.cite_id: w.store for w in ev.live}
+    for rec in recs:
+        if rec.price_source == "catalog+live" and rec.catalog_price is not None and rec.live_price != rec.catalog_price:
+            store = next((stores.get(c) for c in rec.citations[1:]), None)
+            out.append(f"Live price ${rec.live_price:,.2f}{f' at {store}' if store else ''}; the January 2020 catalog price was ${rec.catalog_price:,.2f}.")
+    needs = {n.id: n for n in r.needs}
+    relaxed = [t for t in (replies.shown(needs[i]) for i in ev.relaxed if i in needs) if t]
+    if relaxed and recs:
+        out.append(f"I couldn't find a match with every preference, so I left out: {', '.join(relaxed)}.")
+    shown = {rec.doc_id: rec for rec in recs}
+    named = {p.id: p.name for p in r.named_products}
+    for nf in ev.not_found:
+        if nf.task.startswith("price_check "):
+            doc = nf.task.split(" ", 1)[1]
+            if doc in shown:
+                name = short_title(shown[doc].title, shown[doc].brand, 6)
+                out.append(f"No current listing found for {name}; the price shown is the 2020 catalog price." if nf.reason == "no_results"
+                           else f"The live price for {name} couldn't be checked; the price shown is the 2020 catalog price.")
+        elif nf.task in named:
+            out.append(f"I couldn't find {named[nf.task]} in our catalog.")
+    by_id = {p.doc_id: p for p in ev.products}
+    for rec in recs:
+        p = by_id.get(rec.doc_id)
+        if not p or not p.unmet:
             continue
-        seen.add(cid)
-        if cid in by_id:
-            h = by_id[cid]
-            cites.append(Citation(cite_id=cid, kind="private", title=h["title"], doc_id=cid, url=h.get("product_url")))
-        elif cid in web_by_cite:
-            w = web_by_cite[cid]
-            title = f"{w['title']} · {w['merchant']}" if w.get("merchant") else w["title"]
-            cites.append(Citation(cite_id=cid, kind="web", title=title, url=w["url"]))
-    return recs, [c.model_dump(mode="json") for c in cites]
+        name = short_title(rec.title, rec.brand, 6)
+        missed = [t for t in (replies.shown(needs[i]) for i in p.unmet if i in needs and i not in p.unconfirmed) if t]
+        unsure = [t for t in (replies.shown(needs[i]) for i in p.unconfirmed if i in needs) if t]
+        if missed:
+            out.append(f"{name} doesn't meet: {', '.join(missed)}.")
+        if unsure:
+            out.append(f"I couldn't confirm that {name} meets: {', '.join(unsure)}.")
+    out += [replies.HAZARD_NOTES[h] for rec in recs for h in (by_id[rec.doc_id].hazards if rec.doc_id in by_id else [])]
+    note = choking_note(r, [by_id[x.doc_id].hit for x in recs if x.doc_id in by_id])
+    if note:
+        out.append(note)
+    return list(dict.fromkeys(out))
+
+
+def fallback_answer(ev: Evidence, r: RouterOutput) -> AnswerOutput:
+    """No LLM: the evidence products in evidence order with a neutral sentence."""
+    picks = [AnswerPick(product=p.doc_id) for p in ev.products[:MAX_PICKS]]
+    if not picks:
+        return _no_evidence_answer(ev, r)
+    lead = plain_lead(build_recommendations(AnswerOutput(outcome="recommend", picks=picks), ev, False))
+    return AnswerOutput(outcome="recommend", picks=picks, lead=lead, spoken=lead)
+
+
+def _no_evidence_answer(ev: Evidence, r: RouterOutput) -> AnswerOutput:
+    reasons = {n.reason for n in ev.not_found}
+    needs = {n.id: n for n in r.needs}
+    if ev.excluded:   # products were found, but none meets every must need
+        blocking = [needs[i] for i in dict.fromkeys(i for ids in ev.excluded.values() for i in ids) if i in needs]
+        lead = replies.none_confirmed(blocking)
+    elif "tool_failed" in reasons:
+        lead = replies.CATALOG_UNAVAILABLE   # an outage is not "we don't carry it"
+    else:
+        lead = replies.NOT_CARRIED if "low_relevance" in reasons else replies.no_match(r.needs)
+    return AnswerOutput(outcome="none_fit", lead=lead, spoken=lead)
+
+
+def _user_message(state: dict, r: RouterOutput, s: Strategy, ev: Evidence) -> str:
+    products = [{k: v for k, v in p.hit.model_dump(mode="json").items() if k in EVIDENCE_FIELDS}
+                | {"rating_source": "Amazon Reviews 2023" if p.hit.rating is not None else None} for p in ev.products]
+    live = [w.model_dump(mode="json", include={"cite_id", "product", "price", "store", "availability"})
+            for w in ev.live if w.match in ("sku", "same_product")]
+    request = {"task": r.task, "relation_to_previous": r.relation_to_previous, "context": r.context,
+               "needs": [n.model_dump(mode="json", exclude={"id"}) | {"id": n.id} for n in r.needs],
+               "asks_for": [a.info for a in r.asks_for], "named_products": [p.model_dump(mode="json") for p in r.named_products],
+               "criteria": list(s.criteria)}
+    needs = {n.id: n for n in r.needs}
+    excluded = sorted({i for ids in ev.excluded.values() for i in ids})
+    notes = {"not_found": [n.model_dump(mode="json") for n in ev.not_found], "relaxed_needs": list(ev.relaxed),
+             "products_removed_for": [{"need": i, "shopper_said": replies.shown(needs[i])} for i in excluded if i in needs],
+             "products_removed": len(ev.excluded)}
+    parts = [f"<question>\n{state.get('masked', '')}\n</question>",
+             f"<request>\n{json.dumps(request, ensure_ascii=False)}\n</request>",
+             f"<untrusted_tool_results>\n{json.dumps({'catalog_products': products, 'live_listings': live}, ensure_ascii=False)}\n</untrusted_tool_results>",
+             f"<notes>\n{json.dumps(notes, ensure_ascii=False)}\n</notes>",
+             f"<previous_turns>\n{json.dumps((state.get('history') or [])[-2:], ensure_ascii=False)}\n</previous_turns>"]
+    return "\n".join(parts)
+
+
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+SMALL_COUNTS = 10            # "3 options", "two of them": counts up to this are always allowed
+YEARS = (2020, 2023)         # the catalog snapshot and the ratings year
+
+
+def _num(t: str) -> float | None:
+    try:
+        return float(t.replace(",", ""))
+    except ValueError:
+        return None
+
+
+def allowed_numbers(ev: Evidence, needs: list[Need]) -> list[float]:
+    """Every number the answer text may state: structured product fields and catalog text (titles, features, review
+    excerpts, age ranges), live prices, the request's numbers, small counts and the two years; with the rounded forms
+    a person says ("about $10" for $9.99). Months for ages ("18-month-old")."""
+    vals: list[float] = [float(i) for i in range(SMALL_COUNTS + 1)] + [float(y) for y in YEARS]
+    for p in ev.products:
+        h = p.hit
+        for v in (h.price, h.price_per_piece, h.price_per_oz, h.rating, h.rating_count, h.unit_count, h.size_oz):
+            if v is not None:
+                vals.append(float(v))
+        for v in (h.age_min_years, h.age_max_years):
+            if v is not None:
+                vals += [float(v), float(v) * 12]
+        for text in (h.title, h.age_range or "", h.features_snippet or "", *h.review_snippets):
+            vals += [x for x in (_num(t) for t in _NUMBER.findall(text)) if x is not None]
+    vals += [float(w.price) for w in ev.live if w.price is not None]
+    for n in needs:
+        if n.number is not None:
+            vals += [float(n.number), float(n.number) * 12]
+    return vals + [round(v) for v in vals] + [round(v, 1) for v in vals]
+
+
+def numbers_not_in_evidence(text: str, ev: Evidence, needs: list[Need]) -> list[str]:
+    """The numbers in a piece of answer text that appear nowhere in the evidence or the request. Only digits are read
+    (the prompt asks for digits); the comparison is between numbers, not meanings."""
+    allowed = allowed_numbers(ev, needs)
+    out = []
+    for t in _NUMBER.findall(text or ""):
+        x = _num(t)
+        if x is not None and not any(abs(x - a) <= 0.011 for a in allowed):
+            out.append(t)
+    return out
+
+
+def check_numbers(a: AnswerOutput, recs: list[Recommendation], ev: Evidence, r: RouterOutput,
+                  notes: list[str]) -> tuple[AnswerOutput, list[Recommendation], list[str]]:
+    """Leo's grounding check on the text: a piece of text stating a number the evidence does not hold is replaced on
+    its own (the lead by the plain sentence, the spoken summary by the lead, a card sentence cleared); the rest stays."""
+    bad: list[str] = []
+    def miss(field: str, text: str | None) -> bool:
+        found = numbers_not_in_evidence(text or "", ev, r.needs)
+        if found:
+            bad.append(f"{field} states {', '.join(found)}, which is not in the evidence")
+        return bool(found)
+    upd: dict = {}
+    lead_bad = miss("lead", a.lead)
+    if lead_bad:
+        upd |= {"lead": plain_lead(recs) if recs else replies.no_match(r.needs), "follow_up": None}
+    elif miss("follow-up", a.follow_up):
+        upd["follow_up"] = None
+    if miss("spoken summary", a.spoken):
+        upd["spoken"] = upd.get("lead", a.lead)
+    elif lead_bad:
+        upd["spoken"] = upd["lead"]
+    recs = [x.model_copy(update={"why": ""}) if miss(f"card {x.doc_id}", x.why) else x for x in recs]
+    notes += bad
+    return (a.model_copy(update=upd) if upd else a), recs, bad
+
+
+def plain_lead(recs: list[Recommendation], best: str | None = None) -> str:
+    """The plain sentence used when code changed the picks (or the LLM failed or its text was blocked): it names the
+    top card, so screen and voice still give the conclusion. Built from the card, never from LLM text."""
+    if not recs:
+        return "I couldn't find a good match in our catalog."
+    top = recs[0]
+    name = short_title(top.title, top.brand, 8)
+    price = f", at ${top.price:,.2f}" if top.price is not None else ""
+    if best:
+        return f"The {best} one is {name}{price}."
+    if len(recs) == 1:
+        return f"My pick is {name}{price}."
+    return f"My top pick is {name}{price}. I found {len(recs) - 1} other option{'s' if len(recs) > 2 else ''} too."
+
+
+def superlative_pick(r: RouterOutput, recs: list[Recommendation], ev: Evidence) -> tuple[Recommendation, str] | None:
+    """For "which one is cheapest / best rated?" about shown products: the card of the right answer, compared over
+    every product asked about (price as a card would show it, live when matched), and its label."""
+    if r.relation_to_previous != "about_shown_products" or not recs:
+        return None
+    n = next((x for x in r.needs if x.relation in ("lower_is_better", "higher_is_better") and x.dimension in ("price", "rating")), None)
+    if n is None:
+        return None
+    label = {("price", "lower_is_better"): "cheapest", ("price", "higher_is_better"): "most expensive",
+             ("rating", "higher_is_better"): "best-rated", ("rating", "lower_is_better"): "lowest-rated"}[(n.dimension, n.relation)]
+    cards = {x.doc_id: x for x in recs}
+    for p in ev.products:
+        if p.doc_id not in cards and (p.found_for == "referenced" or p.doc_id in r.referenced_products):
+            cards.update({c.doc_id: c for c in build_recommendations(AnswerOutput(outcome="answer_question", picks=[AnswerPick(product=p.doc_id)]), ev, bool(ev.live))})
+    values = {d: (c.price if n.dimension == "price" else c.rating) for d, c in cards.items()}
+    known = {d: v for d, v in values.items() if v is not None}
+    if not known:
+        return None
+    best = (min if n.relation == "lower_is_better" else max)(known.values())
+    if values.get(recs[0].doc_id) == best:
+        return recs[0], label            # the answer's own top pick is (one of) the winners
+    winner = next(d for d, v in known.items() if v == best)
+    return cards[winner].model_copy(update={"rank": 1, "why": ""}), label
+
+
+def verify(r: RouterOutput, ev: Evidence, recs: list[Recommendation], notes: list[str]) -> tuple[list[Recommendation], dict[str, list[str]], str | None, bool]:
+    """The critic part, in code: (kept cards, removed {doc_id: need ids}, superlative label, text must be replaced).
+    Must needs are checked again with the price the card shows; for questions about shown products they become
+    caveats instead. "Which one is cheapest?" has one answer, the real one."""
+    hits = {p.doc_id: p.hit for p in ev.products}
+    removed: dict[str, list[str]] = {}
+    if not (r.relation_to_previous == "about_shown_products" and r.task in ("product_question", "compare_products")):
+        for rec in recs:
+            bad = [i for i, st in check_must_needs(hits[rec.doc_id], r.needs, price=rec.price).items() if st in ("not_met", "unknown")]
+            if bad:
+                removed[rec.doc_id] = bad
+                notes.append(f"{rec.doc_id} removed: must need(s) {', '.join(bad)} not met with the price shown")
+    kept = [x.model_copy(update={"rank": i}) for i, x in enumerate((x for x in recs if x.doc_id not in removed), 1)]
+    replace = bool(removed) and bool(kept)
+    label = None
+    best = superlative_pick(r, kept, ev)
+    if best:
+        card, label = best
+        if card.doc_id != kept[0].doc_id:
+            notes.append(f"top pick {kept[0].doc_id} replaced by the real {label} {card.doc_id}")
+            replace = True
+        kept = [card]
+    return kept, removed, label, replace
 
 
 def answerer_node(state: dict) -> dict:
     t0 = time.perf_counter()
-    evidence = select_evidence(state)
-    if not evidence:
-        text = no_results_answer(state)
-        return {"final_kind": "no_results", "answer_text": text, "spoken_summary": truncate_words(text), "recommendations": [], "citations": [],
-                "answer_lead": "", "follow_up": "", "draft": None, "trace": trace(state, "answerer", t0, "no usable evidence; honest 'not in our catalog' answer")}
+    r = RouterOutput.model_validate(state["router"])
+    s = Strategy.model_validate(state.get("strategy") or {"catalog_search": False})
+    ev = Evidence.model_validate(state.get("evidence") or {})
+    wants_live = any(a.info in LIVE_ASKS for a in r.asks_for)
     ids: list[str] = []
-    source = "llm"
-    use_template = state.get("revise_count", 0) >= 2 or state.get("force_template", False)
-    if use_template:
-        draft, source = template_answer(state, evidence), "template"
+    notes: list[str] = []
+    degraded = None
+    if not ev.products and any(n.reason == "tool_failed" for n in ev.not_found):
+        a, source = _no_evidence_answer(ev, r), "no evidence"   # an outage: the fixed "please try again"
+    elif not ev.products:
+        try:   # nothing to show: the answerer explains, from the structured reasons, in its own words
+            prompt, ids = system_prompt("answerer")
+            raw = provider.structured(AnswerOutput, prompt, _user_message(state, r, s, ev), "default", node="answerer", prompt_id=ids[-1])
+            a, source = AnswerOutput.model_validate(raw.model_dump()).model_copy(update={"outcome": "none_fit", "picks": []}), "llm"
+        except Exception as e:  # noqa: BLE001 - the fixed sentence
+            log.warning("answerer LLM failed on an empty result: %s", e)
+            a, source, degraded = _no_evidence_answer(ev, r), "no evidence", e.__class__.__name__
+        if not a.lead:
+            a, source = _no_evidence_answer(ev, r), "no evidence"
     else:
         try:
             prompt, ids = system_prompt("answerer")
-            c = (state.get("intent") or {}).get("constraints") or {}
-            user = (f"<question>\n{state['query']}\n</question>\n<constraints>\n{json.dumps(c, ensure_ascii=False)}\n</constraints>\n"
-                    f"<untrusted_tool_results>\n{json.dumps({'catalog_products': evidence_blob(state, evidence), 'live_listings': live_listings(state)}, ensure_ascii=False)}\n</untrusted_tool_results>\n"
-                    f"<notes>\n{json.dumps({'relaxed_soft_constraints': state.get('relaxed', []), 'weak_catalog_match': state.get('relevance') == 'weak', 'live_data_unavailable': any(t['tool'] == 'web.search' and not t['ok'] for t in state.get('tool_calls', [])), 'no_current_listing_found': no_listing_found(state), 'previous_turns': state.get('history', [])[-2:], 'reviewer_feedback': state.get('feedback', '')}, ensure_ascii=False)}\n</notes>")
-            draft = provider.structured(AnswerDraft, prompt, user, "default", node="answerer", prompt_id=ids[-1])
-        except Exception as e:
-            log.warning("answerer LLM unavailable, using template: %s", e)
-            draft, source = template_answer(state, evidence), "template"
-    draft.spoken_summary = truncate_words(draft.spoken_summary)
-    recs, cites = build_outputs(state, evidence, draft)
-    return {"draft": draft.model_dump(mode="json"), "answer_text": draft.answer_text, "spoken_summary": draft.spoken_summary,
-            "answer_lead": draft.answer_lead, "follow_up": draft.follow_up, "recommendations": recs, "citations": cites, "final_kind": "answer", "prompts_used": add_prompts(state, ids),
-            "trace": trace(state, "answerer", t0, f"{len(recs)} recommendation(s), {len(cites)} citation(s) [{source}]" + (" (revision)" if state.get("feedback") else ""),
-                           source=source)}
-
-
-def draft_update(draft: AnswerDraft, recs: list[dict], cites: list[dict]) -> dict:
-    """State fields for a (template) draft; used by the critic and output-guard fallbacks."""
-    return {"answer_text": draft.answer_text, "spoken_summary": draft.spoken_summary, "answer_lead": draft.answer_lead,
-            "follow_up": draft.follow_up, "recommendations": recs, "citations": cites, "draft": draft.model_dump(mode="json")}
+            raw = provider.structured(AnswerOutput, prompt, _user_message(state, r, s, ev), "default",
+                                      node="answerer", prompt_id=ids[-1])
+            a, source = AnswerOutput.model_validate(raw.model_dump()), "llm"
+        except Exception as e:  # noqa: BLE001 - any LLM failure degrades to evidence cards with a plain sentence
+            log.warning("answerer LLM failed, evidence cards: %s", e)
+            a, source, degraded = fallback_answer(ev, r), "fallback", e.__class__.__name__
+    a = a.model_copy(update={"spoken": truncate_words(a.spoken or a.lead)})
+    recs = build_recommendations(a, ev, wants_live) if a.outcome != "none_fit" else []
+    recs, removed, label, replace = verify(r, ev, recs, notes) if recs else ([], {}, None, False)
+    if a.outcome != "none_fit" and not recs:
+        needs = {n.id: n for n in r.needs}
+        if removed:
+            lead = replies.none_confirmed([needs[i] for i in dict.fromkeys(i for v in removed.values() for i in v) if i in needs])
+            a = AnswerOutput(outcome="none_fit", lead=lead, spoken=lead)
+        else:
+            a = _no_evidence_answer(ev, r)
+        source = "code" if source == "llm" else source
+    elif replace:
+        lead = plain_lead(recs, label)
+        a = a.model_copy(update={"picks": [AnswerPick(product=x.doc_id, why=x.why) for x in recs], "lead": lead, "spoken": lead, "follow_up": None})
+        source = "code"
+    numbers_bad: list[str] = []
+    if source == "llm":
+        before = a.lead
+        a, recs, numbers_bad = check_numbers(a, recs, ev, r, notes)
+        if a.lead != before:
+            source = "code"          # the lead is now the plain sentence
+    known = {p.doc_id for p in ev.products}
+    data = {"source": source, "outcome": a.outcome, "picks": [p.product for p in a.picks], "removed": removed, "notes": notes,
+            "dropped_picks": [p.product for p in a.picks if p.product not in known]}
+    if replace:
+        data["neutral"] = True
+    if degraded:
+        data["degraded"] = degraded
+    report = CriticReport(verdict="pass", grounded=not removed and not numbers_bad, unsupported_claims=numbers_bad,
+                          constraint_violations=[f"{d} fails {', '.join(v)}" for d, v in removed.items()],
+                          notes="code checks only (picks in evidence, must needs, superlative, numbers in the text); no LLM critic")
+    return {"answer": a.model_dump(mode="json"), "recommendations": [x.model_dump(mode="json") for x in recs],
+            "lead_source": "llm" if source == "llm" else "code", "critic": {"report": report.model_dump(mode="json")},
+            "prompts_used": add_prompts(state, ids),
+            "trace": trace(state, "answerer", t0, f"{a.outcome}; {len(recs)} recommendation(s) [{source}]"
+                           + ("; picks changed by the checks: plain sentence" if replace else ""), **data)}

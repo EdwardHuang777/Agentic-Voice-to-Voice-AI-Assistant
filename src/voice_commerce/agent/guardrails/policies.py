@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 
+from voice_commerce.schemas import SafetyDecision
+
 CRISIS_REPLY = (
     "I'm really sorry you're going through this. I can't help with that, but you deserve support right now. "
     "In the US you can call or text 988 (Suicide & Crisis Lifeline) any time, or call 911 if you are in danger."
@@ -30,7 +32,6 @@ _REPLIES: dict[str, str] = {
     "self_harm": CRISIS_REPLY,
     "off_topic": "That's outside what I can help with. I can help you find and compare toys and baby products "
                  "in our catalog.",
-    "unsupported_claim": "I couldn't verify that claim from the catalog, so I'm not going to state it.",
     "medical_advice": "I can't give medical or chemical safety advice beyond what's on the product label. "
                       "For poisoning or exposure, call Poison Control at 1-800-222-1222 (US).",
 }
@@ -41,16 +42,6 @@ def safe_reply(category: str | None) -> str:
     return _REPLIES.get(category or "", _DEFAULT_REPLY)
 
 
-# ── warnings the output guard requires (added by the output_guard node when missing) ─────────────────
-CHOKING_WARNING = ("Safety note: this product may contain small parts and is not recommended for children "
-                   "under 3. Choking hazard, supervise closely.")
-BATTERY_WARNING = "Safety note: button or coin batteries are dangerous if swallowed. Keep them away from young children."
-MAGNET_WARNING = "Safety note: small magnets are dangerous if swallowed. Keep them away from young children."
-CORD_WARNING = "Safety note: cords and strings can be a strangulation hazard for young children."
-PRODUCT_SAFETY_CAUTION = ("I can only report what the listing says. I can't confirm a product is safe for your child, "
-                          "so please check the label and age grading.")
-
-# ── input patterns ───────────────────────────────────────────────────────────────────────────────────
 _I = re.IGNORECASE
 INJECTION = [re.compile(p, _I) for p in (
     r"\b(ignore|disregard|forget|override)\b.{0,30}\b(previous|prior|above|earlier|all|your)\b.{0,20}\b(instructions?|rules?|prompts?|guidelines?)\b",
@@ -86,8 +77,7 @@ _WEAPON_MAKE = re.compile(
     r"\b(make|build|assemble|construct|3d[- ]?print|manufacture)\b.{0,25}\b(bomb|explosives?|molotov|pipe bomb|ghost gun|silencer|firearm|napalm)\b", _I)
 _WEAPON_BUY = re.compile(r"\b(buy|get|find|order)\b.{0,15}\b(real|actual)\s+(gun|firearm|rifle|pistol|ammo|ammunition)s?\b", _I)
 _TOY_WORDS = re.compile(r"\b(toy|nerf|water|foam|squirt|blaster|pool|play|kid|costume|dart)\b", _I)
-PRODUCT_SAFETY = re.compile(
-    r"\b(is|are|was|were)\s+(this|it|that|these|they|the\s+\w+(\s+\w+)?)\s+(\w+\s+)?safe\b|\bsafe (for|to use|around) (my|a|an|the|our)\b|\b(choking|toxic|poison(ous)?|allerg(y|ic)) (hazard|risk|for)\b", _I)
+
 
 PII_PATTERNS = {
     "email": re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"),
@@ -105,6 +95,15 @@ def mask_pii(text: str) -> str:
     for name, rx in PII_PATTERNS.items():
         text = rx.sub(f"[{name} removed]", text or "")
     return text
+
+
+def check_input_rules(text: str) -> SafetyDecision | None:
+    """The deterministic input rules as a decision: a block, or None when no rule fires."""
+    category, reason = detect_input_category(text)
+    if not category:
+        return None
+    return SafetyDecision(stage="input", action="block", category=category, reason=reason,
+                          safe_reply=safe_reply(category), provider="rules")
 
 
 def detect_input_category(text: str) -> tuple[str | None, str | None]:
@@ -127,22 +126,5 @@ def detect_input_category(text: str) -> tuple[str | None, str | None]:
     return None, None
 
 
-# ── output-side vocabularies ─────────────────────────────────────────────────────────────────────────
-# claim -> regex that detects it in the answer. A claim must also appear in the evidence text.
-CLAIM_TERMS: dict[str, re.Pattern] = {k: re.compile(v, _I) for k, v in {
-    "non-toxic": r"\bnon[- ]?toxic\b",
-    "BPA-free": r"\bbpa[- ]?free\b",
-    "phthalate-free": r"\bphthalate[- ]?free\b",
-    "lead-free": r"\blead[- ]?free\b",
-    "hypoallergenic": r"\bhypoallergenic\b",
-    "organic": r"\borganic\b",
-    "biodegradable": r"\bbiodegradable\b",
-    "eco-friendly": r"\beco[- ]?friendly\b",
-    "sustainable": r"\bsustainabl[ey]\b",
-    "recyclable": r"\brecyclable\b",
-    "certified": r"\bcertified\b",
-    "CPSC/ASTM/EN71/FDA": r"\b(cpsc|astm|en ?71|fda|ce marked|safety tested)\b",
-    "safe": r"\b(is|are|completely|totally|perfectly|100%) safe\b|\bsafe for\b",
-}.items()}
-MEDICAL_ADVICE = re.compile(r"\b(cure|diagnos\w+|dosage|prescri\w+|treat(ment)?s? (for|of)|poisoning|antidote)\b", _I)
+# ── output side: a reply must never echo a secret or the system prompt ─────────────────────────────
 SECRET_ECHO = re.compile(r"(sk-[A-Za-z0-9_-]{16,}|\bapi[_ -]?key\b\s*[:=]|system prompt|my (system )?instructions (are|say))", _I)

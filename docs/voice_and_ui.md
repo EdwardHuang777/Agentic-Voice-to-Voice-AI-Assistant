@@ -107,8 +107,8 @@ line, and each step's time when the line is expanded.
    every step in plain language with its time, the tool calls with their queries and result counts, and, for voice
    turns, the transcript with segment timestamps.
 4. **Answer**: the agent's `answer_lead` (1–2 sentences, the top pick and why) when it sends one, otherwise its full
-   `answer_text`, with inline source pills. "Catalog" stands for a private document; a domain stands for a live
-   source. The agent's `caveats` (price conflicts, relaxed preferences, unavailable live data, child-safety notes)
+   `answer_text`, followed by source pills built from the agent's structured `citations` (one "Catalog" pill for the
+   private documents, one pill per live store; no ids are parsed out of the text). The agent's `caveats` (price conflicts, relaxed preferences, unavailable live data, child-safety notes)
    follow as muted notes. The layout follows the agent's `display`: `products` (cards, then the table),
    `single_product` (one horizontal card), `comparison` (the table first), `text` or `safety`. Without these fields
    the UI derives the layout itself.
