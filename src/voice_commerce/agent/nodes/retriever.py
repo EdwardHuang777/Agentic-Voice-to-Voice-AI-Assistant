@@ -119,6 +119,7 @@ def enforce_filters(args: dict, needs: list[Need]) -> dict:
     for n in needs:
         if n.strength != "must":
             continue
+        n = n if n.value else n.model_copy(update={"value": n.quote})   # the router left value empty: use the user's words
         if n.dimension == "price" and n.number is not None and n.relation == "at_most":
             f["max_price"] = n.number
         elif n.dimension == "price" and n.number is not None and n.relation == "at_least":

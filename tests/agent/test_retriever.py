@@ -129,3 +129,8 @@ def test_retriever_degrades_to_one_coded_search(fake_chat, fake_guard):
     out = retriever_node(_state(needs=(PRICE15, WOOD)))
     assert len(out["tool_calls"]) == 1 and out["tool_calls"][0]["args"]["filters"]["max_price"] == 15
     assert out["trace"][-1]["data"]["degraded"]
+
+
+def test_must_filters_use_the_users_words_when_value_is_empty():
+    n = Need(id="n1", dimension="brand", relation="equals", value="", strength="must", quote="Melissa and Doug")
+    assert enforce_filters({"query": "puzzle"}, [n])["filters"]["brand"] == "Melissa and Doug"

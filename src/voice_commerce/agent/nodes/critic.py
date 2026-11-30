@@ -57,6 +57,7 @@ def check_must_needs(rec: Recommendation, hit: ProductHit, needs: list[Need]) ->
         if n.strength != "must" or n.dimension not in STRUCTURED:
             continue
         status = "unknown"
+        n = n if n.value else n.model_copy(update={"value": n.quote})   # the router left value empty: use the user's words
         if n.dimension == "price" and n.number is not None and n.relation in ("at_most", "at_least"):
             if rec.price is not None:
                 status = "met" if (rec.price <= n.number + 1e-9 if n.relation == "at_most" else rec.price >= n.number - 1e-9) else "not_met"

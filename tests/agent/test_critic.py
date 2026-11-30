@@ -206,3 +206,10 @@ def test_wrong_number_dropped_when_the_stated_value_is_in_the_evidence():
 def test_neutral_text_for_a_price_question():
     from voice_commerce.agent.replies import neutral_lead
     assert neutral_lead(2, [], task="product_question").startswith("Here is what I found")
+
+
+def test_empty_value_falls_back_to_the_users_words():
+    n = Need(id="n1", dimension="brand", relation="equals", value="", strength="must", quote="Melissa and Doug")
+    assert check_must_needs(_rec(), _hit(), [n]) == {"n1": "met"}
+    t = Need(id="n2", dimension="product_type", relation="equals", value="", strength="must", quote="puzzle")
+    assert check_must_needs(_rec(), _hit(), [t]) == {"n2": "met"}
