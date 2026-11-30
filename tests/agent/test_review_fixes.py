@@ -8,22 +8,24 @@ from voice_commerce.agent.guardrails import proofagent
 from voice_commerce.agent.guardrails.proofagent import GuardCheck, PiiSpan, ProofAgentClient
 from voice_commerce.agent.nodes import retriever
 from voice_commerce.agent.nodes.answerer import answerer_node
-from voice_commerce.agent.nodes.critic import check_must_needs, critic_node
+from voice_commerce.agent.nodes.checks import check_must_needs
 from voice_commerce.agent.nodes.guard import guard_node
+from voice_commerce.agent.nodes.needs_judge import judge_products
 from voice_commerce.agent.nodes.retriever import enforce_filters, retriever_node
 from voice_commerce.agent.runner import run_agent
 from voice_commerce.schemas import (
     AnswerOutput,
     AnswerPick,
-    CriticOutput,
     Evidence,
     EvidenceProduct,
     Need,
-    NeedCheck,
+    NeedsJudge,
+    NeedStatus,
     NotFound,
     PiiJudge,
     PiiJudgement,
     ProductHit,
+    ProductJudgement,
     Recommendation,
     RouterOutput,
     Strategy,
@@ -112,15 +114,13 @@ def _hit(doc, price, **kw):
 
 
 def test_wrong_cheapest_is_replaced_by_the_real_one(fake_llm):
-    fake_llm["CriticOutput"] = CriticOutput()
     cheap = Need(id="n1", dimension="price", relation="lower_is_better", strength="preference", quote="cheapest")
     r = RouterOutput(task="product_question", relation_to_previous="about_shown_products", referenced_products=["amz-1", "amz-2"], needs=[cheap])
     ev = Evidence(products=[EvidenceProduct(doc_id="amz-1", hit=_hit("amz-1", 20.0), found_for="referenced"),
                             EvidenceProduct(doc_id="amz-2", hit=_hit("amz-2", 5.0), found_for="referenced")])
     a = AnswerOutput(outcome="answer_question", picks=[AnswerPick(product="amz-1")], lead="The first one is the cheapest.")
-    st = {"router": r.model_dump(), "evidence": ev.model_dump(), "answer": a.model_dump(), "masked": "which one is cheapest?", "trace": [],
-          "recommendations": [Recommendation(rank=1, doc_id="amz-1", title="Puzzle amz-1", price=20.0).model_dump()]}
-    out = critic_node(st)
+    fake_llm["AnswerOutput"] = a
+    out = answerer_node({"router": r.model_dump(), "evidence": ev.model_dump(), "masked": "which one is cheapest?", "trace": []})
     assert [x["doc_id"] for x in out["recommendations"]] == ["amz-2"] and out["lead_source"] == "code"
 
 
@@ -136,24 +136,21 @@ def test_catalog_outage_says_try_again():
 def test_product_type_found_in_the_title():
     n = Need(id="n1", dimension="product_type", relation="equals", value="blocks", strength="must", quote="blocks")
     hit = _hit("amz-1", 9.0, category="Toys & Games > Building Toys > Building Sets", title="Wooden Building Blocks Set, 50 pcs")
-    assert check_must_needs(Recommendation(rank=1, doc_id="amz-1", title=hit.title, price=9.0), hit, [n]) == {"n1": "met"}
+    assert check_must_needs(hit, [n]) == {"n1": "met"}
 
 
 def test_product_type_not_in_code_fields_defers_to_the_llm(fake_llm):
     n = Need(id="n1", dimension="product_type", relation="equals", value="building set", strength="must", quote="a building set")
     hit = _hit("amz-1", 9.0, category="Toys & Games > Construction", title="Bricks 200 pcs")
-    fake_llm["CriticOutput"] = CriticOutput(needs_check=[NeedCheck(product="amz-1", need="n1", status="met")])
-    r = RouterOutput(task="find_products", needs=[n])
-    st = {"router": r.model_dump(), "evidence": Evidence(products=[EvidenceProduct(doc_id="amz-1", hit=hit, found_for="candidates")]).model_dump(),
-          "answer": AnswerOutput(outcome="recommend", picks=[AnswerPick(product="amz-1")], lead="Bricks.").model_dump(), "masked": "a building set", "trace": [],
-          "recommendations": [Recommendation(rank=1, doc_id="amz-1", title=hit.title, price=9.0).model_dump()]}
-    assert [x["doc_id"] for x in critic_node(st)["recommendations"]] == ["amz-1"]
+    fake_llm["NeedsJudge"] = NeedsJudge(judgements=[ProductJudgement(product="amz-1", needs=[NeedStatus(need="n1", status="met")])])
+    out, _ = judge_products([EvidenceProduct(doc_id="amz-1", hit=hit, found_for="candidates")], [n], [])
+    assert out[0].unmet == []
 
 
 def test_quote_fallback_only_for_brand():
     n = Need(id="n1", dimension="product_type", relation="equals", value="", strength="must", quote="wooden blocks")
     hit = _hit("amz-1", 9.0, category="Toys & Games > Blocks", title="Blocks")
-    assert check_must_needs(Recommendation(rank=1, doc_id="amz-1", title="Blocks", price=9.0), hit, [n]) == {"n1": "defer"}
+    assert check_must_needs(hit, [n]) == {"n1": "defer"}
 
 
 # ── Important 9: one ProofAgent stall does not keep it down ─────────────────────────────────────

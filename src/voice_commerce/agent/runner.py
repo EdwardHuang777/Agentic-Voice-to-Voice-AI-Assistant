@@ -28,8 +28,7 @@ def _turn_input(text: str, session_id: str) -> dict:
     return {
         "session_id": session_id, "run_id": uuid.uuid4().hex[:12], "started_at": time.perf_counter(),
         "transcript": text, "masked": "", "guard": None, "router": None, "strategy": None, "budget": None,
-        "tasks": [], "evidence": None, "answer": None, "recommendations": [], "critic": None, "revise_count": 0,
-        "feedback": [], "caveats_extra": [], "final_kind": "", "reply_source": "", "lead_source": "", "answer_text": "",
+        "tasks": [], "evidence": None, "answer": None, "recommendations": [], "critic": None, "final_kind": "", "reply_source": "", "lead_source": "", "answer_text": "",
         "trace": [], "tool_calls": [], "safety": [], "prompts_used": [], "result": None,
     }
 

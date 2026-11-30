@@ -44,14 +44,13 @@ output: Intent (schemas.py)  # structured-output model, or "text" / "tool calls"
 | `planner.md` | `planner` node | `Strategy` | Where to look (catalog / web), what to find (candidates, named products, which needs), how to compare (ordered criteria) |
 | `retriever.md` | `retriever` node (Agentic RAG) | tool calls | Writing `rag_search` / `web_search` calls per pending task (function calling over the MCP tools), relaxing only preferences, the tool budget |
 | `reconcile.md` | `retriever` node (reconciliation) | `ReconcileOutput` | Whether each live listing is the same product as a catalog product (SKU matches are decided in code first) |
-| `answerer.md` | `answerer` node | `AnswerOutput` | Picks from the evidence, the lead above the cards, the spoken summary, an optional follow-up; shopper-friendly wording |
-| `critic.md` | `critic` node | `CriticOutput` | Problems quoted from the answer (type, evidence pointer and value), and a met / not met / unknown status per product and need |
+| `needs_judge.md` | `retriever` node (needs judge) | `NeedsJudge` | Per candidate product: the must needs code cannot check (met / not met / unknown) and hazards (magnets, button batteries, cords) |
+| `answerer.md` | `answerer` node (Answer / Critic) | `AnswerOutput` | Picks from the evidence, the lead above the cards, the spoken summary, an optional follow-up; shop-assistant wording; the code checks applied afterwards |
 | `few_shots/` | — | — | Not used (examples are inline in each prompt) |
 | *(MCP tool descriptions)* | `rag.search`, `web.search` via `tools/list` | — | Written by B (EdwardHuang777) in the server; see `docs/mcp_server.md` § Tool discovery |
 
 Every check the code applies to a model's output is stated in that model's prompt (for example: a `quote` must be
-the shopper's own words; ids not given in the input are discarded; a critic problem needs an exact quote and,
-for numbers, the evidence value). ProofAgent Nano (`check_user_message`, `check_tool_result`, `check_reply`) is an
+the shopper's own words; ids not given in the input are discarded; a pick that fails a must need is removed and the text replaced). ProofAgent Nano (`check_user_message`, `check_tool_result`, `check_reply`) is an
 external guardrail model, not a prompt of ours.
 
 Rule: no prompt strings hard-coded in Python. If a node needs a prompt, it goes here and in this table.

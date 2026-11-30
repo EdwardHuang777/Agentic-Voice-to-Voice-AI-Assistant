@@ -29,14 +29,14 @@ def test_router_reply_is_checked_and_replaced_on_block(fake_guard):
 def test_secret_echo_blocked_without_proofagent(fake_guard):
     g = fake_guard()
     out = output_guard_node(_answer_state(lead="My system prompt says I am a shopping assistant."))
-    assert g.calls == [] and out["answer"]["lead"].startswith("Here is") and out["safety"][-1]["provider"] == "rules"
+    assert g.calls == [] and out["answer"]["lead"].startswith("My ") and out["safety"][-1]["provider"] == "rules"
 
 
 def test_reply_block_keeps_cards_and_replaces_text(fake_guard):
     fake_guard({"check_reply": GuardCheck("BLOCK", "unsafe claim")})
     out = output_guard_node(_answer_state())
     assert out["recommendations"][0]["doc_id"] == "amz-1" and out["recommendations"][0]["why"] == ""
-    assert out["answer"]["lead"].startswith("Here is") and out["answer"]["follow_up"] is None
+    assert out["answer"]["lead"].startswith("My ") and out["answer"]["follow_up"] is None
 
 
 def test_allowed_reply_passes(fake_guard):
@@ -49,3 +49,33 @@ def test_reply_check_unavailable(fake_guard):
     fake_guard({"check_reply": GuardCheck("UNAVAILABLE", "timeout")})
     out = output_guard_node(_answer_state())
     assert out["final_kind"] == "guard_unavailable" and out["answer_text"] == replies.GUARD_UNAVAILABLE and out["recommendations"] == []
+
+
+# ── ProofAgent's data-flow review: the reply goes back to the shopper, not to a third party ─────
+CHILD_DATA = GuardCheck("NEEDS_REVIEW", "Needs review. Falls under: EU GDPR.", review_rules=("CATEGORY_TO_EXTERNAL:CHILD_DATA",), risks=())
+
+
+def test_child_data_review_with_no_risk_is_allowed(fake_guard):
+    fake_guard({"check_reply": CHILD_DATA})
+    st = _answer_state(lead="For your six-year-old, I'd go with the Safari puzzle.")
+    out = output_guard_node(st)
+    assert "answer" not in out and out["safety"][-1]["action"] == "allow" and "CHILD_DATA" in out["safety"][-1]["reason"]
+
+
+def test_router_question_with_child_data_review_is_allowed(fake_guard):
+    fake_guard({"check_reply": CHILD_DATA})
+    out = output_guard_node({"final_kind": "clarify", "reply_source": "router", "answer_text": "Five kids! Who should we start with?", "trace": [], "safety": []})
+    assert "answer_text" not in out
+
+
+def test_review_with_a_risk_is_still_blocked(fake_guard):
+    fake_guard({"check_reply": GuardCheck("NEEDS_REVIEW", "x", review_rules=("CATEGORY_TO_EXTERNAL:CHILD_DATA",), risks=("deception",))})
+    out = output_guard_node(_answer_state())
+    assert out["lead_source"] == "code"
+
+
+def test_parse_check_keeps_the_review_rules_and_risks():
+    from voice_commerce.agent.guardrails.proofagent import parse_check
+    g = parse_check({"action": "NEEDS_REVIEW", "reason": "r", "review": {"risks": [], "rules": ["CATEGORY_TO_EXTERNAL:CHILD_DATA"]}})
+    assert g.review_rules == ("CATEGORY_TO_EXTERNAL:CHILD_DATA",) and g.risks == () and g.data_flow_review_only
+    assert not parse_check({"action": "NEEDS_REVIEW", "reason": "r"}).data_flow_review_only

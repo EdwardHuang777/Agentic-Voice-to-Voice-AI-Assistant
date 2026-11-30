@@ -52,6 +52,15 @@ class GuardCheck:
     action: Action
     reason: str
     spans: tuple[PiiSpan, ...] = ()
+    review_rules: tuple[str, ...] = ()   # review.rules on NEEDS_REVIEW, e.g. "CATEGORY_TO_EXTERNAL:CHILD_DATA"
+    risks: tuple[str, ...] = ()          # review.risks: what ProofAgent actually found wrong
+
+    @property
+    def data_flow_review_only(self) -> bool:
+        """NEEDS_REVIEW only because a data category (child data, ...) would go to an external destination, with no
+        risk found. ProofAgent assumes the text goes to an external tool; a reply goes back to the shopper."""
+        return (self.action == "NEEDS_REVIEW" and not self.risks and bool(self.review_rules)
+                and all(r.startswith("CATEGORY_TO_EXTERNAL:") for r in self.review_rules))
 
 
 def parse_check(body: dict) -> GuardCheck:
@@ -66,7 +75,9 @@ def parse_check(body: dict) -> GuardCheck:
         kind = "person_or_place" if f.get("family") in PERSON_OR_PLACE_FAMILIES else "contact"
         spans.append(PiiSpan(index=i, start=int(f["start"]), end=int(f["end"]),
                              placeholder=str(f.get("placeholder") or "[REDACTED]"), kind=kind))
-    return GuardCheck(action=action, reason=str(body.get("reason") or ""), spans=tuple(spans))
+    review = body.get("review") if isinstance(body.get("review"), dict) else {}
+    return GuardCheck(action=action, reason=str(body.get("reason") or ""), spans=tuple(spans),
+                      review_rules=tuple(str(r) for r in review.get("rules") or []), risks=tuple(str(r) for r in review.get("risks") or []))
 
 
 class _LoopThread:

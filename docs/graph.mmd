@@ -10,14 +10,11 @@ graph TD;
 	planner(planner)
 	retriever(retriever)
 	answerer(answerer)
-	critic(critic)
 	output_guard(output_guard)
 	finalize(finalize)
 	__end__([<p>__end__</p>]):::last
 	__start__ --> input_guard;
-	answerer --> critic;
-	critic -.-> answerer;
-	critic -.-> output_guard;
+	answerer --> output_guard;
 	input_guard -.-> finalize;
 	input_guard -.-> router;
 	output_guard --> finalize;

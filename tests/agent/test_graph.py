@@ -12,8 +12,8 @@ from voice_commerce.config import settings
 from voice_commerce.schemas import (
     AnswerOutput,
     AnswerPick,
-    CriticOutput,
     Need,
+    NeedsJudge,
     PiiJudge,
     PiiJudgement,
     RouterOutput,
@@ -56,7 +56,7 @@ def scripted(fake_llm, fake_chat):
     fake_llm["RouterOutput"] = _router
     fake_llm["Strategy"] = _strategy
     fake_llm["AnswerOutput"] = _answer
-    fake_llm["CriticOutput"] = CriticOutput()
+    fake_llm["NeedsJudge"] = NeedsJudge()
     fake_chat.calls = [[("rag_search", {"task_id": "t1", "relaxed_needs": [], "query": "eco wooden toy", "k": 5})]]
     return fake_llm
 
@@ -64,7 +64,7 @@ def scripted(fake_llm, fake_chat):
 def test_demo_turn_end_to_end(scripted):
     r = run_agent(DEMO, sid())
     nodes = [t.node for t in r.trace]
-    assert nodes[:3] == ["input_guard", "router", "planner"] and nodes[-1] == "finalize" and "critic" in nodes
+    assert nodes[:3] == ["input_guard", "router", "planner"] and nodes[-1] == "finalize" and "critic" not in nodes
     assert r.display == "products" and [x.doc_id for x in r.recommendations] == [CRAYOLA, TOOLBELT, BEARS]
     assert r.router.task == "find_products" and r.intent.task == "product_search" and r.intent.constraints.budget_max == 25
     assert all(f"[{x.doc_id}]" in r.answer_text for x in r.recommendations) and r.answer_lead == "The Crayola puzzle is my top pick."

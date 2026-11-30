@@ -1,19 +1,18 @@
 """Every LLM call uses a fixed schema: a schema built per turn (enums of this turn's ids) costs Anthropic a new
 grammar compile, measured at +5 to 6 s per call. Ids are validated in code instead (stated in each prompt)."""
 from voice_commerce.agent.nodes.answerer import answerer_node
-from voice_commerce.agent.nodes.critic import critic_node
+from voice_commerce.agent.nodes.needs_judge import judge_products
 from voice_commerce.agent.nodes.planner import planner_node
 from voice_commerce.agent.nodes.reconcile import reconcile_listings
 from voice_commerce.agent.nodes.router import router_node
 from voice_commerce.schemas import (
     AnswerOutput,
     AnswerPick,
-    CriticOutput,
     Evidence,
     EvidenceProduct,
     Need,
+    NeedsJudge,
     ProductHit,
-    Recommendation,
     ReconcileOutput,
     RouterOutput,
     Strategy,
@@ -42,11 +41,10 @@ def test_answerer_uses_the_fixed_schema(fake_llm):
     assert fake_llm["_schemas"] == ["AnswerOutput"]
 
 
-def test_critic_uses_the_fixed_schema(fake_llm):
-    fake_llm["CriticOutput"] = CriticOutput()
-    critic_node({"router": R.model_dump(), "evidence": EV.model_dump(), "answer": AnswerOutput(outcome="recommend", picks=[AnswerPick(product="amz-1")], lead="x").model_dump(),
-                 "recommendations": [Recommendation(rank=1, doc_id="amz-1", title="t", price=9.99).model_dump()], "masked": "x", "trace": []})
-    assert fake_llm["_schemas"] == ["CriticOutput", "CriticOutput"]   # two independent checks
+def test_needs_judge_uses_the_fixed_schema(fake_llm):
+    fake_llm["NeedsJudge"] = NeedsJudge()
+    judge_products(EV.products, [], [])
+    assert fake_llm["_schemas"] == ["NeedsJudge"]
 
 
 def test_reconcile_uses_the_fixed_schema(fake_llm):

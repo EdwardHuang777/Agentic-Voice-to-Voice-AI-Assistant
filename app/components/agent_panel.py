@@ -16,7 +16,7 @@ _STEP_NAMES = {
     "retriever": "Searched",
     "reconciler": "Compared catalog and live prices",
     "answerer": "Wrote the answer",
-    "critic": "Checked prices, citations and constraints",
+    "needs_judge": "Checked the products against your requirements",
     "output_guard": "Final safety check",
     "finalize": "Saved the conversation",
 }

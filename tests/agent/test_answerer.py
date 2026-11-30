@@ -15,7 +15,6 @@ from voice_commerce.schemas import (
     EvidenceProduct,
     LiveListing,
     Need,
-    NeedCheck,
     NotFound,
     ProductHit,
     RouterOutput,
@@ -81,10 +80,10 @@ def test_caveats_from_evidence():
     r = RouterOutput(task="find_products", needs=[Need(id="n2", dimension="other", label="eco", relation="prefers", value="eco-friendly", strength="preference", quote="eco-friendly")])
     ev = _evidence(live=[W1], relaxed=["n2"])
     recs = build_recommendations(_one_pick(), ev, True)
-    cav = build_caveats(ev, recs, [NeedCheck(product="amz-1", need="n2", status="unknown")], r)
+    cav = build_caveats(ev, recs, r)
     assert any("$12.99" in c and "$9.99" in c for c in cav) and any("eco-friendly" in c for c in cav)
     ev2 = _evidence(not_found=[NotFound(task="price_check amz-1", reason="no_results")])
-    assert any("No current listing" in c for c in build_caveats(ev2, build_recommendations(_one_pick(), ev2, True), [], r))
+    assert any("No current listing" in c for c in build_caveats(ev2, build_recommendations(_one_pick(), ev2, True), r))
 
 
 def _state(**kw):
@@ -103,7 +102,7 @@ def test_answerer_node_uses_the_llm(fake_llm):
 def test_answerer_degrades_to_evidence_cards(fake_llm):
     fake_llm["AnswerOutput"] = RuntimeError("timeout")
     out = answerer_node(_state())
-    assert out["recommendations"][0]["doc_id"] == "amz-1" and out["answer"]["lead"].startswith("Here is 1 option")
+    assert out["recommendations"][0]["doc_id"] == "amz-1" and out["answer"]["lead"].startswith("My pick is")
     assert out["trace"][-1]["data"]["degraded"]
 
 

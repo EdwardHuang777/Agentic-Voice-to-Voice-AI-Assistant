@@ -1,13 +1,18 @@
-"""Answerer node: which products to recommend, and the words the shopper reads and hears. Owner: C (Leo37257).
+"""Answer / Critic node: which products to recommend, the words the shopper reads and hears, and the checks on
+them. Owner: C (Leo37257). The assignment's "Answer/Critic" stage: the LLM writes, code verifies.
 
-One structured LLM call (prompts/answerer.md) -> AnswerOutput: the outcome (recommend / none fit / answer a
-question), up to three picks chosen from the evidence (unknown doc ids are dropped in code), the lead sentence for the
-screen, the spoken summary and an optional follow-up question. The text is free and natural; nothing in it is
-parsed. Everything with a number or an id is built in code from the evidence: the cards (`Recommendation`), the
-citations, the `answer_text` line per product, and the caveats.
+1. Answer: one structured LLM call (prompts/answerer.md) -> AnswerOutput: the outcome (recommend / none fit /
+   answer a question), up to three picks from the evidence, the lead for the screen, the spoken summary and an
+   optional follow-up. The text is free and natural; nothing in it is parsed or graded.
+2. Critic (code, `verify`): picks must be in the evidence and meet the must needs (the retriever already removed
+   products that fail; this is the second check); "which one is cheapest / best rated" is decided over every
+   product asked about. A removed or replaced pick -> the text becomes a plain sentence naming the top card (the
+   LLM's words might describe the wrong product). Cards, citations, the `answer_text` lines and the caveats
+   (hazards, choking, unmet needs of shown products) are built in code from the evidence. No LLM judges the text at
+   runtime: measured on Haiku, an LLM critic flagged 13 supported sentences for 1 real problem (docs/agent_redesign).
 
-No evidence -> a fixed "not in our catalog" answer without an LLM call. A failed LLM call -> `fallback_answer`:
-the evidence products in order with a neutral sentence (the critic's must-need checks still apply).
+No evidence -> a fixed answer without an LLM call. A failed LLM call -> `fallback_answer`: the evidence products in
+order with a plain sentence.
 """
 from __future__ import annotations
 
@@ -17,14 +22,15 @@ import time
 
 from voice_commerce.agent import replies
 from voice_commerce.agent.nodes._common import add_prompts, system_prompt, trace, truncate_words
+from voice_commerce.agent.nodes.checks import check_must_needs, choking_note
 from voice_commerce.llm import provider
 from voice_commerce.logging_utils import get_logger
 from voice_commerce.schemas import (
     AnswerOutput,
     AnswerPick,
     Citation,
+    CriticReport,
     Evidence,
-    NeedCheck,
     Recommendation,
     RouterOutput,
     Strategy,
@@ -114,8 +120,9 @@ def compose_answer_text(a: AnswerOutput, recs: list[Recommendation], ev: Evidenc
     return "\n".join(lines)
 
 
-def build_caveats(ev: Evidence, recs: list[Recommendation], needs_check: list[NeedCheck], r: RouterOutput) -> list[str]:
-    """Short notes from what the agent knows (never LLM text)."""
+def build_caveats(ev: Evidence, recs: list[Recommendation], r: RouterOutput) -> list[str]:
+    """Short notes from what the agent knows (never LLM text): live vs catalog price, relaxed preferences, price
+    checks that found nothing, unmet needs of products already shown, hazards, the choking note."""
     out: list[str] = []
     stores = {w.cite_id: w.store for w in ev.live}
     for rec in recs:
@@ -137,26 +144,41 @@ def build_caveats(ev: Evidence, recs: list[Recommendation], needs_check: list[Ne
                            else f"The live price for {name} couldn't be checked; the price shown is the 2020 catalog price.")
         elif nf.task in named:
             out.append(f"I couldn't find {named[nf.task]} in our catalog.")
-    if recs:
-        for n in r.needs:
-            if n.strength != "preference" or n.dimension not in ("other", "material"):
-                continue
-            states = [c.status for c in needs_check if c.need == n.id and c.product in shown]
-            if states and all(s == "unknown" for s in states):
-                out.append(f"The listings don't say whether they are {n.value or n.label}.")
+    by_id = {p.doc_id: p for p in ev.products}
+    for rec in recs:
+        p = by_id.get(rec.doc_id)
+        if not p or not p.unmet:
+            continue
+        name = short_title(rec.title, rec.brand, 6)
+        missed = [needs[i].quote for i in p.unmet if i in needs and i not in p.unconfirmed]
+        unsure = [needs[i].quote for i in p.unconfirmed if i in needs]
+        if missed:
+            out.append(f"{name} doesn't meet: {', '.join(missed)}.")
+        if unsure:
+            out.append(f"I couldn't confirm that {name} meets: {', '.join(unsure)}.")
+    out += [replies.HAZARD_NOTES[h] for rec in recs for h in (by_id[rec.doc_id].hazards if rec.doc_id in by_id else [])]
+    note = choking_note(r, [by_id[x.doc_id].hit for x in recs if x.doc_id in by_id])
+    if note:
+        out.append(note)
     return list(dict.fromkeys(out))
 
 
 def fallback_answer(ev: Evidence, r: RouterOutput) -> AnswerOutput:
     """No LLM: the evidence products in evidence order with a neutral sentence."""
     picks = [AnswerPick(product=p.doc_id) for p in ev.products[:MAX_PICKS]]
-    lead = replies.neutral_lead(len(picks), r.needs)
-    return AnswerOutput(outcome="recommend" if picks else "none_fit", picks=picks, lead=lead, spoken=lead)
+    if not picks:
+        return _no_evidence_answer(ev, r)
+    lead = plain_lead(build_recommendations(AnswerOutput(outcome="recommend", picks=picks), ev, False))
+    return AnswerOutput(outcome="recommend", picks=picks, lead=lead, spoken=lead)
 
 
 def _no_evidence_answer(ev: Evidence, r: RouterOutput) -> AnswerOutput:
     reasons = {n.reason for n in ev.not_found}
-    if "tool_failed" in reasons:
+    needs = {n.id: n for n in r.needs}
+    if ev.excluded:   # products were found, but none meets every must need
+        blocking = [needs[i] for i in dict.fromkeys(i for ids in ev.excluded.values() for i in ids) if i in needs]
+        lead = replies.none_confirmed(blocking)
+    elif "tool_failed" in reasons:
         lead = replies.CATALOG_UNAVAILABLE   # an outage is not "we don't carry it"
     else:
         lead = replies.NOT_CARRIED if "low_relevance" in reasons else replies.no_match(r.needs)
@@ -177,9 +199,72 @@ def _user_message(state: dict, r: RouterOutput, s: Strategy, ev: Evidence) -> st
              f"<untrusted_tool_results>\n{json.dumps({'catalog_products': products, 'live_listings': live}, ensure_ascii=False)}\n</untrusted_tool_results>",
              f"<notes>\n{json.dumps(notes, ensure_ascii=False)}\n</notes>",
              f"<previous_turns>\n{json.dumps((state.get('history') or [])[-2:], ensure_ascii=False)}\n</previous_turns>"]
-    if state.get("feedback"):
-        parts.append(f"<revision_requests>\n{json.dumps(state['feedback'], ensure_ascii=False)}\n</revision_requests>")
     return "\n".join(parts)
+
+
+def plain_lead(recs: list[Recommendation], best: str | None = None) -> str:
+    """The plain sentence used when code changed the picks (or the LLM failed or its text was blocked): it names the
+    top card, so screen and voice still give the conclusion. Built from the card, never from LLM text."""
+    if not recs:
+        return "I couldn't find a good match in our catalog."
+    top = recs[0]
+    name = short_title(top.title, top.brand, 8)
+    price = f", at ${top.price:,.2f}" if top.price is not None else ""
+    if best:
+        return f"The {best} one is {name}{price}."
+    if len(recs) == 1:
+        return f"My pick is {name}{price}."
+    return f"My top pick is {name}{price}. I found {len(recs) - 1} other option{'s' if len(recs) > 2 else ''} too."
+
+
+def superlative_pick(r: RouterOutput, recs: list[Recommendation], ev: Evidence) -> tuple[Recommendation, str] | None:
+    """For "which one is cheapest / best rated?" about shown products: the card of the right answer, compared over
+    every product asked about (price as a card would show it, live when matched), and its label."""
+    if r.relation_to_previous != "about_shown_products" or not recs:
+        return None
+    n = next((x for x in r.needs if x.relation in ("lower_is_better", "higher_is_better") and x.dimension in ("price", "rating")), None)
+    if n is None:
+        return None
+    label = {("price", "lower_is_better"): "cheapest", ("price", "higher_is_better"): "most expensive",
+             ("rating", "higher_is_better"): "best-rated", ("rating", "lower_is_better"): "lowest-rated"}[(n.dimension, n.relation)]
+    cards = {x.doc_id: x for x in recs}
+    for p in ev.products:
+        if p.doc_id not in cards and (p.found_for == "referenced" or p.doc_id in r.referenced_products):
+            cards.update({c.doc_id: c for c in build_recommendations(AnswerOutput(outcome="answer_question", picks=[AnswerPick(product=p.doc_id)]), ev, bool(ev.live))})
+    values = {d: (c.price if n.dimension == "price" else c.rating) for d, c in cards.items()}
+    known = {d: v for d, v in values.items() if v is not None}
+    if not known:
+        return None
+    best = (min if n.relation == "lower_is_better" else max)(known.values())
+    if values.get(recs[0].doc_id) == best:
+        return recs[0], label            # the answer's own top pick is (one of) the winners
+    winner = next(d for d, v in known.items() if v == best)
+    return cards[winner].model_copy(update={"rank": 1, "why": ""}), label
+
+
+def verify(r: RouterOutput, ev: Evidence, recs: list[Recommendation], notes: list[str]) -> tuple[list[Recommendation], dict[str, list[str]], str | None, bool]:
+    """The critic part, in code: (kept cards, removed {doc_id: need ids}, superlative label, text must be replaced).
+    Must needs are checked again with the price the card shows; for questions about shown products they become
+    caveats instead. "Which one is cheapest?" has one answer, the real one."""
+    hits = {p.doc_id: p.hit for p in ev.products}
+    removed: dict[str, list[str]] = {}
+    if not (r.relation_to_previous == "about_shown_products" and r.task in ("product_question", "compare_products")):
+        for rec in recs:
+            bad = [i for i, st in check_must_needs(hits[rec.doc_id], r.needs, price=rec.price).items() if st in ("not_met", "unknown")]
+            if bad:
+                removed[rec.doc_id] = bad
+                notes.append(f"{rec.doc_id} removed: must need(s) {', '.join(bad)} not met with the price shown")
+    kept = [x.model_copy(update={"rank": i}) for i, x in enumerate((x for x in recs if x.doc_id not in removed), 1)]
+    replace = bool(removed) and bool(kept)
+    label = None
+    best = superlative_pick(r, kept, ev)
+    if best:
+        card, label = best
+        if card.doc_id != kept[0].doc_id:
+            notes.append(f"top pick {kept[0].doc_id} replaced by the real {label} {card.doc_id}")
+            replace = True
+        kept = [card]
+    return kept, removed, label, replace
 
 
 def answerer_node(state: dict) -> dict:
@@ -187,11 +272,9 @@ def answerer_node(state: dict) -> dict:
     r = RouterOutput.model_validate(state["router"])
     s = Strategy.model_validate(state.get("strategy") or {"catalog_search": False})
     ev = Evidence.model_validate(state.get("evidence") or {})
-    excluded = {f.get("product") for f in state.get("feedback") or [] if f.get("type") == "must_need_not_met"}
-    if excluded:   # the critic removed these picks: a revision cannot choose them again
-        ev = ev.model_copy(update={"products": [p for p in ev.products if p.doc_id not in excluded]})
     wants_live = any(a.info in LIVE_ASKS for a in r.asks_for)
     ids: list[str] = []
+    notes: list[str] = []
     degraded = None
     if not ev.products:
         a, source = _no_evidence_answer(ev, r), "no evidence"
@@ -201,21 +284,36 @@ def answerer_node(state: dict) -> dict:
             raw = provider.structured(AnswerOutput, prompt, _user_message(state, r, s, ev), "default",
                                       node="answerer", prompt_id=ids[-1])
             a, source = AnswerOutput.model_validate(raw.model_dump()), "llm"
-        except Exception as e:  # noqa: BLE001 - any LLM failure degrades to evidence cards with a neutral sentence
+        except Exception as e:  # noqa: BLE001 - any LLM failure degrades to evidence cards with a plain sentence
             log.warning("answerer LLM failed, evidence cards: %s", e)
             a, source, degraded = fallback_answer(ev, r), "fallback", e.__class__.__name__
     a = a.model_copy(update={"spoken": truncate_words(a.spoken or a.lead)})
     recs = build_recommendations(a, ev, wants_live) if a.outcome != "none_fit" else []
+    recs, removed, label, replace = verify(r, ev, recs, notes) if recs else ([], {}, None, False)
     if a.outcome != "none_fit" and not recs:
-        a = _no_evidence_answer(ev, r)
+        needs = {n.id: n for n in r.needs}
+        if removed:
+            lead = replies.none_confirmed([needs[i] for i in dict.fromkeys(i for v in removed.values() for i in v) if i in needs])
+            a = AnswerOutput(outcome="none_fit", lead=lead, spoken=lead)
+        else:
+            a = _no_evidence_answer(ev, r)
+        source = "code" if source == "llm" else source
+    elif replace:
+        lead = plain_lead(recs, label)
+        a = a.model_copy(update={"picks": [AnswerPick(product=x.doc_id, why=x.why) for x in recs], "lead": lead, "spoken": lead, "follow_up": None})
+        source = "code"
     known = {p.doc_id for p in ev.products}
-    data = {"source": source, "outcome": a.outcome, "picks": [p.product for p in a.picks],
+    data = {"source": source, "outcome": a.outcome, "picks": [p.product for p in a.picks], "removed": removed, "notes": notes,
             "dropped_picks": [p.product for p in a.picks if p.product not in known]}
+    if replace:
+        data["neutral"] = True
     if degraded:
         data["degraded"] = degraded
+    report = CriticReport(verdict="pass", grounded=not removed, unsupported_claims=[],
+                          constraint_violations=[f"{d} fails {', '.join(v)}" for d, v in removed.items()],
+                          notes="code checks only (picks in evidence, must needs, superlative); no LLM critic")
     return {"answer": a.model_dump(mode="json"), "recommendations": [x.model_dump(mode="json") for x in recs],
-            "lead_source": "llm" if source == "llm" else "code",
+            "lead_source": "llm" if source == "llm" else "code", "critic": {"report": report.model_dump(mode="json")},
             "prompts_used": add_prompts(state, ids),
             "trace": trace(state, "answerer", t0, f"{a.outcome}; {len(recs)} recommendation(s) [{source}]"
-                           + (" (revision)" if state.get("feedback") else ""), **data)}
-
+                           + ("; picks changed by the checks: plain sentence" if replace else ""), **data)}

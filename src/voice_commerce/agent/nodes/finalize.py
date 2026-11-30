@@ -4,7 +4,7 @@ Display (chosen in code): a block -> safety; chitchat, out of scope, a clarifyin
 outage or "none fit" -> text; one recommendation -> single_product; a comparison -> comparison; else products.
 `answer_text` is the lead plus one code-built line per product with its price and citations. The legacy
 `intent` / `plan` / `critic` / `reconciliations` fields are filled by mapping, the new `router` / `strategy` /
-`evidence` / `critic_output` fields carry the structured hand-offs. Memory: the masked message and the spoken
+`evidence` fields carry the structured hand-offs. Memory: the masked message and the spoken
 summary join `history`; recommended products not shown before join `shown_products`.
 """
 from __future__ import annotations
@@ -22,7 +22,6 @@ from voice_commerce.logging_utils import write_run
 from voice_commerce.schemas import (
     AgentResult,
     AnswerOutput,
-    CriticOutput,
     Evidence,
     Recommendation,
     RouterOutput,
@@ -58,7 +57,6 @@ def finalize_node(state: dict) -> dict:
     s = Strategy.model_validate(state["strategy"]) if state.get("strategy") else None
     ev = Evidence.model_validate(state.get("evidence") or {})
     critic = state.get("critic") or {}
-    critic_out = CriticOutput.model_validate(critic["output"]) if critic.get("output") else None
     recs: list[Recommendation] = []
     lead = follow_up = ""
     caveats: list[str] = []
@@ -69,8 +67,7 @@ def finalize_node(state: dict) -> dict:
         spoken = truncate_words(a.spoken or a.lead or text)
         lead = a.lead if recs else ""
         follow_up = (a.follow_up or "") if recs else ""
-        caveats = build_caveats(ev, recs, critic_out.needs_check if critic_out else [], r) if r else []
-        caveats = list(dict.fromkeys([*caveats, *(state.get("caveats_extra") or [])]))
+        caveats = build_caveats(ev, recs, r) if r else []
     else:
         text = state.get("answer_text") or replies.APOLOGY
         spoken = truncate_words(text)
@@ -83,7 +80,7 @@ def finalize_node(state: dict) -> dict:
         safety=state.get("safety") or [], critic=critic.get("report"), trace=tr, prompts_used=state.get("prompts_used") or [],
         model=model_name("default"), total_latency_ms=round((time.perf_counter() - state["started_at"]) * 1000, 1),
         display=_display(kind, r, recs), answer_lead=lead, caveats=caveats, follow_up=follow_up,
-        router=r, strategy=s, evidence=ev if (ev.products or ev.not_found) else None, critic_output=critic_out,
+        router=r, strategy=s, evidence=ev if (ev.products or ev.not_found) else None,
     )
     try:
         write_run(result)

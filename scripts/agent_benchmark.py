@@ -85,7 +85,7 @@ def _router_input(result) -> str:
 def _fallback(result) -> bool:
     for ev in result.trace:
         data = ev.data if isinstance(ev.data, dict) else {}
-        if data.get("degraded") or "template answer used" in (ev.summary or "") or data.get("source") == "template":
+        if data.get("degraded") or data.get("neutral") or "template answer used" in (ev.summary or "") or data.get("source") == "template":
             return True
     return bool(result.critic and result.critic.verdict == "fail")
 

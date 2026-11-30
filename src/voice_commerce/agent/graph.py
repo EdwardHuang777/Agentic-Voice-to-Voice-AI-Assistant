@@ -3,8 +3,10 @@ r"""LangGraph workflow. Owner: C (Leo37257).
 START -> input_guard --(blocked | guard unavailable)--> finalize
               \-> router --(chitchat | out of scope | apology)--> finalize
                         --(clarify | block, router-written)--> output_guard -> finalize
-                        \-> planner -> retriever -> answerer -> critic --(revise, once)--> answerer
-                                                                   \-> output_guard -> finalize -> END
+                        \-> planner -> retriever -> answerer -> output_guard -> finalize -> END
+
+Four agents (the assignment's Intent -> Plan -> Retrieve/Tools -> Answer/Critic): router, planner, retriever,
+answerer (the LLM writes, code verifies). input_guard / output_guard / finalize are guardrails and bookkeeping.
 
 build_graph() -> CompiledStateGraph   compiled with an InMemorySaver checkpointer (thread_id = session_id).
 get_graph() is the once-per-process cache that runner uses.
@@ -19,7 +21,6 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
 from voice_commerce.agent.nodes.answerer import answerer_node
-from voice_commerce.agent.nodes.critic import after_critic, critic_node
 from voice_commerce.agent.nodes.finalize import finalize_node
 from voice_commerce.agent.nodes.guard import guard_node
 from voice_commerce.agent.nodes.output_guard import output_guard_node
@@ -29,7 +30,7 @@ from voice_commerce.agent.nodes.router import router_node
 from voice_commerce.agent.state import AgentState
 
 NODES = (("input_guard", guard_node), ("router", router_node), ("planner", planner_node), ("retriever", retriever_node),
-         ("answerer", answerer_node), ("critic", critic_node), ("output_guard", output_guard_node), ("finalize", finalize_node))
+         ("answerer", answerer_node), ("output_guard", output_guard_node), ("finalize", finalize_node))
 
 
 def after_guard(state: dict) -> str:
@@ -50,9 +51,8 @@ def build_graph(checkpointer=None):
     g.add_edge(START, "input_guard")
     g.add_conditional_edges("input_guard", after_guard, {"finalize": "finalize", "router": "router"})
     g.add_conditional_edges("router", after_router, {"finalize": "finalize", "output_guard": "output_guard", "planner": "planner"})
-    for a, b in (("planner", "retriever"), ("retriever", "answerer"), ("answerer", "critic"), ("output_guard", "finalize")):
+    for a, b in (("planner", "retriever"), ("retriever", "answerer"), ("answerer", "output_guard"), ("output_guard", "finalize")):
         g.add_edge(a, b)
-    g.add_conditional_edges("critic", after_critic, {"answerer": "answerer", "output_guard": "output_guard"})
     g.add_edge("finalize", END)
     return g.compile(checkpointer=checkpointer or InMemorySaver())
 

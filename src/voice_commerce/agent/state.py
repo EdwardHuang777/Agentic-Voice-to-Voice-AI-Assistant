@@ -40,10 +40,7 @@ class AgentState(TypedDict, total=False):
     evidence: dict | None               # Evidence dump
     answer: dict | None                 # AnswerOutput dump
     recommendations: list[dict]
-    critic: dict | None                 # {"verdict": ..., "output": CriticOutput dump}
-    revise_count: int
-    feedback: list[dict]                # CriticProblem dumps for the answerer's one revision
-    caveats_extra: list[str]            # fixed safety notes added by the critic
+    critic: dict | None                 # {"report": CriticReport dump}: the answerer's code checks, for E's evaluation
     final_kind: str                     # answer | blocked | guard_unavailable | chitchat | out_of_scope | clarify | apology
     reply_source: str                   # template | router (router-written replies are checked by ProofAgent)
     lead_source: str                    # llm | code: only LLM-written answer text is checked by ProofAgent

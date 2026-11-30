@@ -34,6 +34,7 @@ from voice_commerce.agent.guardrails import check_tool_call, check_tool_result
 from voice_commerce.agent.guardrails.proofagent import get_proofagent
 from voice_commerce.agent.mcp_client import from_alias, get_tool_client
 from voice_commerce.agent.nodes._common import add_prompts, system_prompt, trace
+from voice_commerce.agent.nodes.needs_judge import judge_products
 from voice_commerce.agent.nodes.reconcile import reconcile_listings
 from voice_commerce.config import settings
 from voice_commerce.llm import provider
@@ -135,7 +136,7 @@ def enforce_filters(args: dict, needs: list[Need]) -> dict:
         elif n.dimension == "material" and n.relation == "must_have" and n.value:
             have.append(n.value)
         if n.relation == "must_not_have" and n.dimension == "material" and n.value:
-            exclude.append(n.value)   # "no batteries" (other) is judged by the critic: a listing saying "no batteries" contains the word
+            exclude.append(n.value)   # "no batteries" (other) is judged by the needs judge: a listing saying "no batteries" contains the word
     if have:
         f["must_have_terms"] = list(dict.fromkeys(have))
     if exclude:
@@ -185,6 +186,7 @@ class _Run:
         self.notes: list[str] = []
         self.masked = state.get("masked") or ""
         self.price_tasks_added = self.strategy.web_for != "found_products"
+        self.judge_ids: list[str] = []
 
     # ── task bookkeeping ──────────────────────────────────────────────────────────────────────────────
     def pending(self) -> list[Task]:
@@ -346,12 +348,17 @@ class _Run:
         for d, h in self.referenced.items():
             if d not in self.hits:
                 products.append(EvidenceProduct(doc_id=d, hit=ProductHit.model_validate(h), found_for="referenced"))
+        products, self.judge_ids = judge_products(products, self.router.needs, self.notes)
+        excluded = {p.doc_id: p.unmet for p in products if p.unmet and p.found_for != "referenced"}
+        if excluded:   # must needs are strict: these never reach the answerer (shown products stay, with caveats)
+            self.notes.append(f"removed for unmet must needs: {excluded}")
+            products = [p for p in products if p.doc_id not in excluded]
         checked = [p for p in products if any(w.get("for_product") == p.doc_id for w in self.listings)]
         live, nf = reconcile_listings(checked, self.listings, self.blocked, self.notes) if self.listings else ([], [])
         not_found = [NotFound(task=t.label, reason=t.reason) for t in self.tasks if t.status == "failed" and t.reason]
         seen = {n.task for n in not_found}
         not_found += [n for n in nf if n.task not in seen]
-        return Evidence(products=products, live=live, not_found=not_found, relaxed=list(self.relaxed))
+        return Evidence(products=products, live=live, not_found=not_found, relaxed=list(self.relaxed), excluded=excluded)
 
 
 def retriever_node(state: dict) -> dict:
@@ -415,4 +422,4 @@ def retriever_node(state: dict) -> dict:
     summary = (f"{len(ev.products)} catalog product(s), {len(ev.live)} live listing(s) in {rounds} round(s); {stop}"
                + (f"; not found: {', '.join(n.task for n in ev.not_found)}" if ev.not_found else ""))
     return {"tasks": [asdict(t) for t in run.tasks], "evidence": ev.model_dump(mode="json"), "tool_calls": run.records,
-            "safety": run.safety, "prompts_used": add_prompts(state, ids), "trace": trace(state, "retriever", t0, summary, **data)}
+            "safety": run.safety, "prompts_used": add_prompts(state, ids + run.judge_ids), "trace": trace(state, "retriever", t0, summary, **data)}

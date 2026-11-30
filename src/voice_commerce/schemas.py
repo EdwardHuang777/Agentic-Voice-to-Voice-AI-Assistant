@@ -353,10 +353,16 @@ class Strategy(BaseModel):
     rationale: str = ""
 
 
+Hazard = Literal["magnets", "button_batteries", "cords"]
+
+
 class EvidenceProduct(BaseModel):
     doc_id: str
     hit: ProductHit
     found_for: str = Field(..., description="'candidates', a p id, or 'referenced'.")
+    unmet: list[str] = Field(default_factory=list, description="Must need ids not met or not confirmed (kept only for referenced products).")
+    unconfirmed: list[str] = Field(default_factory=list, description="The subset of `unmet` the evidence does not settle (unknown).")
+    hazards: list[Hazard] = Field(default_factory=list, description="Hazards the needs judge found in the evidence.")
 
 
 class LiveListing(BaseModel):
@@ -380,6 +386,7 @@ class Evidence(BaseModel):
     live: list[LiveListing] = Field(default_factory=list)
     not_found: list[NotFound] = Field(default_factory=list)
     relaxed: list[str] = Field(default_factory=list, description="Preference need ids dropped to find anything.")
+    excluded: dict[str, list[str]] = Field(default_factory=dict, description="doc_id -> must need ids it failed (removed before the answerer).")
 
 
 class AnswerPick(BaseModel):
@@ -436,6 +443,22 @@ class ListingMatch(BaseModel):
 
 class ReconcileOutput(BaseModel):
     matches: list[ListingMatch] = Field(default_factory=list)
+
+
+class NeedStatus(BaseModel):
+    need: str = Field(..., description="A need id from <needs>.")
+    status: Literal["met", "not_met", "unknown"]
+
+
+class ProductJudgement(BaseModel):
+    product: str = Field(..., description="A doc_id from <products>.")
+    needs: list[NeedStatus] = Field(default_factory=list)
+    hazards: list[Hazard] = Field(default_factory=list)
+
+
+class NeedsJudge(BaseModel):
+    """The retriever's needs judge: per candidate product, the must needs code cannot check, and hazards."""
+    judgements: list[ProductJudgement] = Field(default_factory=list)
 
 
 class AgentResult(BaseModel):
