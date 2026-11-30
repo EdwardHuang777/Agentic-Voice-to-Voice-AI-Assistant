@@ -29,12 +29,26 @@ NODES = (("input_guard", guard_node), ("router", router_node), ("planner", plann
          ("answerer", answerer_node), ("critic", critic_node), ("output_guard", output_guard_node), ("finalize", finalize_node))
 
 
+def after_guard(state: dict) -> str:
+    return "finalize" if state.get("final_kind") in ("blocked", "guard_unavailable") else "router"
+
+
+def after_router(state: dict) -> str:
+    kind = state.get("final_kind")
+    if kind in ("clarify", "blocked") and state.get("reply_source") == "router":
+        return "output_guard"            # the router wrote this sentence: ProofAgent checks it
+    return "finalize" if kind in ("chitchat", "out_of_scope", "apology", "blocked", "clarify") else "planner"
+
+
 def build_graph(checkpointer=None):
     g = StateGraph(AgentState)
     for name, fn in NODES:
         g.add_node(name, fn)
     g.add_edge(START, "input_guard")
-    for (a, _), (b, _) in zip(NODES, NODES[1:]):
+    g.add_conditional_edges("input_guard", after_guard, {"finalize": "finalize", "router": "router"})
+    g.add_conditional_edges("router", after_router, {"finalize": "finalize", "output_guard": "output_guard", "planner": "planner"})
+    for a, b in (("planner", "retriever"), ("retriever", "answerer"), ("answerer", "critic"), ("critic", "output_guard"),
+                 ("output_guard", "finalize")):
         g.add_edge(a, b)
     g.add_edge("finalize", END)
     return g.compile(checkpointer=checkpointer or InMemorySaver())
