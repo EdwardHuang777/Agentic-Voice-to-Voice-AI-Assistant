@@ -34,8 +34,8 @@ def check_must_needs(hit: ProductHit, needs: list[Need], price: float | None = N
         if n.strength != "must" or n.dimension not in STRUCTURED or n.relation in RANKING:
             continue
         status = "unknown"
-        if n.dimension == "brand" and not n.value:
-            n = n.model_copy(update={"value": n.quote})   # a brand is the user's own words; other quotes are not values
+        if n.dimension in ("brand", "material") and not n.value:
+            n = n.model_copy(update={"value": n.quote})   # a brand or material is the user's own word ("wooden" ~ "wood")
         if n.dimension == "price" and n.number is not None and n.relation in ("at_most", "at_least"):
             if price is not None:
                 status = "met" if (price <= n.number + 1e-9 if n.relation == "at_most" else price >= n.number - 1e-9) else "not_met"

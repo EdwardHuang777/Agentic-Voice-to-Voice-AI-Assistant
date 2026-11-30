@@ -165,3 +165,9 @@ def test_nothing_found_falls_back_to_the_template_when_the_llm_fails(fake_llm):
     r = RouterOutput(task="find_products")
     out = answerer_node({"router": r.model_dump(), "evidence": Evidence().model_dump(), "masked": "x", "trace": []})
     assert out["answer"]["outcome"] == "none_fit" and out["lead_source"] == "code"
+
+
+def test_material_with_an_empty_value_uses_the_shoppers_word():
+    n = _need("n1", "material", "must_have", "", quote="wooden")
+    assert check_must_needs(_hit(), [n]) == {"n1": "met"}
+    assert check_must_needs(_hit(materials=["plastic"]), [n]) == {"n1": "not_met"}
