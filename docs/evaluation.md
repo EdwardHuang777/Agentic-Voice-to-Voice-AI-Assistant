@@ -189,11 +189,18 @@ The first-run files were overwritten by the second run with the same tag, so onl
 **New this run: `cons-006`** (0 recommendations). It passed in v3, and three by-hand runs of the same sentence all returned 3 recommendations, so I read it as intermittent, not as a regression from PR #21.
 Net: 42 → 43, but the failing set moved, which is the agent's run-to-run variance again. One run per round cannot show the difference between 42 and 43.
 
-### Scenario suite, v5 (PR #22 merged locally on top of `dbbda47`: comparing two kinds of product is a search)
+### Scenario suite, v5 (`main` at `9e2aab1`, after PR #22: comparing two kinds of product is a search)
 
-**45/46** (`scenarios_v5.*`). This is a result for C's unmerged branch `c/compare-kinds`, not for `main`; the file header shows `5a14427`, a local merge commit (`main` + PR #22) that was never pushed. `cmp-001` passes. Only `cons-004` fails (unchanged since v3).
-`cmp-001`, `cmp-002`, `cmp-003` and `cons-006` were then run four more times each: all passed every time (16/16). The change is a router prompt edit with no code guarantee, so the repeats matter more than the single full run.
-Not checked: Haiku, and a case that mixes unrelated types ("a puzzle and a book"), which C says should still ask. No `summary_v5.json` is built, because it would record the wrong agent commit; build it from `main` after PR #22 is merged.
+**45/46** on `main` (`scenarios_v5.*`; the header shows `b4f3689`, the E branch with `main` merged in). `cmp-001` passes. Only `cons-004` fails, unchanged since v3 (the agent says no art set fits a 2 year old).
+Before the merge the same change was run on C's branch: 45/46 as well (`scenarios_v5a.*`), and `cmp-001`, `cmp-002`, `cmp-003` and `cons-006` passed 16/16 on four repeats. The change is a router prompt edit with no code guarantee, so the repeats matter more than one full run.
+Not checked: Haiku, and a case that mixes unrelated types ("a puzzle and a book"), which C says should still ask. ProofAgent was not re-run after v3.
+
+| | v2 | v3 | v4 | v5 |
+|---|---|---|---|---|
+| `main` commit | `55b834f` | `9937570` | `dbbda47` | `9e2aab1` |
+| scenarios | 46/46 | 42/46 | 43/46 | 45/46 |
+
+v2 ran on the old agent and v3 to v5 on D's redesign, so v2 against v5 is not a like-for-like comparison. Within the redesign, C's PR #21 fixed `rag-005` and PR #22 fixed `cmp-001`; the rest of the 42 → 45 movement is `mcp-001` and `cons-006`, which come and go between runs.
 
 ## Failure analysis (≥ 2 cases, attributed to ASR / Router / Planner / RAG-MCP / Answerer / TTS)
 
@@ -245,5 +252,5 @@ Four failures from the v1 round. Evidence is in `logs/runs/<run_id>.json` (local
 
 ## Publishing the results to the UI
 
-`eval/results/summary_v1.json`, `summary_v2.json`, `summary_v3.json` and `summary_v4.json` validate as `EvalSummary`. It has **not** been copied to `eval/results/summary.json` yet, because D's test `test_evaluation_page_shows_sample_banner` assumes that file does not exist and would fail.
-Once D makes that test use an empty results directory (`render_eval_tab(results_dir=<empty temp dir>)`), run `python eval/build_summary.py --tag v4 --latest`.
+`eval/results/summary_v1.json`, `summary_v2.json`, `summary_v3.json`, `summary_v4.json` and `summary_v5.json` validate as `EvalSummary`. It has **not** been copied to `eval/results/summary.json` yet, because D's test `test_evaluation_page_shows_sample_banner` assumes that file does not exist and would fail.
+Once D makes that test use an empty results directory (`render_eval_tab(results_dir=<empty temp dir>)`), run `python eval/build_summary.py --tag v5 --latest`.

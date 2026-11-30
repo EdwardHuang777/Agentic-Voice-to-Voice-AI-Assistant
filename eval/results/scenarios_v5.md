@@ -1,4 +1,4 @@
-# Scenario results `v5` (agent 5a14427)
+# Scenario results `v5` (agent b4f3689)
 
 45/46 passed (98%); skipped: voi-001, voi-002
 
@@ -27,4 +27,4 @@
 
 ## Failures
 
-- **cons-004** (RAG/MCP): [RAG/MCP] 0 recommendations < 1  `run_id=9276f64f8afb`
+- **cons-004** (RAG/MCP): [RAG/MCP] 0 recommendations < 1  `run_id=4fbbf09ad662`

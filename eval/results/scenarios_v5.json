@@ -1,6 +1,6 @@
 {
   "tag": "v5",
-  "agent_version": "5a14427",
+  "agent_version": "b4f3689",
   "cases_run": 46,
   "passed": 45,
   "skipped": [
@@ -25,7 +25,7 @@
     {
       "id": "cons-004",
       "stage": "RAG/MCP",
-      "run_id": "9276f64f8afb",
+      "run_id": "4fbbf09ad662",
       "detail": "[RAG/MCP] 0 recommendations < 1"
     }
   ]
