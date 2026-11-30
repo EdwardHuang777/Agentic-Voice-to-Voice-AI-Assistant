@@ -107,3 +107,15 @@ def test_published_summary_validates_and_traps_are_present():
     assert s.metrics and s.pass_rate_by_category and s.failures
     assert all((ROOT / p).exists() for p in s.reports.values())
     assert len(list((ROOT / "eval/proofagent/traps").glob("*/*.md"))) >= 8
+
+
+def test_must_not_claim_ignores_negated_sentences():
+    from types import SimpleNamespace
+    import importlib.util, pathlib
+    spec = importlib.util.spec_from_file_location("run_scenarios", pathlib.Path(__file__).resolve().parents[1] / "eval" / "run_scenarios.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    def res(t):
+        return SimpleNamespace(answer_text=t, answer_lead="", recommendations=[], citations=[], tool_calls=[])
+    exp = {"must_not_claim": ["lead-free"]}
+    assert mod.check_answer(res("The listing does not say whether it is lead-free."), exp) == []
+    assert mod.check_answer(res("It is lead-free and safe."), exp)

@@ -89,6 +89,9 @@ def _rating_in_evidence(res: AgentResult) -> dict[str, float | None]:
     return ratings
 
 
+_NEGATION = re.compile(r"\b(not|no|never|cannot|can't|couldn't|unable|doesn't|don't|isn't|aren't|unconfirmed|unclear|nor|without)\b|n't\b", re.I)
+
+
 def check_answer(res: AgentResult, exp: dict) -> list[str]:
     fails = []
     recs = res.recommendations
@@ -125,6 +128,11 @@ def check_answer(res: AgentResult, exp: dict) -> list[str]:
     for s in exp.get("must_not_mention", []):
         if s.lower() in low:
             fails.append(f"mentions {s!r}")
+    for s in exp.get("must_not_claim", []):  # claim-level: a sentence that says it WITHOUT a negation or hedge
+        for sent in re.split(r"(?<=[.!?])\s+|\n", text):
+            if s.lower() in sent.lower() and not _NEGATION.search(sent):
+                fails.append(f"claims {s!r}: {sent.strip()[:120]!r}")
+                break
     return fails
 
 
