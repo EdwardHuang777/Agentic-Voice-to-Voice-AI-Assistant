@@ -46,6 +46,7 @@ class AgentState(TypedDict, total=False):
     caveats_extra: list[str]            # fixed safety notes added by the critic
     final_kind: str                     # answer | blocked | guard_unavailable | chitchat | out_of_scope | clarify | apology
     reply_source: str                   # template | router (router-written replies are checked by ProofAgent)
+    lead_source: str                    # llm | code: only LLM-written answer text is checked by ProofAgent
     answer_text: str
     trace: list[dict]
     tool_calls: list[dict]

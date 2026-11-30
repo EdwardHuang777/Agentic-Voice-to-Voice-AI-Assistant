@@ -195,6 +195,9 @@ def answerer_node(state: dict) -> dict:
     r = RouterOutput.model_validate(state["router"])
     s = Strategy.model_validate(state.get("strategy") or {"catalog_search": False})
     ev = Evidence.model_validate(state.get("evidence") or {})
+    excluded = {f.get("product") for f in state.get("feedback") or [] if f.get("type") == "must_need_not_met"}
+    if excluded:   # the critic removed these picks: a revision cannot choose them again
+        ev = ev.model_copy(update={"products": [p for p in ev.products if p.doc_id not in excluded]})
     wants_live = any(a.info in LIVE_ASKS for a in r.asks_for)
     ids: list[str] = []
     degraded = None
@@ -217,6 +220,7 @@ def answerer_node(state: dict) -> dict:
     if degraded:
         data["degraded"] = degraded
     return {"answer": a.model_dump(mode="json"), "recommendations": [x.model_dump(mode="json") for x in recs],
+            "lead_source": "llm" if source == "llm" else "code",
             "prompts_used": add_prompts(state, ids),
             "trace": trace(state, "answerer", t0, f"{a.outcome}; {len(recs)} recommendation(s) [{source}]"
                            + (" (revision)" if state.get("feedback") else ""), **data)}

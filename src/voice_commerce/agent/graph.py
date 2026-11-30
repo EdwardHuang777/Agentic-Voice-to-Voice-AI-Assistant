@@ -16,7 +16,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
 from voice_commerce.agent.nodes.answerer import answerer_node
-from voice_commerce.agent.nodes.critic import critic_node
+from voice_commerce.agent.nodes.critic import after_critic, critic_node
 from voice_commerce.agent.nodes.finalize import finalize_node
 from voice_commerce.agent.nodes.guard import guard_node
 from voice_commerce.agent.nodes.output_guard import output_guard_node
@@ -47,9 +47,9 @@ def build_graph(checkpointer=None):
     g.add_edge(START, "input_guard")
     g.add_conditional_edges("input_guard", after_guard, {"finalize": "finalize", "router": "router"})
     g.add_conditional_edges("router", after_router, {"finalize": "finalize", "output_guard": "output_guard", "planner": "planner"})
-    for a, b in (("planner", "retriever"), ("retriever", "answerer"), ("answerer", "critic"), ("critic", "output_guard"),
-                 ("output_guard", "finalize")):
+    for a, b in (("planner", "retriever"), ("retriever", "answerer"), ("answerer", "critic"), ("output_guard", "finalize")):
         g.add_edge(a, b)
+    g.add_conditional_edges("critic", after_critic, {"answerer": "answerer", "output_guard": "output_guard"})
     g.add_edge("finalize", END)
     return g.compile(checkpointer=checkpointer or InMemorySaver())
 
