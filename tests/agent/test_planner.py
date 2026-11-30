@@ -1,5 +1,12 @@
 """Planner: a structured strategy (where to look, what to find, how to compare), validated in code; tool budget."""
-from voice_commerce.agent.nodes.planner import Budget, default_strategy, planner_node, strategy_schema, tool_budget, validate_strategy
+from voice_commerce.agent.nodes.planner import (
+    Budget,
+    default_strategy,
+    planner_node,
+    strategy_schema,
+    tool_budget,
+    validate_strategy,
+)
 from voice_commerce.schemas import AskFor, NamedProduct, Need, RouterOutput, Strategy
 
 
