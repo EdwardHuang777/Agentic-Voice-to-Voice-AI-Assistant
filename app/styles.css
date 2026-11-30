@@ -106,3 +106,21 @@ a.vc-source:hover { background: var(--vc-pill-hover); }
 .vc-shield { font-size: 20px; line-height: 1.1; }
 .vc-safety-title { font-weight: 600; color: var(--vc-safety-title); font-size: 14px; text-transform: capitalize; margin-bottom: 2px; }
 .vc-safety-text { color: var(--vc-safety-text); font-size: 14px; line-height: 1.45; }
+
+/* ── clickable records (D): a citation unfolds into the catalog record the answer used ── */
+.vc-title a, .vc-live a { color: inherit; text-decoration: none; }
+.vc-title a:hover, .vc-live a:hover { text-decoration: underline; }
+.vc-live { font-size: 12.5px; color: var(--vc-text-2); margin-top: 2px; }
+a.vc-cite { text-decoration: none; }
+a.vc-cite:hover, .vc-rec summary:hover { background: var(--vc-pill-hover); }
+.vc-rec { display: inline-block; vertical-align: top; }
+.vc-rec summary { cursor: pointer; list-style: none; display: inline-block; }
+.vc-rec summary::-webkit-details-marker { display: none; }
+.vc-rec summary::after { content: " ▸"; color: var(--vc-faint); }
+.vc-rec[open] summary::after { content: " ▾"; }
+.vc-rec-body { margin-top: 6px; padding: 8px 10px; border: 1px solid var(--vc-pill); border-radius: 10px; font-size: 12.5px;
+  color: var(--vc-text-2); white-space: normal; min-width: 240px; max-width: 420px; line-height: 1.45; }
+.vc-rec-body > div { margin-top: 3px; }
+.vc-rec-title { color: var(--vc-text); font-weight: 600; }
+.vc-rec-q { color: var(--vc-muted); }
+.vc-rec-body a { color: var(--vc-text); text-decoration: underline; }

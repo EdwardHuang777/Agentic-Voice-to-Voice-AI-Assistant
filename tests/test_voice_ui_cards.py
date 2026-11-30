@@ -140,3 +140,50 @@ def test_progress_line_names_the_running_stage():
 
 def test_progress_line_for_an_unknown_stage_still_says_working():
     assert "Working" in cards.progress_html("something-new")
+
+
+# ── Clickable cards and citations ───────────────────────────────────────────────────────────────
+AMAZON = "https://www.amazon.com/dp/B07PL1C15D"
+
+
+def test_card_title_opens_the_catalog_product_page():
+    html = cards.product_card_html(replace(CARD, product_url=AMAZON, live_url=None))
+    assert f'<a href="{AMAZON}" target="_blank" rel="noopener">Crayola Farm Animals Wooden Puzzle</a>' in html
+
+
+def test_card_with_a_live_listing_links_both():
+    html = cards.product_card_html(replace(CARD, product_url=AMAZON, live_store="eBay"))
+    assert f'href="{AMAZON}"' in html and 'class="vc-live"' in html
+    assert 'href="https://shop.example.com/p/crayola"' in html and "eBay" in html
+
+
+def test_single_card_title_opens_the_catalog_product_page():
+    assert f'href="{AMAZON}"' in cards.single_card_html(replace(CARD, product_url=AMAZON, live_url=None))
+
+
+RECORD = {"cite_id": "amz-e757234fce03", "kind": "private", "title": "Crayola <Puzzle>", "url": AMAZON,
+          "price": "$19.99 (Jan 2020 catalog)", "rating": "No rating", "age": "3 years and up", "materials": "wood",
+          "features": "Handcrafted & sustainable", "reviews": ["My kid <loves> it"]}
+
+
+def test_private_citation_opens_its_catalog_record():
+    html = cards.comparison_table_html(ROWS, records={"amz-e757234fce03": RECORD})
+    assert '<details class="vc-rec">' in html and "<summary" in html and "amz-e757234fce03" in html
+    for text in ["$19.99 (Jan 2020 catalog)", "3 years and up", "Handcrafted &amp; sustainable", "My kid &lt;loves&gt; it",
+                 f'href="{AMAZON}"']:
+        assert text in html, text
+
+
+def test_web_citation_is_a_link():
+    web = {"cite_id": "W1", "kind": "web", "title": "Crayola · eBay", "url": "https://shop.example.com/x", "domain": "eBay"}
+    html = cards.comparison_table_html(ROWS, records={"W1": web})
+    assert '<a class="vc-cite" href="https://shop.example.com/x"' in html and "eBay" in html
+
+
+def test_citations_without_records_stay_plain():
+    assert '<span class="vc-cite">W1</span>' in cards.comparison_table_html(ROWS)
+
+
+def test_private_source_pill_opens_its_record():
+    html = cards.sources_html([RECORD])
+    assert '<details class="vc-rec">' in html and "Handcrafted &amp; sustainable" in html

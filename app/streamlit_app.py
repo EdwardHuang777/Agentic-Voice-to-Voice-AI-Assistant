@@ -61,7 +61,8 @@ def render_turn(turn: VoiceTurn, index: dict, newest: bool) -> None:
             if r.caveats:
                 st.html(cards.caveats_html(r.caveats))
             card_list = view.card_views(r, index)
-            table = cards.comparison_table_html(view.table_rows(r, index)) if len(card_list) > 1 else ""
+            records = view.citation_records(r, index)
+            table = cards.comparison_table_html(view.table_rows(r, index), records) if len(card_list) > 1 else ""
             if layout == "single_product":
                 st.html(cards.single_card_html(card_list[0]))
             elif layout == "comparison":
@@ -71,7 +72,7 @@ def render_turn(turn: VoiceTurn, index: dict, newest: bool) -> None:
                 st.html(cards.card_row_html(card_list))
                 if table:
                     st.html(table)
-            sources = view.source_rows(r, index)
+            sources = [records.get(s["cite_id"], s) if s["kind"] == "private" else s for s in view.source_rows(r, index)]
             if table:
                 sources = [s for s in sources if s["kind"] == "web"]   # private doc ids are in the table already
             if sources:
