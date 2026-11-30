@@ -1,142 +1,131 @@
 # Architecture
 
-> Owner: **C** (Leo37257). The agent is `agent.runner.run_agent(text, session_id) -> AgentResult`; everything below is internal to it.
+> Owner: **C** (Leo37257). Redesign drafted by D (T0MYYY) on branch `d/agent-redesign`, pending C's review.
+> The agent is `agent.runner.run_agent(text, session_id) -> AgentResult`; everything below is internal to it.
 
-## Overview diagram (Voice → ASR → Intent → Planning → RAG/MCP → Grounded Answer → TTS)
+## Overview (Voice → ASR → Intent → Planning → RAG/MCP → Grounded Answer → TTS)
 
 ```mermaid
 flowchart LR
     V[Voice in] --> ASR[ASR · D] --> AG
-    subgraph AG["run_agent · C (Leo37257, LangGraph)"]
+    subgraph AG["run_agent · C (LangGraph)"]
         direction LR
-        G1[input guard] --> R[router: intent + constraints] --> P[planner: function calling] --> RT[retriever] --> RC[reconciler] --> A[answerer] --> CR[critic] --> G2[output guard]
+        G1[input guard: rules + ProofAgent + PII judge] --> R[router] --> P[planner] --> RT[retriever: tool loop + reconcile] --> A[answerer] --> CR[critic] --> G2[output guard: rules + ProofAgent]
+        CR -- revise once --> A
     end
     RT <-- "MCP: rag.search · web.search" --> MCP[MCP server · B]
-    MCP --> RAG[(catalog index · A · wwang0731)]
+    MCP --> RAG[(catalog index · A)]
     MCP --> WEB[(live web search)]
+    G1 & RT & G2 <-- "MCP" --> PA[ProofAgent Nano]
     AG --> TTS[spoken_summary → TTS · D] --> O[Voice out]
-    AG --> UI[AgentResult → UI + ProofAgent]
+    AG --> UI[AgentResult → UI + evaluation]
 ```
 
-## LangGraph flow (export of build_graph() as Mermaid)
+## Design principles
 
-The exact export is committed as [`docs/graph.mmd`](graph.mmd) (`python -m voice_commerce.agent.graph --mermaid > docs/graph.mmd`).
+1. **Structured hand-offs, no parsing of model text.** Every role passes a pydantic model (`schemas.py` §3b). Code
+   never extracts meaning from an LLM's free text; it compares structured fields.
+2. **One writer per piece of information.** The router writes the needs (ids `n1…`, named products `p1…`); later
+   roles refer to them by id and never restate them.
+3. **Every code check on a model's output is stated in that model's prompt**; anything code drops is recorded in the
+   trace.
+4. **The critic sees only the request, the evidence and the answer**, never how the answer was produced.
+5. **PII never leaves the input guard**; only masked text reaches the router, later nodes, logs and memory.
+6. **Deterministic where both sides are structured** (price, rating, SKU, age, brand, material, category), **LLM
+   where one side is free text** (listing titles, reviews, "other" needs, names vs products).
+7. **Every LLM role has a safe degradation** (table below) or ends the turn with "please try again".
+8. **Fixed schemas.** A schema built per turn (enums of this turn's ids) made Anthropic compile a new grammar on every
+   call: router 7.7–8.9 s vs 2.9–3.0 s with the fixed schema. Ids are validated in code instead.
+
+## Graph
 
 ```
-START → input_guard ─block→ finalize
-             └allow→ router ─(unsafe | out_of_scope | chitchat | clarification)→ finalize
-                        └→ planner → retriever ─(0 usable hits and retry_count < 1)→ planner   (relax soft constraints)
-                                        └→ reconciler → answerer → critic ─(revise, once)→ answerer
-                                                                      └→ output_guard ─(block, once)→ answerer
-                                                                                  └→ finalize → END
+START -> input_guard --(blocked | guard unavailable)--> finalize
+              \-> router --(chitchat | out of scope | apology)--> finalize
+                        --(clarify | block, router-written)--> output_guard -> finalize
+                        \-> planner -> retriever -> answerer -> critic --(revise, once)--> answerer
+                                                                   \-> output_guard -> finalize -> END
 ```
 
-The graph is compiled once per process with an `InMemorySaver` checkpointer; `thread_id = session_id`.
+Export: `python -m voice_commerce.agent.graph --mermaid > docs/graph.mmd`.
 
-## State schema
+## Roles and hand-offs
 
-`agent/state.py::AgentState` (a TypedDict). Everything is stored as plain dicts (`model_dump(mode="json")`) so the checkpointer can always serialize it.
-
-| Group | Fields |
-|---|---|
-| identity / input | `session_id, run_id, started_at, transcript` (original), `query` (PII-masked, what every later node and tool sees) |
-| memory (kept between turns) | `history` (list reducer), `last_hits`, `last_recommendations` |
-| per turn | `intent, plan, rag_results, web_results, reconciliations, display, draft, recommendations, citations, answer_text, spoken_summary, critic, safety, trace, tool_calls, prompts_used` |
-| loop control | `retry_pending, retry_count` (relax once), `revise_count` (critic, once), `guard_revise_count`, `guard_loop` (output guard, once), `relaxed`, `feedback`, `final_kind` |
-
-`runner._turn_input` resets the per-turn fields on every call and leaves the memory fields out, so the checkpointer keeps them.
-
-## Node responsibilities and contracts
-
-| Node | Does | LLM? | Fallback when the LLM is unavailable |
+| Node | Does | Reads | Writes |
 |---|---|---|---|
-| `input_guard` | `check_input`; masks PII; a block ends the turn before any tool call | rules (+ optional LLM) | rules only |
-| `router` | `Intent`: task, constraints (spoken numbers, ages, materials, exclusions, sort), `needs_live_data`, referenced products, safety flag | `fast` model, `json_schema` | `rules_intent` regex extractor (also fills gaps in the LLM answer) |
-| `planner` | Function calling over the aliased MCP tools, then code policy: budget/age always from the router; web only if live data is needed; max 3 calls; web query rebuilt from the top catalog hit. On retry it builds a relaxed plan in code | default model with `bind_tools` | deterministic plan from the constraints |
-| `retriever` | `check_tool_call` → MCP call → one retry on `rate_limited`/`timeout` → `check_tool_result` → `ToolCallRecord`; rag calls concurrent, then web; budget and age re-enforced in code | – | – |
-| `reconciler` | `reconcile()` + display policy (live price when asked and matched, else the 2020 catalog price; conflict notes) | – | – |
-| `answerer` | `AnswerDraft`; prices, citations and `Recommendation` rows are built **in code** from evidence | default model, `json_schema` | template answer from catalog fields |
-| `critic` | Deterministic: cited ids exist, every recommendation cited, every `$` amount is in the evidence, budget/age, no invented rating, spoken ≤ 40 words and no ids/URLs. Then an LLM grounding check. `revise` once, then the template answer | `fast` model | deterministic checks only |
-| `output_guard` | Policy check (claims, medical advice, secrets); appends required warnings; one revision on `block`, then the template | rules (+ optional LLM) | rules only |
-| `finalize` | Builds `AgentResult` for every path, updates memory, writes `logs/runs/<run_id>.json` | – | – |
+| `input_guard` | Deterministic rules (injection, secrets, self-harm, child emergency, chemical mixing, weapons); ProofAgent `check_user_message`; masks PII by position (contact data always; names / addresses unless the PII judge calls them a product, brand or character); PII regex as a backup | the transcript | `masked`, safety decisions |
+| `router` | What the user wants (`RouterOutput`): task, relation to the previous turn, referenced / named products, the complete needs list, `asks_for`, clarifying question, safety verdict with a reason. Code checks each `quote` is the user's words | masked text, last 5 turns, last 10 shown products | `router` |
+| `planner` | Where to look, what to find, how to compare (`Strategy`). Web only when the user asked for current price or stock. Sets the tool budget | `router`, referenced products | `strategy`, `budget` |
+| `retriever` | Task list → bounded tool-calling loop over the MCP tools (each call names its task; must needs are written into the filters by code); web results through ProofAgent; relevance floor; reconciliation (SKU in code, then an LLM listing judge); evidence package | `strategy`, `router`, memory | `evidence`, `tool_calls` |
+| `answerer` | Picks from the evidence + the lead, spoken summary, optional follow-up (`AnswerOutput`). Cards, citations, `answer_text` lines and caveats are built in code | `router`, `strategy.criteria`, `evidence` | `answer`, `recommendations` |
+| `critic` | Must needs strictly (code for structured fields, LLM for "other"); two independent LLM checks, problems kept only if both raise them and they pass the quote / pointer / value checks; one revision; then fallback D (cards kept, neutral text) | masked text, `router`, `evidence`, the user-facing answer | `critic`, updated `answer` / `recommendations`, caveat notes |
+| `output_guard` | Secret-echo rule + ProofAgent `check_reply` on LLM-written text | answer / router reply | safety decisions, replaced text on a block |
+| `finalize` | `AgentResult`, display, legacy fields, memory | everything | `result`, `history`, `shown_products` |
 
-Every node appends a readable `TraceEvent` (for example `product_search; budget≤25, age 3, wood, eco-friendly [rules]`). D (T0MYYY) renders them; E (lucylyx03) attributes failures with them.
+### Retriever loop
 
-## Conversation memory (multi-turn)
+Tasks: candidates, one per named product, one price check per product (referenced products, or the ones found this
+turn, at most 3). Budget per turn: rag = named + candidates + 1 relaxed retry; web = products to check; capped by
+`TOOL_BUDGET_CAP` (8). The loop stops when every task is settled, the budget is spent, the LLM sends no calls, a round
+changes nothing, after 3 rounds, or after 20 s. A failed LLM call → one catalog search built in code.
 
-`finalize` stores the recommended `ProductHit`s (`last_hits`) and `Recommendation`s of the turn, plus a `history` entry. On the next turn the router sees them. A `follow_up` such as "Which one is cheapest?" is planned with **no tool calls** and answered from `last_hits`; "…and what's the current price?" makes one `web.search` for the referenced product and reconciles it. A new `session_id` starts a clean conversation.
-A follow-up answered from memory (no new `rag.search`) does not overwrite the memory, so "…current price?" followed by "Which one is cheapest?" still compares the products of the first turn.
+### Must-satisfy needs
 
-## Presentation fields (for the UI)
-
-`AgentResult` carries optional fields so the UI does not have to restate the answer in three places. `answer_text` and `spoken_summary` stay the full answer.
-
-| Field | Made by | Notes |
+| Need | Checked by | Removed when |
 |---|---|---|
-| `display` | code (`finalize.choose_display`) | `safety` (blocked), `text` (no recommendations), `single_product`, `comparison` (intent `product_comparison`), `products` |
-| `answer_lead`, `follow_up` | LLM (`prompts/answerer.md`); template fallback fills them | The lead is checked like `answer_text`: cited ids exist, every recommendation is cited in text or lead, `$` amounts and ratings must be in the evidence; the LLM grounding check and the output guard read it too |
-| `caveats` | code (`finalize.build_caveats`) | price conflict notes, relaxed preferences, live prices unavailable, child-safety warnings |
-| `Recommendation.highlights` | code (`answerer.highlights_for`) | up to 2 phrases from `materials` / `age_range`; never LLM text, so nothing can be invented |
-| `Recommendation.rating_count` | code | passed through from `ProductHit` |
+| price, age, rating, brand, material, product type | code, against the product's fields | not met, or the field is missing |
+| other ("no batteries") | the critic's two checks | not met or unknown in either |
+
+All picks removed → "none fit" and the requirement that could not be confirmed is named. For questions about
+products already shown (e.g. their current price) the products stay and unmet needs become caveats.
+
+### Degradation when an LLM call fails
+
+| Role | Degradation |
+|---|---|
+| PII judge | mask every name and place |
+| router | "please try again" |
+| planner | default strategy from the router's output |
+| retriever | one catalog search built in code; no price checks |
+| reconciliation | SKU matches only |
+| answerer | evidence products in order with a neutral sentence |
+| critic | code checks only, neutral sentence |
+| ProofAgent | "the safety check isn't available, please try again" |
+
+## Memory
+
+`history`: last 5 turns `{user (masked), assistant (spoken)}`. `shown_products`: last 10 products shown, full data,
+with the turn and rank. Both are fixed-length queues (`state.keep_last`), kept by the checkpointer per `session_id`.
+
+## AgentResult
+
+Unchanged fields keep their meaning (`display`, `answer_lead`, `answer_text`, `spoken_summary`, `recommendations`,
+`citations`, `caveats`, `follow_up`, `tool_calls`, `safety`, `trace`). `intent`, `plan`, `critic` and
+`reconciliations` are filled by mapping for existing consumers (E's evaluation). New optional fields: `router`,
+`strategy`, `evidence`, `critic_output`.
 
 ## Model-agnostic LLM configuration
 
-All model use goes through `llm/provider.py`; the provider is one `.env` line:
+All model use goes through `llm/provider.py`; the provider is one `.env` line (`LLM_MODEL`, `LLM_MODEL_FAST`).
+`structured(schema, …)` uses `json_schema` structured output for `anthropic:*`. The retriever keeps **function
+calling** on: the MCP tools are discovered with `tools/list` and bound with aliased names (`rag_search`,
+`web_search`), plus the two arguments code strips (`task_id`, `relaxed_needs`).
 
-```
-LLM_MODEL=anthropic:claude-opus-5-5          # or openai:<model>, google_genai:<model>
-LLM_MODEL_FAST=anthropic:claude-haiku-5-5    # router + critic (target: ≤ 8 s of agent time per turn)
-```
-
-* `structured(schema, system, user, role)` uses `with_structured_output(method="json_schema")` for `anthropic:*` (these models reject a forced `tool_choice`), sends no `temperature`/`top_p`, validates, and retries once.
-* The planner keeps **function calling** on: the discovered MCP tools are bound with aliased names (`rag_search`, `web_search`) because OpenAI and Anthropic reject `.` in function names.
-* Checked offline: `bind_tools` and `with_structured_output` accept our tool and schema definitions for both `ChatAnthropic` and `ChatOpenAI`.
-* **Not yet recorded:** a run of the demo query set on two hosted providers (needs API keys). Fill in the table below when it is done.
-
-| Provider / model | Demo queries run | Pass | Avg agent time | Notes |
-|---|---|---|---|---|
-| _to fill_ | | | | |
-
-## Logging and observability (runs, prompts, tool calls)
+## Logging
 
 | File | Written by | Content |
 |---|---|---|
-| `logs/runs/<run_id>.json` | `finalize` | the whole `AgentResult` (plan, tool calls with results, reconciliations, safety, critic, trace) |
-| `logs/prompts.jsonl` | `llm/provider.py` | one line per LLM call: node, `prompt_id` (`name.md@hash`), model, latency, ok/attempt |
+| `logs/runs/<run_id>.json` | `finalize` | the whole `AgentResult` (masked text only) |
+| `logs/prompts.jsonl` | `llm/provider.py` | one line per LLM call: node, `prompt_id` (`name.md@hash`), model, latency |
 | `logs/guardrails.jsonl` | `guardrails/audit.py` | one line per `SafetyDecision` |
-| `logs/mcp_tool_calls.jsonl` | B (EdwardHuang777)'s server | request/response per MCP call |
-
-## Real-data safeguards (retriever, reconciler, answer)
-
-- **Relevance gate** (`retriever.relevance`): with hybrid scores, a best score below 0.45 means the catalog does not carry the product, so nothing is recommended and the soft-constraint retry is skipped; 0.45 to 0.52 is a "weak match" the answer must say so about. Thresholds are A's calibration (`docs/retrieval_handoff.md`). BM25-only results are never gated, because their scores are not calibrated.
-- **Outlier live prices**: a listing priced under 40% or over 300% of the catalog price is not used as the live price (resale, parts, bundles).
-- **Live listing wording**: the store name (`merchant`) is shown in the citation title; "in stock" is only said or allowed when a listing states `in_stock` (the critic checks this); when the search worked but no listing matched, a caveat says the 2020 catalog price is shown.
-- Only a `rate_limited` `web.search` error is retried by the agent; the server already retries a slow provider once.
-
-## Reconciliation (SKU / brand / title similarity, conflict thresholds, price display policy)
-
-`agent/reconcile.py::reconcile(hits, web)` is a pure function; one `Reconciliation` per catalog hit, one-to-one.
-
-1. **SKU**: an ASIN in the URL (`/dp/<ASIN>`, `…-B07PL1C15D`), title or snippet equals the catalog `sku` → `sku`, score 1.0.
-2. **Brand + title**: the brand appears in the web title/snippet and `rapidfuzz.token_set_ratio` ≥ 80 → `brand_title_fuzzy`.
-3. **Title only**: ratio ≥ 92 → `title_fuzzy`. Below that: `none`.
-
-`conflict` = `|live − catalog| / catalog > 10 %` or `out_of_stock`, with a one-line `note`.
-
-Display policy: if the user asked for live data **and** the match is confident, show the live price (`price_source="catalog+live"`, both numbers kept); otherwise the catalog price, always labelled "2020 catalog price". Every conflict is shown to the user.
-
-Example (fixtures): Crayola matches by SKU from the URL; live $22.99 vs catalog $19.99 = 15 % → conflict, shown as "$22.99 online now [W1] (live price $22.99 is 15% higher than the 2020 catalog price $19.99)".
-
-Threshold note: the brief says 85 for brand + title. The long catalog title vs the short web title of the small-foot fixture scores 81, so the default is 80 (`BRAND_TITLE_MIN`). It still has to be tuned on real web results once B (EdwardHuang777)'s live provider is connected.
-
-## Guardrails wiring (see docs/safety.md)
-
-`input_guard` and `output_guard` are graph nodes; `check_tool_call` / `check_tool_result` wrap every MCP call inside the retriever. All decisions are appended to `AgentResult.safety` and `logs/guardrails.jsonl`.
+| `logs/mcp_tool_calls.jsonl` | B's server | request / response per MCP call |
 
 ## Known limitations
 
-* The catalog is a 2020 Amazon snapshot: no ratings, reviews or ingredients, so the agent never states them; 67 % of it is toys, so cleaning products are an out-of-catalog case.
-* The router, planner, answerer and critic LLM paths have been tested with fake models and checked offline for schema compatibility, but not yet against a live hosted model in this repo (no keys in the build environment). Every node has a deterministic fallback, so the agent still answers if the LLM fails.
-* Retrieval-quality handling that depends on A (wwang0731)'s real index is not done: there is no "all hits below A (wwang0731)'s score threshold" test yet (only "no hits after the hard constraints").
-* The reconciliation thresholds are tuned on fixtures only.
-* `GUARDRAIL_PROVIDER=llm` is implemented for the input stage only; `proofagent_nano` is not implemented (falls back to rules).
+- The assignment's role split is heavier than this task needs (planner and retriever separate; comparison criteria
+  could come from the router), which costs LLM calls and latency.
+- When the critic finds that the evidence itself is insufficient, the agent does not re-plan.
+- The critic and the answerer are the same model family (only a Haiku key is available); its checks are noisy, which
+  is why two independent checks must agree and numbers are verified against the evidence in code.
+- Live prices are checked only when the user asks for them.
+- The PII judge sends the message to the LLM provider (like ProofAgent, inside the guardrail layer).

@@ -139,7 +139,8 @@ Every setting lives in `.env` (copy `.env.example`); `tests/test_env_example.py`
 | `WEB_ALLOWED_DOMAINS` | empty | Comma-separated allowlist; empty means any domain |
 | `WEB_MOCK_FIXTURES` | `tests/fixtures/web_mock.json` | Listings served by the mock provider |
 | `TOOLS_MOCK` | `0` | `1`: sample tool results, no MCP server |
-| `GUARDRAIL_PROVIDER` | `rules` | `rules`, `llm` or `proofagent_nano` |
+| `PROOFAGENT_API_KEY` | — | ProofAgent Nano guardrail key (always on; checks the message, web results and replies) |
+| `TOOL_BUDGET_CAP` / `RELEVANCE_FLOOR` | `8` / `0.45` | Max tool calls per turn; retrieval score below which the catalog does not carry the product |
 | `ASR_PROVIDER` | `elevenlabs` | `elevenlabs`, `openai` or `mock` |
 | `ASR_MODEL` | empty | Empty means the provider default (`scribe_v3`, `gpt-4o-mini-transcribe`) |
 | `TTS_PROVIDER` | `elevenlabs` | `elevenlabs`, `openai` or `mock` |
