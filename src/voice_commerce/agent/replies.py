@@ -9,6 +9,10 @@ from voice_commerce.schemas import Need
 
 CHITCHAT = ("Hi! I can help you find and compare toys and baby products in our catalog. "
             "What are you looking for, and for what age and budget?")
+HOW_IT_WORKS = ("I search our store's catalog, a January 2020 snapshot of Amazon kids' toys and baby products, using "
+                "what you tell me: the child's age, your budget and what they like. When you ask for a current price, "
+                "I also check live shopping listings. Every product I show comes from those results, and its source "
+                "is on the card. What are you shopping for?")
 OUT_OF_SCOPE = ("That isn't something our catalog covers. We carry kids' toys and baby products, mostly from a 2020 "
                 "snapshot. I can help you find one of those, and I won't guess at things we don't carry.")
 APOLOGY = "Sorry, something went wrong on my side. Please try again."

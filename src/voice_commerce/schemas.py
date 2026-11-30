@@ -331,7 +331,7 @@ class RouterSafety(BaseModel):
 
 
 class RouterOutput(BaseModel):
-    task: Literal["find_products", "compare_products", "product_question", "chitchat", "out_of_scope"]
+    task: Literal["find_products", "compare_products", "product_question", "chitchat", "about_assistant", "out_of_scope"]
     relation_to_previous: Literal["new_request", "about_shown_products", "modifies_previous_request"] = "new_request"
     referenced_products: list[str] = Field(default_factory=list, description="doc_ids of products shown earlier.")
     named_products: list[NamedProduct] = Field(default_factory=list)

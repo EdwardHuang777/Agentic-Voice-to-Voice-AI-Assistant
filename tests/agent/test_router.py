@@ -88,3 +88,11 @@ def test_legacy_intent_mapping():
         "product_search", 25, 3, ["wood"], ["plastic"], "cheapest", True)
     assert legacy_intent(RouterOutput(task="product_question", relation_to_previous="about_shown_products")).task == "follow_up"
     assert legacy_intent(RouterOutput(task="find_products", safety=RouterSafety(verdict="block"))).task == "unsafe"
+
+
+def test_questions_about_the_assistant_get_the_fixed_explanation(fake_llm, fake_guard):
+    from voice_commerce.agent import replies
+    fake_guard()
+    fake_llm["RouterOutput"] = RouterOutput(task="about_assistant")
+    out = router_node({"masked": "How did you find those things?", "trace": [], "safety": [], "history": [], "shown_products": []})
+    assert out["final_kind"] == "chitchat" and out["answer_text"] == replies.HOW_IT_WORKS and out["reply_source"] == "template"

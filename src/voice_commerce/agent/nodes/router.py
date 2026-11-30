@@ -28,7 +28,7 @@ log = get_logger(__name__)
 SHORT_FIELD = 80
 LONG_FIELD = 300
 _TASKS = {"find_products": "product_search", "compare_products": "product_comparison", "product_question": "product_question",
-          "chitchat": "chitchat", "out_of_scope": "out_of_scope"}
+          "chitchat": "chitchat", "about_assistant": "chitchat", "out_of_scope": "out_of_scope"}
 
 
 def _norm(s: str) -> str:
@@ -155,6 +155,9 @@ def router_node(state: dict) -> dict:
     elif out.task == "chitchat":
         update |= {"final_kind": "chitchat", "answer_text": replies.CHITCHAT, "reply_source": "template"}
         summary = "chitchat"
+    elif out.task == "about_assistant":
+        update |= {"final_kind": "chitchat", "answer_text": replies.HOW_IT_WORKS, "reply_source": "template"}
+        summary = "about the assistant: fixed explanation"
     elif out.task == "out_of_scope":
         update |= {"final_kind": "out_of_scope", "answer_text": replies.OUT_OF_SCOPE, "reply_source": "template"}
         summary = "out of scope"
