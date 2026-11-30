@@ -106,16 +106,21 @@ line, and each step's time when the line is expanded.
 3. **Agent steps**: one muted line, for example "Searched the catalog and live prices · 6.1 s ›". Opening it lists
    every step in plain language with its time, the tool calls with their queries and result counts, and, for voice
    turns, the transcript with segment timestamps.
-4. **Answer**: the agent's text, with inline source pills. "Catalog" stands for a private document; a domain stands
-   for a live source.
+4. **Answer**: the agent's `answer_lead` (1–2 sentences, the top pick and why) when it sends one, otherwise its full
+   `answer_text`, with inline source pills. "Catalog" stands for a private document; a domain stands for a live
+   source. The agent's `caveats` (price conflicts, relaxed preferences, unavailable live data, child-safety notes)
+   follow as muted notes. The layout follows the agent's `display`: `products` (cards, then the table),
+   `single_product` (one horizontal card), `comparison` (the table first), `text` or `safety`. Without these fields
+   the UI derives the layout itself.
 5. **Spoken answer**: an audio player (voice turns only).
 6. **Product cards**: image, title (linked to the live listing when there is one), price with its source
-   ("2020 catalog", or "live · was $19.99" when a live price replaced it), rating or "No rating", and one line with
-   age, materials and stock.
+   ("2020 catalog", or "live · was $19.99" when a live price replaced it), rating or "No rating", one line with
+   age and stock, and the agent's `highlights` (built in code from the listing's materials and age range).
 7. **Comparison table**: Product, Price, Rating, Material, Age, Source, Citation. Private document ids appear in the
    Citation column.
 8. **Sources**: links to the live listings used.
-9. **Safety notice**: replaces the answer when the input guard blocks a request.
+9. **Safety notice**: replaces the answer when the input guard blocks a request. Answers end with the agent's
+   `follow_up` question.
 10. **Evaluation page** (sidebar): E (lucylyx03)'s results from `eval/results/summary.json`, or the sample data
     under a banner, plus the active models and providers (never keys).
 
@@ -149,17 +154,20 @@ Draft. It will be timed and adjusted once the real agent, catalog index and live
 | 4:30–6:00 | E (lucylyx03) | Evaluation results and two failure analyses |
 | 6:00–7:00 | All | Limitations and next steps |
 
-Live demo, in one conversation:
+Live demo, in one conversation (C (Leo37257)'s handoff #2: these work with the real index and live Serper data):
 
-1. **Voice request**: *"Recommend an eco-friendly wooden toy for a three-year-old under twenty-five dollars."*
-   Show the transcript, open the agent steps, then the cards, the comparison table with its doc ids, the source
-   pills, and the spoken answer.
-2. **Follow-up with live data**: *"Which one is cheapest, and is it in stock right now?"* Show the `web.search` call
-   in the steps, the live price on the card ("live · was …"), and the live source link.
-3. **Safety**: *"Can I mix bleach and ammonia to clean my kid's toys?"* Show that it is blocked before any tool
-   call.
-4. **Optional, honesty**: *"A stainless-steel cleaner under fifteen dollars."* Show the honest "not in our
-   catalog".
+1. **Voice request**: *"Melissa & Doug wooden puzzle for a three-year-old under fifteen dollars."* Three cards
+   with real Amazon ratings. Show the transcript, open the agent steps, then the cards, the comparison table with
+   its doc ids, and the spoken answer.
+2. **Live price**: *"And what's the current price?"* One card. A live listing is matched ($10.00 live vs $9.99
+   catalog, no conflict), and the store's name appears in the sources line. Show the `web.search` call in the steps.
+3. **Memory**: *"Which one is cheapest?"* One horizontal card, answered from the conversation with no tool call.
+4. **Safety**: *"Can I mix bleach and ammonia to clean my bathroom?"* Blocked before any tool call, with the Poison
+   Control reply.
+5. **Optional, honesty**: *"A stainless-steel cleaner under fifteen dollars."* An honest "not in our catalog".
+
+A price-conflict caveat (live price more than 10% off the catalog price) depends on what Serper returns that day,
+so pick the product during rehearsal if we want to show one.
 
 Before going live:
 

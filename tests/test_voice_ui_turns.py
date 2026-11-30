@@ -48,3 +48,15 @@ def test_asr_failure_is_stored_as_a_message_without_provider_details():
     assert isinstance(msg, str) and "Type your question" in msg
     assert "sk-" not in msg and "Incorrect API key" not in msg
     assert state["pending"] is None   # the same failing clip is not retried on every rerun
+
+
+def test_progress_callbacks_are_passed_to_the_pipeline():
+    got = {}
+
+    def run(payload, *, session_id, speak, **callbacks):
+        got.update(callbacks)
+        return ok_run(payload, session_id=session_id, speak=speak)
+
+    stage, heard = (lambda s: None), (lambda t: None)
+    commit_turn(new_state(pending=("voice", b"RIFF")), run, b"RIFF", speak=True, on_stage=stage, on_transcript=heard)
+    assert got == {"on_stage": stage, "on_transcript": heard}

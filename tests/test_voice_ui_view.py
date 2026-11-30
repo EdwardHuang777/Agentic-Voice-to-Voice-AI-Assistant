@@ -71,8 +71,10 @@ def test_price_labels(changes, price_text, label):
 def test_rating_text_never_invents():
     assert view.card_views(rec_with(rating=None), {})[0].rating_text == "No rating"
     hit = ProductHit(**{**HITS[0], "rating": 4.6, "rating_count": 1234})
-    assert view.card_views(rec_with(rating=None), {hit.doc_id: hit})[0].rating_text == "★ 4.6 · 1,234 ratings"
-    assert view.card_views(rec_with(rating=4.6), {})[0].rating_text == "★ 4.6"
+    assert view.card_views(rec_with(rating=None, rating_count=None), {hit.doc_id: hit})[0].rating_text == \
+        "★ 4.6 · 1,234 Amazon ratings"
+    assert view.card_views(rec_with(rating=4.6, rating_count=None), {})[0].rating_text == "★ 4.6 Amazon rating"
+    assert view.card_views(rec_with(rating=4.6, rating_count=87), {})[0].rating_text == "★ 4.6 · 87 Amazon ratings"
 
 
 @pytest.mark.parametrize("raw, want", [
@@ -88,11 +90,11 @@ def test_image_url_takes_first_of_joined_urls_and_drops_non_http(raw, want):
 
 def test_chips_and_unit_price():
     card = view.card_views(rec_with(materials=["wood"], age_range="3 years and up", availability="in_stock",
-                                    price_per_piece=1.99, price_per_oz=None), {})[0]
+                                    price_per_piece=1.99, price_per_oz=None, highlights=[]), {})[0]
     assert card.chips == ["wood", "3 years and up", "In stock"] and card.unit_price_text == "$1.99 / piece"
     card = view.card_views(rec_with(materials=[], age_range=None, availability=None,
                                     price_per_piece=None, price_per_oz=None), {})[0]
-    assert card.chips == ["Stock unknown"] and card.unit_price_text is None
+    assert card.chips == [] and card.unit_price_text is None   # unknown stock shows nothing
     card = view.card_views(rec_with(price_per_oz=0.5, price_per_piece=2.0, availability="limited"), {})[0]
     assert card.unit_price_text == "$0.50 / oz · $2.00 / piece" and card.chips[-1] == "Limited stock"
 
@@ -102,6 +104,16 @@ def test_answer_markdown_turns_citations_into_source_pills():
     assert view.answer_markdown("Pick [amz-e757234fce03] now [W1].", r.citations) == \
         "Pick :gray-badge[Catalog] now :blue-badge[shop.example.com]."
     assert view.answer_markdown("Unknown [W9].", r.citations) == "Unknown :blue-badge[W9]."
+
+
+def test_web_sources_show_the_store_not_the_shopping_domain():
+    from voice_commerce.schemas import Citation
+    cites = [Citation(cite_id="W2", kind="web", url="https://www.google.com/shopping/product/123",
+                      title="Melissa & Doug Safari Wooden Chunky Puzzle · eBay - courage1037")]
+    assert view.answer_markdown("Live now [W2].", cites) == "Live now :blue-badge[eBay - courage1037]."
+    assert view.store_name(cites[0]) == "eBay - courage1037"
+    r = RESULT.model_copy(update={"citations": cites})
+    assert view.source_rows(r, {})[0]["domain"] == "eBay - courage1037"
 
 
 def test_table_rows_and_source_rows_match_recommendations_and_citations():
@@ -123,12 +135,50 @@ def test_table_rows_and_source_rows_match_recommendations_and_citations():
 def test_rating_count_only_shown_next_to_its_own_rating():
     hit = ProductHit(**{**HITS[0], "rating": 2.1, "rating_count": 10})
     idx = {hit.doc_id: hit}
-    assert view.card_views(rec_with(rating=4.0), idx)[0].rating_text == "★ 4.0"
-    assert view.card_views(rec_with(rating=None), idx)[0].rating_text == "★ 2.1 · 10 ratings"
-    assert view.card_views(rec_with(rating=2.1), idx)[0].rating_text == "★ 2.1 · 10 ratings"
+    assert view.card_views(rec_with(rating=4.0, rating_count=None), idx)[0].rating_text == "★ 4.0 Amazon rating"
+    assert view.card_views(rec_with(rating=None, rating_count=None), idx)[0].rating_text == "★ 2.1 · 10 Amazon ratings"
+    assert view.card_views(rec_with(rating=2.1, rating_count=None), idx)[0].rating_text == "★ 2.1 · 10 Amazon ratings"
 
 
 def test_dollar_signs_are_escaped_so_markdown_does_not_render_math():
     assert view.md_text("between $12 and $25") == "between \\$12 and \\$25"
     assert view.answer_markdown("Now $22.99 [W1], was $19.99 [amz-e757234fce03].", RESULT.citations) == \
         "Now \\$22.99 :blue-badge[shop.example.com], was \\$19.99 :gray-badge[Catalog]."
+
+
+# ── presentation fields from the agent (display, answer_lead, caveats, follow_up, highlights) ──
+
+def test_display_comes_from_the_agent_when_set():
+    assert view.display_of(RESULT.model_copy(update={"display": "single_product"})) == "single_product"
+    assert view.display_of(RESULT.model_copy(update={"display": "comparison"})) == "comparison"
+
+
+def test_display_falls_back_when_the_agent_did_not_set_it():
+    assert view.display_of(RESULT.model_copy(update={"display": None})) == "products"
+    assert view.display_of(RESULT.model_copy(update={"display": None, "recommendations": []})) == "text"
+    blocked = RESULT.model_copy(deep=True, update={"display": None})
+    blocked.safety = [SafetyDecision(stage="input", action="block", category="chemical_mixing")]
+    assert view.display_of(blocked) == "safety"
+
+
+def test_product_layouts_without_products_become_text():
+    assert view.display_of(RESULT.model_copy(update={"display": "products", "recommendations": []})) == "text"
+
+
+def test_lead_is_the_answer_lead_and_falls_back_to_answer_text():
+    assert view.lead_markdown(RESULT).startswith("My top pick is the **Crayola")
+    assert ":gray-badge[Catalog]" in view.lead_markdown(RESULT)
+    no_lead = RESULT.model_copy(update={"answer_lead": ""})
+    assert view.lead_markdown(no_lead) == view.answer_markdown(RESULT.answer_text, RESULT.citations)
+
+
+def test_card_carries_at_most_two_highlights():
+    card = view.card_views(rec_with(highlights=["Sustainable wood", "Non-toxic", "extra"]), {})[0]
+    assert card.highlights == ["Sustainable wood", "Non-toxic"]
+
+
+def test_meta_line_leaves_materials_to_the_highlights_when_there_are_some():
+    rec = dict(materials=["wood", "sustainable wood"], age_range="3 years and up", availability="in_stock")
+    assert view.card_views(rec_with(**rec, highlights=["Sustainable wood"]), {})[0].chips == ["3 years and up", "In stock"]
+    assert view.card_views(rec_with(**rec, highlights=[]), {})[0].chips == ["wood", "sustainable wood", "3 years and up",
+                                                                              "In stock"]

@@ -13,7 +13,7 @@ CARD = CardView(
     conflict_note="Live price $22.99 is 15.0% above the 2020 catalog price $19.99.",
     rating_text="★ 4.6 · 1,234 ratings", chips=["wood", "3 years and up", "In stock"],
     unit_price_text="$2.30 / piece", why="Wooden and nontoxic, for ages 3 and up.",
-    citations=["amz-e757234fce03", "W1"], live_url="https://shop.example.com/p/crayola")
+    citations=["amz-e757234fce03", "W1"], live_url="https://shop.example.com/p/crayola", highlights=[])
 
 
 def test_card_shows_what_a_shopper_needs():
@@ -111,3 +111,32 @@ def test_steps_line_escapes_html_in_summaries():
                     trace=[TraceEvent(node="router", latency_ms=410, summary='brand <iframe src="x"></iframe>')])
     html = steps_html(VoiceTurn(transcript=Transcript(text="t", backend="typed"), result=r))
     assert "<iframe" not in html and "&lt;iframe" in html
+
+
+def test_card_shows_escaped_highlights():
+    html = cards.product_card_html(replace(CARD, highlights=["Sustainable wood", "<b>Non-toxic</b>"]))
+    assert 'class="vc-hl"' in html and "Sustainable wood" in html
+    assert "&lt;b&gt;Non-toxic&lt;/b&gt;" in html and "<b>" not in html
+    assert 'class="vc-hl"' not in cards.product_card_html(replace(CARD, highlights=[]))
+
+
+def test_single_product_card_is_horizontal_and_escaped():
+    html = cards.single_card_html(replace(CARD, title="Bears <Stacker>"))
+    assert html.startswith('<div class="vc-hcard">') and "Bears &lt;Stacker&gt;" in html and "$22.99" in html
+
+
+def test_caveats_and_follow_up_are_escaped():
+    html = cards.caveats_html(["Live price is $22.99 <b>15%</b> above"])
+    assert 'class="vc-caveat"' in html and "&lt;b&gt;15%&lt;/b&gt;" in html
+    assert cards.caveats_html([]) == ""
+    assert cards.follow_up_html("Want the <cheapest>?") == '<div class="vc-follow">Want the &lt;cheapest&gt;?</div>'
+
+
+def test_progress_line_names_the_running_stage():
+    html = cards.progress_html("agent")
+    assert 'class="vc-progress"' in html and "Searching and writing the answer" in html
+    assert "Transcribing" in cards.progress_html("asr") and "spoken answer" in cards.progress_html("tts")
+
+
+def test_progress_line_for_an_unknown_stage_still_says_working():
+    assert "Working" in cards.progress_html("something-new")

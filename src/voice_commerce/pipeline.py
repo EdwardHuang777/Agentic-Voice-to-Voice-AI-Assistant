@@ -3,10 +3,11 @@
 Used by the Streamlit app and by E (lucylyx03)'s voice evaluation (the only programmatic consumer). Works headless.
 Record -> Transcribe -> Process -> Synthesize -> Play  (INSTRUCTION.md "Implementation Guidance")
 
-    run_voice_turn(audio, session_id="default", speak=True, *, on_stage=None) -> VoiceTurn
+    run_voice_turn(audio, session_id="default", speak=True, *, on_stage=None, on_transcript=None) -> VoiceTurn
         audio: path or bytes (WAV/MP3/M4A/WebM/OGG/FLAC)
         on_stage: optional callback, called with "asr", "agent", "tts" right before each stage that runs
-                  (the app uses it for its progress box; scripts can ignore it)
+        on_transcript: optional callback, called with the Transcript as soon as ASR returns usable text, before
+                       the agent runs (the app shows it while the agent works; scripts can ignore both)
 
 App-only helper (not part of D (T0MYYY)'s interface; E (lucylyx03) does not use it):
     run_text_turn(text, session_id="default", speak=True, *, on_stage=None) -> VoiceTurn   # typed input
@@ -40,6 +41,7 @@ MIN_SPEECH_S = 0.3
 SILENCE_PEAK = 0.01  # peak below 1% of full scale (about -40 dBFS) counts as silence
 REPEAT_TEXT = "Sorry, I didn't catch that. Could you say it again?"
 StageCallback = Callable[[str], None] | None
+TranscriptCallback = Callable[[Transcript], None] | None
 
 
 def _audio_bytes(audio: str | Path | bytes) -> bytes:
@@ -111,7 +113,7 @@ def run_text_turn(text: str, session_id: str = "default", speak: bool = True, *,
 
 
 def run_voice_turn(audio: str | Path | bytes, session_id: str = "default", speak: bool = True, *,
-                   on_stage: StageCallback = None) -> VoiceTurn:
+                   on_stage: StageCallback = None, on_transcript: TranscriptCallback = None) -> VoiceTurn:
     data = _audio_bytes(audio)
     reason = _unusable_reason(data)
     if reason:
@@ -126,4 +128,6 @@ def run_voice_turn(audio: str | Path | bytes, session_id: str = "default", speak
         transcript.text = ""
         transcript.latency_ms = transcript.latency_ms or asr_ms
         return _repeat_turn(transcript, session_id, "blank transcript", speak, on_stage)
+    if on_transcript:
+        on_transcript(transcript)
     return _agent_turn(transcript, session_id, speak, asr_ms, on_stage)

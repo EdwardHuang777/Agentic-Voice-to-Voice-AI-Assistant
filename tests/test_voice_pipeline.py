@@ -126,3 +126,16 @@ def test_on_stage_on_unusable_audio_only_reports_tts():
     seen = []
     pipeline.run_voice_turn(b"", session_id="t5", on_stage=seen.append)
     assert seen == ["tts"]
+
+
+def test_on_transcript_gets_the_transcript_before_the_agent_runs():
+    events = []
+    turn = pipeline.run_voice_turn(SPEECH, session_id="t6", on_stage=events.append,
+                                   on_transcript=lambda t: events.append(("transcript", t.text)))
+    assert events == ["asr", ("transcript", turn.transcript.text), "agent", "tts"]
+
+
+def test_on_transcript_is_not_called_for_unusable_audio():
+    seen = []
+    pipeline.run_voice_turn(b"", session_id="t7", on_transcript=seen.append)
+    assert seen == []

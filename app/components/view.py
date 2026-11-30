@@ -6,7 +6,7 @@ by doc_id). Missing data is shown as missing ("Price unavailable", "No rating"),
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 from urllib.parse import urlparse
 
@@ -32,6 +32,7 @@ class CardView:
     why: str
     citations: list[str]
     live_url: str | None
+    highlights: list[str] = field(default_factory=list)
 
 
 def evidence_index(results: list[AgentResult]) -> dict[str, ProductHit]:
@@ -54,6 +55,23 @@ def blocking_decision(result: AgentResult) -> SafetyDecision | None:
     return next((d for d in result.safety if d.stage == "input" and d.action == "block"), None)
 
 
+Display = Literal["products", "single_product", "comparison", "text", "safety"]
+
+
+def display_of(result: AgentResult) -> Display:
+    """The layout the agent chose (`display`), or one derived like before when it didn't set one."""
+    if blocking_decision(result) or result.display == "safety":
+        return "safety"
+    if not result.recommendations:
+        return "text"
+    return result.display or "products"
+
+
+def lead_markdown(result: AgentResult) -> str:
+    """`answer_lead` when the agent wrote one (the cards carry the details), else the full `answer_text`."""
+    return answer_markdown(result.answer_lead or result.answer_text, result.citations)
+
+
 def turn_kind(result: AgentResult) -> Literal["cards", "blocked", "text"]:
     if blocking_decision(result):
         return "blocked"
@@ -73,11 +91,15 @@ def _price_label(rec: Recommendation) -> str:
 
 
 def _rating_text(rec: Recommendation, hit: ProductHit | None) -> str:
+    """Ratings come from Amazon Reviews 2023 (prices are 2020), so they are labelled as Amazon ratings."""
     rating = rec.rating if rec.rating is not None else (hit.rating if hit else None)
     if rating is None:
         return "No rating"
-    count = hit.rating_count if hit and hit.rating == rating else None   # never pair a count with another score
-    return f"★ {rating:.1f} · {count:,} ratings" if count else f"★ {rating:.1f}"
+    if rec.rating is not None and rec.rating_count:
+        count = rec.rating_count
+    else:   # never pair a count with another score
+        count = hit.rating_count if hit and hit.rating == rating else None
+    return f"★ {rating:.1f} · {count:,} Amazon ratings" if count else f"★ {rating:.1f} Amazon rating"
 
 
 def _image_url(hit: ProductHit | None) -> str | None:
@@ -97,26 +119,36 @@ def _unit_price(rec: Recommendation) -> str | None:
 
 
 def _availability(rec: Recommendation) -> str:
-    return _AVAILABILITY.get(rec.availability or "", "Stock unknown")
+    """Shopping listings rarely state stock, so unknown stock shows nothing."""
+    return _AVAILABILITY.get(rec.availability or "", "")
 
 
 def card_views(result: AgentResult, index: dict[str, ProductHit]) -> list[CardView]:
     cards = []
     for rec in sorted(result.recommendations, key=lambda r: r.rank):
         hit = index.get(rec.doc_id)
-        chips = [*rec.materials[:2], *([rec.age_range] if rec.age_range else []), _availability(rec)]
+        materials = [] if rec.highlights else rec.materials[:2]   # the highlights already say what it is made of
+        chips = [*materials, *([rec.age_range] if rec.age_range else []), *([_availability(rec)] if _availability(rec) else [])]
         cards.append(CardView(
             rank=rec.rank, doc_id=rec.doc_id, title=rec.title, brand=rec.brand, image_url=_image_url(hit),
             price_text=_money(rec.price) if rec.price is not None else "Price unavailable",
             price_label=_price_label(rec), conflict_note=rec.conflict_note, rating_text=_rating_text(rec, hit),
             chips=chips, unit_price_text=_unit_price(rec), why=rec.why, citations=list(rec.citations),
-            live_url=rec.live_url))
+            live_url=rec.live_url, highlights=list(rec.highlights[:2])))
     return cards
 
 
 def md_text(text: str) -> str:
     """Escape `$` so Streamlit markdown shows prices instead of rendering `$12 ... $25` as math."""
     return text.replace("$", "\\$")
+
+
+def store_name(c: Citation) -> str:
+    """The store behind a live source. Shopping URLs are all google.com, so the agent puts the store at the end of
+    the title ("… · eBay - courage1037"); fall back to the URL's domain, then the cite id."""
+    if " · " in c.title:
+        return c.title.rsplit(" · ", 1)[1].strip()
+    return urlparse(c.url).netloc if c.url else c.cite_id
 
 
 def answer_markdown(answer_text: str, citations: list[Citation]) -> str:
@@ -129,8 +161,7 @@ def answer_markdown(answer_text: str, citations: list[Citation]) -> str:
         if token.startswith("amz-"):
             return ":gray-badge[Catalog]"
         c = by_id.get(token)
-        domain = urlparse(c.url).netloc if c and c.url else ""
-        return f":blue-badge[{domain or token}]"
+        return f":blue-badge[{store_name(c) if c else token}]"
     return _CITATION.sub(pill, md_text(answer_text))
 
 
@@ -163,7 +194,7 @@ def source_rows(result: AgentResult, index: dict[str, ProductHit]) -> list[dict]
         hit = index.get(c.doc_id or c.cite_id) if c.kind == "private" else None
         rows.append({
             "cite_id": c.cite_id, "kind": c.kind, "title": c.title, "url": c.url,
-            "domain": urlparse(c.url).netloc if c.url else "",
+            "domain": store_name(c) if c.kind == "web" else "",
             "snippet": (hit.features_snippet if hit else "") if c.kind == "private" else _web_snippet(result, c.url),
         })
     return rows

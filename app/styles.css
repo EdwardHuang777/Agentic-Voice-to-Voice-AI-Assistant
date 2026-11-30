@@ -66,6 +66,26 @@
 .vc-rating { font-size: 13px; color: var(--vc-text-2); }
 .vc-meta { font-size: 12.5px; color: var(--vc-muted); }
 
+.vc-hl { margin: 4px 0 0 !important; padding: 0 !important; list-style: none; font-size: 12.5px; color: var(--vc-text-2); }
+.vc-hl li { position: relative; margin-left: 0 !important; padding-left: 12px; line-height: 1.4; margin-top: 2px; }
+.vc-hl li::before { content: "•"; position: absolute; left: 1px; color: var(--vc-faint); }
+.vc-hcard { display: flex; gap: 14px; align-items: center; max-width: 540px; margin: 8px 0 12px; padding: 10px;
+  background: var(--vc-card); border: 1px solid var(--vc-border); border-radius: 14px; }
+.vc-hcard img { width: 112px; height: 112px; flex: none; object-fit: contain; background: var(--vc-img);
+  border-radius: 10px; padding: 6px; }
+.vc-hcard .vc-body { padding: 0; }
+
+/* ── caveats and follow-up ── */
+.vc-caveat { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--vc-text-2);
+  background: var(--vc-pill); border-radius: 12px; padding: 8px 12px; margin: 2px 0 8px; }
+.vc-progress { margin: 0 0 6px; font-size: 14px; color: var(--vc-muted);
+  background: linear-gradient(90deg, var(--vc-muted) 0%, var(--vc-text) 50%, var(--vc-muted) 100%);
+  background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  animation: vc-shimmer 1.6s linear infinite; }
+@keyframes vc-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .vc-progress { animation: none; -webkit-text-fill-color: currentColor; } }
+.vc-follow { font-size: 15px; color: var(--vc-text); margin: 6px 0 2px; }
+
 /* ── comparison table (ChatGPT-style: no grid, thin row rules) ── */
 .vc-table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 4px 0 10px; }
 .vc-table th { text-align: left; font-weight: 600; color: var(--vc-text); padding: 8px 10px 8px 0; border-bottom: 1px solid var(--vc-rule-strong); }

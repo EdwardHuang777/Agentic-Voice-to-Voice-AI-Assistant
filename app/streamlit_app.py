@@ -51,24 +51,38 @@ def render_turn(turn: VoiceTurn, index: dict, newest: bool) -> None:
         st.markdown(view.md_text(t.text) if t.text else "_(no speech detected)_")
     with st.chat_message("assistant"):
         st.html(steps_html(turn))
-        kind = view.turn_kind(r)
-        if kind == "blocked":
+        layout = view.display_of(r)       # chosen by the agent; derived like before when it didn't set one
+        if layout == "safety":
             st.html(cards.safety_notice_html(view.blocking_decision(r), r.answer_text))
-        else:
+        elif layout == "text":
             st.markdown(view.answer_markdown(r.answer_text, r.citations))
+        else:
+            st.markdown(view.lead_markdown(r))
+            if r.caveats:
+                st.html(cards.caveats_html(r.caveats))
+            card_list = view.card_views(r, index)
+            table = cards.comparison_table_html(view.table_rows(r, index)) if len(card_list) > 1 else ""
+            if layout == "single_product":
+                st.html(cards.single_card_html(card_list[0]))
+            elif layout == "comparison":
+                st.html(table)
+                st.html(cards.card_row_html(card_list))
+            else:
+                st.html(cards.card_row_html(card_list))
+                if table:
+                    st.html(table)
+            sources = view.source_rows(r, index)
+            if table:
+                sources = [s for s in sources if s["kind"] == "web"]   # private doc ids are in the table already
+            if sources:
+                st.html(cards.sources_html(sources))
         if turn.speech:
             autoplay = newest and state.autoplayed_run_id != r.run_id
             st.audio(turn.speech.path, autoplay=autoplay)
             if autoplay:
                 state.autoplayed_run_id = r.run_id
-        if kind == "cards":
-            st.html(cards.card_row_html(view.card_views(r, index)))
-            sources = view.source_rows(r, index)
-            if len(r.recommendations) > 1:
-                st.html(cards.comparison_table_html(view.table_rows(r, index)))
-                sources = [s for s in sources if s["kind"] == "web"]   # private doc ids are in the table already
-            if sources:
-                st.html(cards.sources_html(sources))
+        if r.follow_up and r.answer_lead and layout not in ("safety", "text"):
+            st.html(cards.follow_up_html(r.follow_up))
 
 
 # ── pages ──────────────────────────────────────────────────────────────────────────────────────
@@ -98,13 +112,19 @@ def assistant_page() -> None:
     if state.pending:
         kind, payload = state.pending
         with st.chat_message("user"):
-            st.markdown("🎙 Voice message" if kind == "voice" else view.md_text(payload))
+            heard = st.empty()
+            heard.markdown("🎙 Voice message" if kind == "voice" else view.md_text(payload))
         with st.chat_message("assistant"):
-            # Voice in, voice out; typed in, text out (as in ChatGPT). No Streamlit call between the pipeline
-            # returning and the turn being stored (see turns.py).
-            with st.spinner("Thinking…"):
-                commit_turn(state, run_voice_turn if kind == "voice" else run_text_turn, payload,
-                            speak=kind == "voice")
+            status = st.empty()
+            # The transcript replaces "Voice message" as soon as ASR returns, and the line below names the stage
+            # that is running. Voice in, voice out; typed in, text out (as in ChatGPT). No Streamlit call between
+            # the pipeline returning and the turn being stored (see turns.py).
+            callbacks = {"on_stage": lambda stage: status.html(cards.progress_html(stage))}
+            if kind == "voice":
+                callbacks["on_transcript"] = lambda t: heard.markdown(view.md_text(t.text))
+            status.html(cards.progress_html("asr" if kind == "voice" else "agent"))
+            commit_turn(state, run_voice_turn if kind == "voice" else run_text_turn, payload,
+                        speak=kind == "voice", **callbacks)
         st.rerun()
 
 
