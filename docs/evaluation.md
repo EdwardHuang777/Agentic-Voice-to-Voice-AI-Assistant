@@ -191,7 +191,7 @@ Net: 42 → 43, but the failing set moved, which is the agent's run-to-run varia
 
 ### Scenario suite, v5 (PR #22 merged locally on top of `dbbda47`: comparing two kinds of product is a search)
 
-**45/46** (`scenarios_v5.*`). This is a result for C's unmerged branch `c/compare-kinds`, not for `main`; the header of the file shows the E commit, not C's. `cmp-001` passes. Only `cons-004` fails (unchanged since v3).
+**45/46** (`scenarios_v5.*`). This is a result for C's unmerged branch `c/compare-kinds`, not for `main`; the file header shows `5a14427`, a local merge commit (`main` + PR #22) that was never pushed. `cmp-001` passes. Only `cons-004` fails (unchanged since v3).
 `cmp-001`, `cmp-002`, `cmp-003` and `cons-006` were then run four more times each: all passed every time (16/16). The change is a router prompt edit with no code guarantee, so the repeats matter more than the single full run.
 Not checked: Haiku, and a case that mixes unrelated types ("a puzzle and a book"), which C says should still ask. No `summary_v5.json` is built, because it would record the wrong agent commit; build it from `main` after PR #22 is merged.
 
