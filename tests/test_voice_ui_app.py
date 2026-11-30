@@ -102,7 +102,9 @@ def test_config_panel_never_shows_keys(fixture_agent, monkeypatch):
 
 def test_evaluation_page_shows_sample_banner():
     at = AppTest.from_string(
-        "from app.components.eval_tab import render_eval_tab\nrender_eval_tab()", default_timeout=30)
+        "import tempfile\nfrom pathlib import Path\nfrom app.components.eval_tab import render_eval_tab\n"
+        "render_eval_tab(results_dir=Path(tempfile.mkdtemp()))",  # an empty results dir, so a published summary.json does not break this
+        default_timeout=30)
     at.run()
     assert not at.exception and any("Sample data" in str(i.value) for i in at.info)
 
