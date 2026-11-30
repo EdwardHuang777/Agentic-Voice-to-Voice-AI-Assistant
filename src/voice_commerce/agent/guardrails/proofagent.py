@@ -16,6 +16,7 @@ reason never contains the key. TOOLS_MOCK=1 allows everything (offline tests).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import threading
 from dataclasses import dataclass
@@ -73,7 +74,12 @@ class _LoopThread:
         threading.Thread(target=self.loop.run_forever, daemon=True, name="proofagent-loop").start()
 
     def run(self, coro, timeout: float):
-        return asyncio.run_coroutine_threadsafe(coro, self.loop).result(timeout)
+        fut = asyncio.run_coroutine_threadsafe(coro, self.loop)
+        try:
+            return fut.result(timeout)
+        except BaseException:
+            fut.cancel()                  # a stalled call must not keep the connect lock for the next check
+            raise
 
 
 class ProofAgentClient:
@@ -99,22 +105,34 @@ class ProofAgentClient:
         from mcp.client.streamable_http import streamablehttp_client
 
         stack = AsyncExitStack()
-        read, write, _ = await stack.enter_async_context(streamablehttp_client(
-            settings.proofagent_mcp_url, headers={"Authorization": f"Bearer {settings.proofagent_api_key}"}))
-        session = await stack.enter_async_context(ClientSession(read, write))
-        await session.initialize()
+        try:
+            read, write, _ = await stack.enter_async_context(streamablehttp_client(
+                settings.proofagent_mcp_url, headers={"Authorization": f"Bearer {settings.proofagent_api_key}"}))
+            session = await stack.enter_async_context(ClientSession(read, write))
+            await session.initialize()
+        except BaseException:
+            with contextlib.suppress(BaseException):
+                await stack.aclose()
+            raise
         self._stack, self._session = stack, session
+
+    async def _reset(self) -> None:
+        """Forget a broken session and close its connection; the next check reconnects."""
+        stack, self._stack, self._session = self._stack, None, None
+        if stack is not None:
+            with contextlib.suppress(BaseException):
+                await stack.aclose()
 
     async def _call(self, tool: str, text: str) -> dict:
         if self._open_lock is None:
             self._open_lock = asyncio.Lock()
         async with self._open_lock:
             if self._session is None:
-                await self._open()
+                await asyncio.wait_for(self._open(), TIMEOUT_S)
         try:
-            res = await self._session.call_tool(tool, {"text": text})
-        except Exception:
-            self._session = None          # reconnect next time
+            res = await asyncio.wait_for(self._session.call_tool(tool, {"text": text}), TIMEOUT_S)
+        except BaseException:
+            await self._reset()
             raise
         if res.structuredContent:
             return res.structuredContent

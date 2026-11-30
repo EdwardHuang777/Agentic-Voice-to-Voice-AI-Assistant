@@ -155,8 +155,11 @@ def fallback_answer(ev: Evidence, r: RouterOutput) -> AnswerOutput:
 
 
 def _no_evidence_answer(ev: Evidence, r: RouterOutput) -> AnswerOutput:
-    carried = not any(n.reason == "low_relevance" for n in ev.not_found)
-    lead = replies.no_match(r.needs) if carried else replies.NOT_CARRIED
+    reasons = {n.reason for n in ev.not_found}
+    if "tool_failed" in reasons:
+        lead = replies.CATALOG_UNAVAILABLE   # an outage is not "we don't carry it"
+    else:
+        lead = replies.NOT_CARRIED if "low_relevance" in reasons else replies.no_match(r.needs)
     return AnswerOutput(outcome="none_fit", lead=lead, spoken=lead)
 
 

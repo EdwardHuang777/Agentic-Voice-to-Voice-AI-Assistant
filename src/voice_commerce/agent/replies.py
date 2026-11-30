@@ -12,6 +12,8 @@ CHITCHAT = ("Hi! I can help you find and compare toys and baby products in our c
 OUT_OF_SCOPE = ("That isn't something our catalog covers. We carry kids' toys and baby products, mostly from a 2020 "
                 "snapshot. I can help you find one of those, and I won't guess at things we don't carry.")
 APOLOGY = "Sorry, something went wrong on my side. Please try again."
+WITHHELD = "[message withheld]"   # stored instead of the message when the turn ends before PII masking finished
+CATALOG_UNAVAILABLE = "I couldn't search the catalog right now. Please try again in a moment."
 GUARD_UNAVAILABLE = "The safety check isn't available right now, so I can't answer. Please try again in a moment."
 SAFE_REPLY = "Sorry, I can't help with that. I can help you find and compare toys and baby products in our catalog."
 

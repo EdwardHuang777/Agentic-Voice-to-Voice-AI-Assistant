@@ -5,7 +5,8 @@ user-facing output. Never the planner's rationale, the reconcile reasons or an e
 
 1. Must-satisfy needs, strictly (code for structured fields): price, age, rating, brand, material, product type are
    compared with the product's fields; `not_met` or `unknown` removes the pick. "Other" must needs (e.g. "no
-   batteries") are judged by the LLM; `not_met` or `unknown` removes the pick too. Every pick removed -> none fit,
+   batteries"), and a product type the category and title do not show, are judged by the LLM; `not_met` or
+   `unknown` removes the pick too. The quote stands in for an empty value only for a brand. Every pick removed -> none fit,
    and the lead says which requirement could not be confirmed.
 2. Two independent structured LLM checks in parallel (prompts/critic.md): problems, each quoting the answer exactly,
    with a type and, for contradictions and wrong numbers, the evidence field and its value; plus a status per
@@ -24,11 +25,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 from voice_commerce.agent import replies
 from voice_commerce.agent.nodes._common import add_prompts, system_prompt, trace
-from voice_commerce.agent.nodes.answerer import short_title
+from voice_commerce.agent.nodes.answerer import build_recommendations, short_title
 from voice_commerce.llm import provider
 from voice_commerce.logging_utils import get_logger
 from voice_commerce.schemas import (
     AnswerOutput,
+    AnswerPick,
     CriticOutput,
     CriticProblem,
     CriticReport,
@@ -51,13 +53,15 @@ def _norm(s: str | None) -> str:
 
 
 def check_must_needs(rec: Recommendation, hit: ProductHit, needs: list[Need]) -> dict[str, str]:
-    """need id -> met / not_met / unknown, for the must needs code can check against structured product fields."""
+    """need id -> met / not_met / unknown / defer, for the must needs code can check against structured product fields.
+    `defer`: a product type the category and title do not show; the critic's LLM checks decide it."""
     out: dict[str, str] = {}
     for n in needs:
         if n.strength != "must" or n.dimension not in STRUCTURED:
             continue
         status = "unknown"
-        n = n if n.value else n.model_copy(update={"value": n.quote})   # the router left value empty: use the user's words
+        if n.dimension == "brand" and not n.value:
+            n = n.model_copy(update={"value": n.quote})   # a brand is the user's own words; other quotes are not values
         if n.dimension == "price" and n.number is not None and n.relation in ("at_most", "at_least"):
             if rec.price is not None:
                 status = "met" if (rec.price <= n.number + 1e-9 if n.relation == "at_most" else rec.price >= n.number - 1e-9) else "not_met"
@@ -77,9 +81,10 @@ def check_must_needs(rec: Recommendation, hit: ProductHit, needs: list[Need]) ->
             if hit.materials:
                 has = any(_norm(n.value) in _norm(m) or _norm(m) in _norm(n.value) for m in hit.materials)
                 status = ("met" if has else "not_met") if n.relation != "must_not_have" else ("not_met" if has else "met")
-        elif n.dimension == "product_type" and n.value and hit.category:
-            cat = _norm(hit.category)
-            status = "met" if all(w in cat for w in _norm(n.value).split()) else "not_met"
+        elif n.dimension == "product_type":
+            words = set(_norm(f"{hit.category or ''} {hit.title or ''}").split())
+            want = _norm(n.value).split()
+            status = "met" if want and all(w in words or w.rstrip("s") in words or f"{w}s" in words for w in want) else "defer"
         out[n.id] = status
     return out
 
@@ -207,22 +212,29 @@ def choking_note(r: RouterOutput, hits: list[ProductHit]) -> str | None:
     return None
 
 
-def _superlative_pick(r: RouterOutput, recs: list[Recommendation], hits: dict[str, ProductHit]) -> tuple[str, str] | None:
-    """For "which one is cheapest / best rated?" about shown products: (need id, doc_id of the right answer), from the
-    structured price shown or rating. None when the question is not such a comparison."""
-    if r.task != "compare_products" or r.relation_to_previous != "about_shown_products" or not recs:
+def _superlative_pick(r: RouterOutput, recs: list[Recommendation], ev: Evidence) -> Recommendation | None:
+    """For "which one is cheapest / best rated?" about shown products: the card of the right answer, compared over
+    every referenced product in the evidence (price as a card would show it, live when matched). None when the
+    question is not such a comparison or no value is known."""
+    if r.relation_to_previous != "about_shown_products" or not recs:
         return None
     n = next((x for x in r.needs if x.relation in ("lower_is_better", "higher_is_better") and x.dimension in ("price", "rating")), None)
     if n is None:
         return None
-    values = {x.doc_id: (x.price if n.dimension == "price" else hits[x.doc_id].rating) for x in recs}
+    pool = [p.doc_id for p in ev.products if p.found_for == "referenced" or p.doc_id in r.referenced_products]
+    cards = {x.doc_id: x for x in recs}
+    for d in pool:
+        if d not in cards:
+            cards.update({c.doc_id: c for c in build_recommendations(AnswerOutput(outcome="answer_question", picks=[AnswerPick(product=d)]), ev, bool(ev.live))})
+    values = {d: (c.price if n.dimension == "price" else c.rating) for d, c in cards.items()}
     known = {d: v for d, v in values.items() if v is not None}
     if not known:
         return None
-    pick = (min if n.relation == "lower_is_better" else max)(known, key=known.get)
-    if values.get(recs[0].doc_id) == known[pick]:
-        pick = recs[0].doc_id            # a tie with the answer's own top pick is fine
-    return n.id, pick
+    best = (min if n.relation == "lower_is_better" else max)(known.values())
+    if values.get(recs[0].doc_id) == best:
+        return recs[0]                   # the answer's own top pick is (one of) the winners
+    winner = next(d for d, v in known.items() if v == best)
+    return cards[winner].model_copy(update={"rank": 1, "why": ""})
 
 
 def legacy_critic(verdict: str, out: CriticOutput, violations: list[str]) -> CriticReport:
@@ -263,9 +275,12 @@ def critic_node(state: dict) -> dict:
                 "trace": trace(state, "critic", t0, "pass (no recommendations to check)")}
 
     removed: dict[str, list[str]] = {}
+    deferred: set[tuple[str, str]] = set()   # (product, need): a product type code could not see; the LLM checks decide
     for rec in recs:
         for nid, st in check_must_needs(rec, hits[rec.doc_id], r.needs).items():
-            if st != "met":
+            if st == "defer":
+                deferred.add((rec.doc_id, nid))
+            elif st != "met":
                 removed.setdefault(rec.doc_id, []).append(nid)
                 notes.append(f"{rec.doc_id}: must need {nid} is {st}")
     ids: list[str] = []
@@ -283,7 +298,7 @@ def critic_node(state: dict) -> dict:
     checked = {(c.product, c.need): c.status for c in out.needs_check}
     for rec in recs:
         for n in r.needs:
-            if n.strength == "must" and n.dimension not in STRUCTURED:
+            if n.strength == "must" and (n.dimension not in STRUCTURED or (rec.doc_id, n.id) in deferred):
                 st = checked.get((rec.doc_id, n.id), "unknown")
                 if st != "met":
                     removed.setdefault(rec.doc_id, []).append(n.id)
@@ -298,15 +313,13 @@ def critic_node(state: dict) -> dict:
         notes.append("question about shown products: unmet must needs reported as caveats, not removed")
         removed = {}
     kept = [x for x in recs if x.doc_id not in removed]
-    extra_feedback: list[dict] = []
-    best = _superlative_pick(r, kept, hits)
+    best = _superlative_pick(r, kept, ev)
+    replaced = False
     if best:
-        need_id, best_id = best
-        if kept[0].doc_id == best_id:
-            kept = kept[:1]                  # "which one is cheapest?" has one answer
-        else:
-            extra_feedback.append({"type": "wrong_top_pick", "product": best_id, "need": need_id})
-            notes.append(f"top pick is not the {need_id} winner {best_id}")
+        if best.doc_id != kept[0].doc_id:   # wrong winner: the right card replaces it, the text becomes neutral
+            notes.append(f"top pick {kept[0].doc_id} replaced by the real winner {best.doc_id}")
+            replaced = True
+        kept = [best]                        # "which one is cheapest?" has one answer
     caveats += [replies.HAZARD_NOTES[p.hazard] for p in out.problems if p.type == "missing_safety_note" and p.hazard]
     note = choking_note(r, [hits[x.doc_id] for x in kept])
     if note:
@@ -328,13 +341,19 @@ def critic_node(state: dict) -> dict:
                    "answer": a.model_copy(update={"lead": lead, "spoken": lead, "follow_up": None}).model_dump()}
         verdict = "pass"
         summary = "LLM check failed: code checks only, neutral text"
-    elif (triggered or removed or extra_feedback) and state.get("revise_count", 0) < 1:
-        feedback = [p.model_dump(mode="json") for p in triggered] + extra_feedback
+    elif replaced:
+        lead = replies.neutral_lead(1, r.needs, r.task)
+        update |= {"recommendations": [x.model_dump(mode="json") for x in kept], "lead_source": "code",
+                   "answer": a.model_copy(update={"picks": [AnswerPick(product=kept[0].doc_id)], "lead": lead, "spoken": lead, "follow_up": None}).model_dump()}
+        verdict = "pass"
+        summary = "wrong top pick replaced in code: neutral text"
+    elif (triggered or removed) and state.get("revise_count", 0) < 1:
+        feedback = [p.model_dump(mode="json") for p in triggered]
         feedback += [{"type": "must_need_not_met", "product": d, "need": i} for d, ns in removed.items() for i in ns]
         update |= {"feedback": feedback, "revise_count": 1, "recommendations": [x.model_dump(mode="json") for x in kept]}
         verdict = "revise"
         summary = f"revise: {len(triggered)} problem(s), {len(removed)} pick(s) removed"
-    elif triggered or removed or extra_feedback:
+    elif triggered or removed:
         named = {p.product for p in triggered if p.where == "card_why"}
         lead = replies.neutral_lead(len(kept), r.needs, r.task)
         kept = [x.model_copy(update={"why": ""}) if x.doc_id in named else x for x in kept]

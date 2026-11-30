@@ -158,12 +158,12 @@ def test_which_one_is_cheapest_keeps_only_the_cheapest(fake_llm):
     assert [x["doc_id"] for x in out["recommendations"]] == ["amz-2"] and out["critic"]["verdict"] == "pass"
 
 
-def test_wrong_cheapest_pick_is_sent_back(fake_llm):
+def test_wrong_cheapest_pick_is_replaced_in_code(fake_llm):
     fake_llm["CriticOutput"] = CriticOutput()
     cheap = _need("n2", "price", "lower_is_better", strength="preference")
     st = _shown_state([cheap], [_hit("amz-1", price=9.99), _hit("amz-2", price=7.99)], ["amz-1", "amz-2"], task="compare_products")
     out = critic_node(st)
-    assert out["critic"]["verdict"] == "revise" and {"type": "wrong_top_pick", "product": "amz-2", "need": "n2"} in out["feedback"]
+    assert out["critic"]["verdict"] == "pass" and [x["doc_id"] for x in out["recommendations"]] == ["amz-2"] and out["lead_source"] == "code"
 
 
 def test_pointer_problems_need_the_true_evidence_value():
@@ -212,4 +212,4 @@ def test_empty_value_falls_back_to_the_users_words():
     n = Need(id="n1", dimension="brand", relation="equals", value="", strength="must", quote="Melissa and Doug")
     assert check_must_needs(_rec(), _hit(), [n]) == {"n1": "met"}
     t = Need(id="n2", dimension="product_type", relation="equals", value="", strength="must", quote="puzzle")
-    assert check_must_needs(_rec(), _hit(), [t]) == {"n2": "met"}
+    assert check_must_needs(_rec(), _hit(), [t]) == {"n2": "defer"}   # no quote fallback: the LLM checks decide

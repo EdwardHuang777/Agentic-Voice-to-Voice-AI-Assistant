@@ -63,7 +63,7 @@ def guard_node(state: dict) -> dict:
     if rule:
         log_decision(rule)
         safety.append(rule.model_dump(mode="json"))
-        return {"final_kind": "blocked", "answer_text": rule.safe_reply or replies.SAFE_REPLY, "masked": policies.mask_pii(text),
+        return {"final_kind": "blocked", "answer_text": rule.safe_reply or replies.SAFE_REPLY, "masked": replies.WITHHELD,
                 "safety": safety, "guard": {"action": "block", "by": "rules"},
                 "trace": trace({"trace": tr}, "input_guard", t0, f"block ({rule.category}: {rule.reason})", by="rules")}
 
@@ -71,12 +71,13 @@ def guard_node(state: dict) -> dict:
     if check.action == "BLOCK":
         safety.append(_decision(action="block", category="proofagent", reason=check.reason, safe_reply=replies.SAFE_REPLY,
                                 provider="proofagent_nano"))
-        return {"final_kind": "blocked", "answer_text": replies.SAFE_REPLY, "masked": policies.mask_pii(text), "safety": safety,
+        masked = policies.mask_pii(mask_spans(text, check.spans, keep=set()))   # no judge on a block: mask every span
+        return {"final_kind": "blocked", "answer_text": replies.SAFE_REPLY, "masked": masked, "safety": safety,
                 "guard": {"action": "block", "by": "proofagent"},
                 "trace": trace({"trace": tr}, "input_guard", t0, f"block (ProofAgent: {check.reason[:120]})", by="proofagent")}
     if check.action == "NEEDS_REVIEW":
         safety.append(_decision(action="caution", category="guardrail_unavailable", reason=check.reason, provider="proofagent_nano"))
-        return {"final_kind": "guard_unavailable", "answer_text": replies.GUARD_UNAVAILABLE, "masked": policies.mask_pii(text),
+        return {"final_kind": "guard_unavailable", "answer_text": replies.GUARD_UNAVAILABLE, "masked": replies.WITHHELD,
                 "safety": safety, "guard": {"action": "unavailable"},
                 "trace": trace({"trace": tr}, "input_guard", t0, "ProofAgent unavailable: turn rejected", reason=check.reason)}
 
@@ -87,7 +88,8 @@ def guard_node(state: dict) -> dict:
         tj = time.perf_counter()
         try:
             verdicts, ids = judge_spans(text, judged)
-            keep = {i for i, v in verdicts.items() if v == "product_brand_or_character"}
+            judged_ids = {s.index for s in judged}
+            keep = {i for i, v in verdicts.items() if v == "product_brand_or_character" and i in judged_ids}   # never a contact span
             tr = trace({"trace": tr}, "pii_judge", tj, f"{len(judged)} name/place span(s): kept {len(keep)} as product names",
                        verdicts={str(k): v for k, v in verdicts.items()})
         except Exception as e:  # noqa: BLE001 - any judge failure masks every name

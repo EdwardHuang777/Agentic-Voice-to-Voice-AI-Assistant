@@ -43,6 +43,9 @@ Every decision is appended to `AgentResult.safety` and `logs/guardrails.jsonl`.
 3. The PII regex masks anything left (email, phone, card, SSN).
 4. Masking is by position; the masked text is the only text later nodes, logs and memory see. The UI shows the
    user their own words.
+5. The judge can only keep a name / place span it was asked about; contact data stays masked whatever it answers.
+6. A turn that ends before masking finished (a rule block, ProofAgent unavailable, an error) stores
+   "[message withheld]" instead of the message; on a ProofAgent block every span it marked is masked.
 
 Measured on 30 shopping queries (before the judge existed): ProofAgent alone masked 14 product / brand / character
 words; a catalog-brand exception still lost a product word in 6 of 30 queries.

@@ -46,9 +46,8 @@ def run_agent(text: str, session_id: str = "default") -> AgentResult:
         return AgentResult.model_validate(out["result"])
     except Exception:  # never crash the UI / evaluator: return an honest error turn
         log.exception("agent turn failed")
-        from voice_commerce.agent.guardrails.policies import mask_pii
-        from voice_commerce.agent.replies import APOLOGY
-        result = AgentResult(run_id=inp["run_id"], session_id=session_id, transcript=mask_pii(text), answer_text=APOLOGY,
+        from voice_commerce.agent.replies import APOLOGY, WITHHELD
+        result = AgentResult(run_id=inp["run_id"], session_id=session_id, transcript=WITHHELD, answer_text=APOLOGY,
                              spoken_summary=APOLOGY, display="text",
                              total_latency_ms=round((time.perf_counter() - t0) * 1000, 1))
         write_run(result)

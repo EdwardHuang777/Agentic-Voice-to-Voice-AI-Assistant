@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import copy
 import json
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
@@ -119,7 +120,8 @@ def enforce_filters(args: dict, needs: list[Need]) -> dict:
     for n in needs:
         if n.strength != "must":
             continue
-        n = n if n.value else n.model_copy(update={"value": n.quote})   # the router left value empty: use the user's words
+        if n.dimension == "brand" and not n.value:
+            n = n.model_copy(update={"value": n.quote})   # a brand is the user's own words; other quotes never become filters
         if n.dimension == "price" and n.number is not None and n.relation == "at_most":
             f["max_price"] = n.number
         elif n.dimension == "price" and n.number is not None and n.relation == "at_least":
@@ -132,8 +134,8 @@ def enforce_filters(args: dict, needs: list[Need]) -> dict:
             f["brand"] = n.value
         elif n.dimension == "material" and n.relation == "must_have" and n.value:
             have.append(n.value)
-        if n.relation == "must_not_have" and n.value:
-            exclude.append(n.value)
+        if n.relation == "must_not_have" and n.dimension == "material" and n.value:
+            exclude.append(n.value)   # "no batteries" (other) is judged by the critic: a listing saying "no batteries" contains the word
     if have:
         f["must_have_terms"] = list(dict.fromkeys(have))
     if exclude:
@@ -177,6 +179,8 @@ class _Run:
         self.blocked: set[str] = set()
         self.relaxed: list[str] = []
         self.records: list[dict] = list(state.get("tool_calls", []))
+        self._lock = threading.Lock()              # calls run in parallel: ids are handed out under the lock
+        self._calls = len(self.records)
         self.safety: list[dict] = list(state.get("safety", []))
         self.notes: list[str] = []
         self.masked = state.get("masked") or ""
@@ -204,7 +208,9 @@ class _Run:
 
     # ── one tool call ─────────────────────────────────────────────────────────────────────────────────
     def run_call(self, tool: str, args: dict, task: Task) -> None:
-        call_id = f"c{len(self.records) + 1}"
+        with self._lock:
+            self._calls += 1
+            call_id = f"c{self._calls}"
         guard = check_tool_call(tool, args)
         self.safety.append(guard.model_dump(mode="json"))
         task.attempts += 1
@@ -253,12 +259,13 @@ class _Run:
             return
         blocked = _guard_web(results)
         ids = []
-        for i, r in enumerate(results):
-            cid = f"W{len(self.listings) + 1}"
-            self.listings.append({**r, "cite_id": cid, "for_product": task.target})
-            ids.append(cid)
-            if i in blocked:
-                self.blocked.add(cid)
+        with self._lock:
+            for i, r in enumerate(results):
+                cid = f"W{len(self.listings) + 1}"
+                self.listings.append({**r, "cite_id": cid, "for_product": task.target})
+                ids.append(cid)
+                if i in blocked:
+                    self.blocked.add(cid)
         if blocked:
             d = SafetyDecision(stage="tool_result", action="caution", category="proofagent",
                                reason=f"{len(blocked)} web listing(s) blocked by ProofAgent", provider="proofagent_nano")

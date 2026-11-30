@@ -73,8 +73,13 @@ changes nothing, after 3 rounds, or after 20 s. A failed LLM call → one catalo
 
 | Need | Checked by | Removed when |
 |---|---|---|
-| price, age, rating, brand, material, product type | code, against the product's fields | not met, or the field is missing |
+| price, age, rating, brand, material | code, against the product's fields | not met, or the field is missing |
+| product type | code: every word in the category or title; otherwise the critic's two checks | not shown and not met by both checks |
 | other ("no batteries") | the critic's two checks | not met or unknown in either |
+
+Only a brand falls back to the user's quote when the router left the value empty. "Which one is cheapest / best
+rated?" about shown products is decided in code over every referenced product; a wrong top pick is replaced by the
+right card with a neutral sentence.
 
 All picks removed → "none fit" and the requirement that could not be confirmed is named. For questions about
 products already shown (e.g. their current price) the products stay and unmet needs become caveats.
