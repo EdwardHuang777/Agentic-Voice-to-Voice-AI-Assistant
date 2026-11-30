@@ -115,3 +115,11 @@ def test_early_exit_without_a_reply_uses_the_template(fake_llm, fake_guard):
 def test_legacy_intent_keeps_a_material_with_an_empty_value():
     r = RouterOutput(task="find_products", needs=[Need(id="n1", dimension="material", relation="must_have", value="", strength="preference", quote="Wooden")])
     assert legacy_intent(r).constraints.materials == ["Wooden"]
+
+
+def test_prompt_compares_kinds_instead_of_asking():
+    """cmp-001: "Compare wooden puzzles and jigsaw puzzles for a 4 year old" must be a search (one named product per
+    kind), not the several-kinds clarification."""
+    from pathlib import Path
+    text = (Path(__file__).resolve().parents[2] / "prompts" / "router.md").read_text()
+    assert "A comparison of kinds is not a question" in text and "Compare wooden puzzles and jigsaw puzzles" in text
