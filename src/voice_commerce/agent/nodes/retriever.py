@@ -353,10 +353,7 @@ def retriever_node(state: dict) -> dict:
     degraded = None
     stop = "no tasks"
     rounds = 0
-    try:
-        prompt, ids = system_prompt("retriever")
-    except Exception:
-        prompt = ""
+    prompt, ids = system_prompt("retriever")
     prefs = [n.id for n in run.router.needs if n.strength == "preference"]
     while True:
         run.add_found_price_tasks()
@@ -379,7 +376,7 @@ def retriever_node(state: dict) -> dict:
         try:
             model = provider.get_chat_model("default").bind_tools(llm_tool_specs(pending, prefs))
             msg = model.invoke([SystemMessage(content=prompt), HumanMessage(content=run.round_message())])
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - any LLM failure degrades to one coded search
             log.warning("retriever LLM failed: %s", e)
             if rounds == 1:
                 degraded = e.__class__.__name__

@@ -145,7 +145,7 @@ def planner_node(state: dict) -> dict:
         raw = provider.structured(strategy_schema([n.id for n in r.needs], [p.id for p in r.named_products]), prompt, user, "fast",
                                   node="planner", prompt_id=ids[-1])
         s, notes = validate_strategy(Strategy.model_validate(raw.model_dump()), r)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - any LLM failure degrades to the default strategy
         log.warning("planner LLM failed, default strategy: %s", e)
         s, notes, degraded = default_strategy(r, len(referenced)), [], e.__class__.__name__
     budget = tool_budget(s, r, len(referenced))

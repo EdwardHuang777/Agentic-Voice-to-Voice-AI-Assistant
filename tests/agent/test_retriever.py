@@ -12,7 +12,10 @@ PRICE15 = Need(id="n1", dimension="price", relation="at_most", number=15, streng
 WOOD = Need(id="n2", dimension="material", relation="must_have", value="wood", strength="preference", quote="y")
 
 
-def _state(strategy=None, budget=Budget(2, 0), needs=(WOOD,), named=(), referenced=(), shown=(), asks=()):
+B2 = Budget(2, 0)
+
+
+def _state(strategy=None, budget=B2, needs=(WOOD,), named=(), referenced=(), shown=(), asks=()):
     r = RouterOutput(task="find_products", needs=list(needs), named_products=[NamedProduct(id=p, name=f"{p} puzzle", quote="q") for p in named],
                      referenced_products=list(referenced))
     s = strategy or Strategy(catalog_search=True, catalog_find=["candidates"], catalog_use_needs=[n.id for n in needs])

@@ -90,7 +90,7 @@ def guard_node(state: dict) -> dict:
             keep = {i for i, v in verdicts.items() if v == "product_brand_or_character"}
             tr = trace({"trace": tr}, "pii_judge", tj, f"{len(judged)} name/place span(s): kept {len(keep)} as product names",
                        verdicts={str(k): v for k, v in verdicts.items()})
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - any judge failure masks every name
             log.warning("PII judge unavailable, masking every name: %s", e)
             tr = trace({"trace": tr}, "pii_judge", tj, "judge failed: every name and place masked", degraded=f"{e.__class__.__name__}")
     masked = policies.mask_pii(mask_spans(text, check.spans, keep))

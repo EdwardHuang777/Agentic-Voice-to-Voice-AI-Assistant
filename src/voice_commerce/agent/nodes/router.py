@@ -143,7 +143,7 @@ def router_node(state: dict) -> dict:
     try:
         prompt, ids = system_prompt("router")
         raw = provider.structured(router_schema(shown_ids), prompt, user, "fast", node="router", prompt_id=ids[-1])
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - any LLM failure ends the turn with an apology
         log.warning("router LLM failed: %s", e)
         return {"final_kind": "apology", "answer_text": replies.APOLOGY, "reply_source": "template", "prompts_used": add_prompts(state, ids),
                 "trace": trace(state, "router", t0, "LLM failed: apology", input=masked, degraded=e.__class__.__name__)}

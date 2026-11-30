@@ -100,7 +100,7 @@ def reconcile_listings(products: list[EvidenceProduct], listings: list[dict], bl
                 matched = m.verdict == "same_product" and m.product in known
                 out[cid] = out[cid].model_copy(update={"match": m.verdict, "product": m.product if matched else None})
                 notes.append(f"{cid}: {m.verdict} ({m.reason})")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - any LLM failure keeps SKU matches only
             log.warning("listing judge failed, SKU matches only: %s", e)
             notes.append(f"listing judge failed ({e.__class__.__name__}): only SKU matches used")
             failed = True
