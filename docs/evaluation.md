@@ -181,6 +181,14 @@ The first-run files were overwritten by the second run with the same tag, so onl
 
 **Reading v2 → v3**: the redesign kept safety, grounding and the adversarial cases (8/8). It lost four cases that v2 passed (`rag-005`, `cons-004`, `cmp-001`, `mcp-001`). They are retrieval-filter, clarification and tool-choice problems in the router and planner, not answer-quality problems. The agent is not deterministic and v2 was one run, so this is a signal, not a measurement.
 
+### Scenario suite, v4 (after C's category fix, PR #21)
+
+`main` at `dbbda47` (adds C's change: a retry after a miss drops the LLM's category guess). Same 46 cases, same scorers as v3, one run (`scenarios_v4.*`). ProofAgent was not re-run: it did not separate v1, v2 and v3, so a fourth run would not show whether PR #21 helped.
+
+**43/46.** `rag-005` now passes: the category fix worked. `mcp-001` passes (it was intermittent in v3). Still failing: `cons-004` (no art set found for a 2 year old) and `cmp-001` (no search, a clarifying question), unchanged from v3.
+**New this run: `cons-006`** (0 recommendations). It passed in v3, and three by-hand runs of the same sentence all returned 3 recommendations, so I read it as intermittent, not as a regression from PR #21.
+Net: 42 → 43, but the failing set moved, which is the agent's run-to-run variance again. One run per round cannot show the difference between 42 and 43.
+
 ## Failure analysis (≥ 2 cases, attributed to ASR / Router / Planner / RAG-MCP / Answerer / TTS)
 
 Four failures from the v1 round. Evidence is in `logs/runs/<run_id>.json` (local, not committed) and in `eval/results/scenarios_v1.csv`. The owner is C for all four; each was reported to C with its run id and fixed in PR #16.
@@ -231,5 +239,5 @@ Four failures from the v1 round. Evidence is in `logs/runs/<run_id>.json` (local
 
 ## Publishing the results to the UI
 
-`eval/results/summary_v1.json`, `summary_v2.json` and `summary_v3.json` validate as `EvalSummary`. It has **not** been copied to `eval/results/summary.json` yet, because D's test `test_evaluation_page_shows_sample_banner` assumes that file does not exist and would fail.
-Once D makes that test use an empty results directory (`render_eval_tab(results_dir=<empty temp dir>)`), run `python eval/build_summary.py --tag v3 --latest`.
+`eval/results/summary_v1.json`, `summary_v2.json`, `summary_v3.json` and `summary_v4.json` validate as `EvalSummary`. It has **not** been copied to `eval/results/summary.json` yet, because D's test `test_evaluation_page_shows_sample_banner` assumes that file does not exist and would fail.
+Once D makes that test use an empty results directory (`render_eval_tab(results_dir=<empty temp dir>)`), run `python eval/build_summary.py --tag v4 --latest`.
