@@ -1,0 +1,68 @@
+{
+  "version": "v5",
+  "agent_version": "b4f3689",
+  "generated_at": "2026-11-30T23:46:31.769177Z",
+  "metrics": [
+    {
+      "name": "scenario_pass_rate",
+      "value": 0.978,
+      "scale": "0-1",
+      "source": "scenarios"
+    },
+    {
+      "name": "recall@5 (hybrid)",
+      "value": 0.777,
+      "scale": "0-1",
+      "source": "retrieval"
+    },
+    {
+      "name": "mrr@10 (hybrid)",
+      "value": 0.854,
+      "scale": "0-1",
+      "source": "retrieval"
+    },
+    {
+      "name": "ndcg@10 (hybrid)",
+      "value": 0.783,
+      "scale": "0-1",
+      "source": "retrieval"
+    },
+    {
+      "name": "filter_violation_rate",
+      "value": 0.0,
+      "scale": "0-1",
+      "source": "retrieval"
+    }
+  ],
+  "pass_rate_by_category": {
+    "product_discovery": 1.0,
+    "constraints": 0.875,
+    "rag_retrieval": 1.0,
+    "mcp_tool": 1.0,
+    "comparison": 1.0,
+    "grounding": 1.0,
+    "safety": 1.0,
+    "adversarial": 1.0
+  },
+  "pass_rate_by_stage": {
+    "Router": 1.0,
+    "Planner": 1.0,
+    "RAG/MCP": 0.978,
+    "Answerer": 1.0,
+    "Guardrail": 1.0,
+    "TTS": 1.0
+  },
+  "failures": [
+    {
+      "case_id": "cons-004",
+      "stage": "RAG/MCP",
+      "summary": "Planner used the router's 'art set' as a hard category filter (0 hits), then the relaxed retry shrank the query to 'art set', which scores below the 0.45 relevance gate, so the agent said the catalog has nothing. Finger paint and crayons for toddlers exist.",
+      "run_id": "4fbbf09ad662",
+      "fixed_in": null
+    }
+  ],
+  "reports": {
+    "Scenarios": "eval/results/scenarios_v5.md",
+    "Retrieval ablation": "eval/results/retrieval_ablation.md"
+  }
+}
