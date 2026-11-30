@@ -189,6 +189,12 @@ The first-run files were overwritten by the second run with the same tag, so onl
 **New this run: `cons-006`** (0 recommendations). It passed in v3, and three by-hand runs of the same sentence all returned 3 recommendations, so I read it as intermittent, not as a regression from PR #21.
 Net: 42 → 43, but the failing set moved, which is the agent's run-to-run variance again. One run per round cannot show the difference between 42 and 43.
 
+### Scenario suite, v5 (PR #22 merged locally on top of `dbbda47`: comparing two kinds of product is a search)
+
+**45/46** (`scenarios_v5.*`). This is a result for C's unmerged branch `c/compare-kinds`, not for `main`; the header of the file shows the E commit, not C's. `cmp-001` passes. Only `cons-004` fails (unchanged since v3).
+`cmp-001`, `cmp-002`, `cmp-003` and `cons-006` were then run four more times each: all passed every time (16/16). The change is a router prompt edit with no code guarantee, so the repeats matter more than the single full run.
+Not checked: Haiku, and a case that mixes unrelated types ("a puzzle and a book"), which C says should still ask. No `summary_v5.json` is built, because it would record the wrong agent commit; build it from `main` after PR #22 is merged.
+
 ## Failure analysis (≥ 2 cases, attributed to ASR / Router / Planner / RAG-MCP / Answerer / TTS)
 
 Four failures from the v1 round. Evidence is in `logs/runs/<run_id>.json` (local, not committed) and in `eval/results/scenarios_v1.csv`. The owner is C for all four; each was reported to C with its run id and fixed in PR #16.
