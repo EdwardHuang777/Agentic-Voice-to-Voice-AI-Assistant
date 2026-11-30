@@ -45,8 +45,10 @@ Every decision is appended to `AgentResult.safety` and `logs/guardrails.jsonl`.
    Street". The PII judge (one LLM call, `prompts/pii_judge.md`) labels each such span a real person / address, a
    product / brand / character, or unsure. Real and unsure are masked. If the judge fails, every name is masked.
 3. The PII regex masks anything left (email, phone, card, SSN).
-4. Masking is by position; the masked text is the only text later nodes, logs and memory see. The UI shows the
-   user their own words.
+4. Masking is by position; only masked text goes to external services (the LLM provider, web search) and to the
+   local logs. Placeholders are numbered per session ("[PERSON:FIRST_NAME#1]" is always the same child) and the
+   session map stays in local memory. The reply to the shopper gets their own names back (screen and voice: the
+   TTS provider already heard the name through ASR). A placeholder the map does not know becomes "your child".
 5. The judge can only keep a name / place span it was asked about; contact data stays masked whatever it answers.
    A child's age ("14 years old", ProofAgent `PERSONAL_DATE:AGE`) is kept: it is what the shopper shops by and does
    not identify anyone on its own. A date of birth stays masked.

@@ -12,7 +12,7 @@ from __future__ import annotations
 import time
 
 from voice_commerce.agent import replies
-from voice_commerce.agent.nodes._common import trace, truncate_words
+from voice_commerce.agent.nodes._common import restore_names, trace, truncate_words
 from voice_commerce.agent.nodes.answerer import build_caveats, build_citations, compose_answer_text
 from voice_commerce.agent.nodes.planner import legacy_plan
 from voice_commerce.agent.nodes.reconcile import legacy_reconciliations
@@ -50,6 +50,18 @@ def _new_shown(state: dict, ev: Evidence, recs: list[Recommendation]) -> list[di
             for x in recs if x.doc_id in hits and x.doc_id not in seen]
 
 
+def _with_names(result: AgentResult, pii_map: dict[str, str]) -> AgentResult:
+    """The reply to the shopper with their own names back (screen and voice); nothing else changes."""
+    if not pii_map and "[" not in result.answer_text + result.spoken_summary:
+        return result
+    def r(t: str | None) -> str | None:
+        return restore_names(t, pii_map) if t else t
+    return result.model_copy(update={
+        "answer_text": r(result.answer_text), "spoken_summary": r(result.spoken_summary), "answer_lead": r(result.answer_lead),
+        "follow_up": r(result.follow_up), "caveats": [r(c) for c in result.caveats],
+        "recommendations": [x.model_copy(update={"why": r(x.why)}) for x in result.recommendations]})
+
+
 def finalize_node(state: dict) -> dict:
     t0 = time.perf_counter()
     kind = state.get("final_kind") or "answer"
@@ -83,8 +95,9 @@ def finalize_node(state: dict) -> dict:
         router=r, strategy=s, evidence=ev if (ev.products or ev.not_found) else None,
     )
     try:
-        write_run(result)
+        write_run(result)                  # the local log keeps the masked text
     except OSError:
         pass
-    return {"result": result.model_dump(mode="json"), "trace": tr,
+    shown = _with_names(result, state.get("pii_map") or {})
+    return {"result": shown.model_dump(mode="json"), "trace": tr,
             "history": [{"user": state.get("masked") or "", "assistant": spoken}], "shown_products": _new_shown(state, ev, recs)}

@@ -38,6 +38,27 @@ def mask_spans(text: str, spans: Sequence[PiiSpan], keep: set[int]) -> str:
     return out
 
 
+def session_placeholders(text: str, spans: Sequence[PiiSpan], keep: set[int], pii_map: dict[str, str]) -> tuple[list[PiiSpan], dict[str, str]]:
+    """Renumber ProofAgent's per-message placeholders for the whole session: the same name keeps its placeholder,
+    a new one gets the next number of its kind ("[PERSON:FIRST_NAME#2]"). Returns the spans and the new map entries."""
+    by_name = {v: k for k, v in pii_map.items()}
+    new: dict[str, str] = {}
+    out = []
+    for s in spans:
+        original = text[s.start:s.end]
+        if s.index in keep or not (0 <= s.start < s.end <= len(text)):
+            out.append(s)
+            continue
+        ph = by_name.get(original)
+        if ph is None:
+            prefix = s.placeholder.split("#", 1)[0]
+            n = 1 + sum(k.startswith(prefix + "#") for k in (*pii_map, *new))
+            ph = f"{prefix}#{n}]"
+            new[ph], by_name[original] = original, ph
+        out.append(PiiSpan(index=s.index, start=s.start, end=s.end, placeholder=ph, kind=s.kind))
+    return out, new
+
+
 def judge_spans(text: str, spans: Sequence[PiiSpan]) -> tuple[dict[int, str], list[str]]:
     """{span index: verdict} from the PII judge, and the prompt ids used. Raises when the LLM call fails."""
     prompt, ids = system_prompt("pii_judge")
@@ -96,10 +117,11 @@ def guard_node(state: dict) -> dict:
         except Exception as e:  # noqa: BLE001 - any judge failure masks every name
             log.warning("PII judge unavailable, masking every name: %s", e)
             tr = trace({"trace": tr}, "pii_judge", tj, "judge failed: every name and place masked", degraded=f"{e.__class__.__name__}")
-    masked = policies.mask_pii(mask_spans(text, check.spans, keep))
+    spans, new_names = session_placeholders(text, check.spans, keep, state.get("pii_map") or {})
+    masked = policies.mask_pii(mask_spans(text, spans, keep))
     n_masked = len(check.spans) - len(keep)
     safety.append(_decision(action="caution" if n_masked else "allow", category="pii" if n_masked else None,
                             reason=f"{n_masked} span(s) masked" if n_masked else None, provider="proofagent_nano"))
-    return {"masked": masked, "safety": safety, "guard": {"action": "allow", "masked_spans": n_masked},
+    return {"masked": masked, "pii_map": new_names, "safety": safety, "guard": {"action": "allow", "masked_spans": n_masked},
             "prompts_used": add_prompts(state, ids),
             "trace": trace({"trace": tr}, "input_guard", t0, "allow" + (f"; {n_masked} personal-data span(s) masked" if n_masked else ""))}

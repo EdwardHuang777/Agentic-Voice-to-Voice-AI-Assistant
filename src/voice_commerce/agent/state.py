@@ -21,6 +21,11 @@ def keep_last(n: int) -> Callable[[list, list], list]:
     return reduce
 
 
+def merge_maps(current: dict | None, update: dict | None) -> dict:
+    """LangGraph reducer: add the update's entries (the session's placeholder -> name map only grows)."""
+    return {**(current or {}), **(update or {})}
+
+
 class AgentState(TypedDict, total=False):
     # identity / input
     session_id: str
@@ -31,6 +36,8 @@ class AgentState(TypedDict, total=False):
     # memory (persists across turns)
     history: Annotated[list[dict], keep_last(HISTORY_TURNS)]          # {"user": masked, "assistant": spoken}
     shown_products: Annotated[list[dict], keep_last(SHOWN_PRODUCTS)]  # ProductHit dumps shown to the user
+    pii_map: Annotated[dict, merge_maps]   # "[PERSON:FIRST_NAME#1]" -> "Tom", numbered per session; local memory only:
+                                           # never sent to an external service, restored only in the reply to the shopper
     # per turn
     guard: dict | None
     router: dict | None                 # RouterOutput dump (with n / p ids)
