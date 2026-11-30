@@ -18,9 +18,6 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Literal
-
-from pydantic import Field, create_model
 
 from voice_commerce.agent import replies
 from voice_commerce.agent.nodes._common import add_prompts, system_prompt, trace
@@ -29,11 +26,9 @@ from voice_commerce.logging_utils import get_logger
 from voice_commerce.schemas import (
     AnswerOutput,
     CriticOutput,
-    CriticProblem,
     CriticReport,
     Evidence,
     Need,
-    NeedCheck,
     ProductHit,
     Recommendation,
     RouterOutput,
@@ -80,18 +75,6 @@ def check_must_needs(rec: Recommendation, hit: ProductHit, needs: list[Need]) ->
             status = "met" if all(w in cat for w in _norm(n.value).split()) else "not_met"
         out[n.id] = status
     return out
-
-
-def critic_schema(product_ids: list[str], need_ids: list[str]) -> type[CriticOutput]:
-    fields: dict = {}
-    if product_ids:
-        prod = Literal.__getitem__(tuple(product_ids))
-        problem = create_model("CriticProblemForTurn", __base__=CriticProblem, product=(prod | None, None))
-        fields["problems"] = (list[problem], Field(default_factory=list))
-        if need_ids:
-            check = create_model("NeedCheckForTurn", __base__=NeedCheck, product=(prod, ...), need=(Literal.__getitem__(tuple(need_ids)), ...))
-            fields["needs_check"] = (list[check], Field(default_factory=list))
-    return create_model("CriticOutputForTurn", __base__=CriticOutput, **fields) if fields else CriticOutput
 
 
 def _field_text(a: AnswerOutput, where: str, product: str | None) -> str:
@@ -150,7 +133,7 @@ def _llm_check(state: dict, r: RouterOutput, ev: Evidence, a: AnswerOutput, recs
             f"<request>\n{json.dumps(request, ensure_ascii=False)}\n</request>\n"
             f"<untrusted_tool_results>\n{json.dumps({'catalog_products': products, 'live_listings': live, 'not_found': [n.model_dump() for n in ev.not_found]}, ensure_ascii=False)}\n</untrusted_tool_results>\n"
             f"<answer>\n{json.dumps(answer, ensure_ascii=False)}\n</answer>")
-    raw = provider.structured(critic_schema([x.doc_id for x in recs], [n.id for n in r.needs]), prompt, user, "fast",
+    raw = provider.structured(CriticOutput, prompt, user, "fast",
                               node="critic", prompt_id=ids[-1])
     return CriticOutput.model_validate(raw.model_dump()), ids
 

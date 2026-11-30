@@ -1,9 +1,6 @@
 """Router: structured needs, code validation of what the LLM wrote, early exits, the legacy Intent view."""
-import pytest
-from pydantic import ValidationError
-
 from voice_commerce.agent import replies
-from voice_commerce.agent.nodes.router import legacy_intent, router_node, router_schema, validate_router
+from voice_commerce.agent.nodes.router import legacy_intent, router_node, validate_router
 from voice_commerce.schemas import AskFor, NamedProduct, Need, RouterOutput, RouterSafety
 
 
@@ -36,11 +33,10 @@ def test_label_only_for_other_and_long_text_truncated():
     assert clean.needs[0].label is None and len(clean.clarification_question) == 300 and len(notes) == 2
 
 
-def test_referenced_ids_are_limited_to_shown_products():
-    S = router_schema(["amz-1", "amz-2"])
-    assert S(task="product_question", referenced_products=["amz-2"]).referenced_products == ["amz-2"]
-    with pytest.raises(ValidationError):
-        S(task="product_question", referenced_products=["amz-9"])
+def test_referenced_ids_are_limited_to_shown_products(fake_llm):
+    fake_llm["RouterOutput"] = RouterOutput(task="product_question", relation_to_previous="about_shown_products", referenced_products=["amz-2", "amz-9"])
+    out = router_node(_s("what about these?", shown=[{"doc_id": "amz-1", "title": "a"}, {"doc_id": "amz-2", "title": "b"}]))
+    assert out["router"]["referenced_products"] == ["amz-2"] and out["trace"][-1]["data"]["dropped"]
 
 
 def test_reference_with_nothing_shown(fake_llm):

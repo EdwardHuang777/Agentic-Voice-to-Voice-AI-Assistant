@@ -1,7 +1,6 @@
 """Answerer: structured picks; cards, citations, answer_text and caveats built in code from the evidence."""
 from voice_commerce.agent import replies
 from voice_commerce.agent.nodes.answerer import (
-    answer_schema,
     answerer_node,
     build_caveats,
     build_citations,
@@ -86,11 +85,6 @@ def test_caveats_from_evidence():
     assert any("$12.99" in c and "$9.99" in c for c in cav) and any("eco-friendly" in c for c in cav)
     ev2 = _evidence(not_found=[NotFound(task="price_check amz-1", reason="no_results")])
     assert any("No current listing" in c for c in build_caveats(ev2, build_recommendations(_one_pick(), ev2, True), [], r))
-
-
-def test_schema_limits_picks_to_evidence():
-    S = answer_schema(["amz-1"])
-    assert S(outcome="recommend", picks=[{"product": "amz-1"}]).picks[0].product == "amz-1"
 
 
 def _state(**kw):

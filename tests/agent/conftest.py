@@ -13,9 +13,10 @@ def fake_llm(monkeypatch):
     """provider.structured scripted by schema name: handlers[name] = object | callable(user) | Exception.
     Dynamic schemas (subclasses built per turn) match by their first base class's name. Calls are recorded in
     handlers["_seen"] as (schema name, user message)."""
-    handlers: dict = {"_seen": []}
+    handlers: dict = {"_seen": [], "_schemas": []}
 
     def structured(schema, system, user, role="default", *, node="", prompt_id=""):
+        handlers["_schemas"].append(schema.__name__)
         names = [schema.__name__] + [b.__name__ for b in schema.__mro__[1:]]
         name = next((n for n in names if n in handlers), schema.__name__)
         handlers["_seen"].append((name, user))

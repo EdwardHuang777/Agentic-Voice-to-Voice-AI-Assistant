@@ -14,9 +14,6 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import asdict, dataclass
-from typing import Literal
-
-from pydantic import Field, create_model
 
 from voice_commerce.agent.nodes._common import add_prompts, system_prompt, trace
 from voice_commerce.config import settings
@@ -34,17 +31,6 @@ MAX_PRICE_CHECKS = 3
 class Budget:
     rag: int
     web: int
-
-
-def strategy_schema(need_ids: list[str], named_ids: list[str]) -> type[Strategy]:
-    """Strategy whose id fields can only hold this turn's need / named-product ids (criteria: standard fields too)."""
-    fields: dict = {}
-    if need_ids:
-        fields["catalog_use_needs"] = (list[Literal.__getitem__(tuple(need_ids))], Field(default_factory=list))
-    if named_ids:
-        fields["catalog_named"] = (list[Literal.__getitem__(tuple(named_ids))], Field(default_factory=list))
-    fields["criteria"] = (list[Literal.__getitem__(STANDARD_CRITERIA + tuple(need_ids))], Field(default_factory=list))
-    return create_model("StrategyForTurn", __base__=Strategy, **fields)
 
 
 def _asked_live(r: RouterOutput) -> str:
@@ -142,7 +128,7 @@ def planner_node(state: dict) -> dict:
     degraded = None
     try:
         prompt, ids = system_prompt("planner")
-        raw = provider.structured(strategy_schema([n.id for n in r.needs], [p.id for p in r.named_products]), prompt, user, "fast",
+        raw = provider.structured(Strategy, prompt, user, "fast",
                                   node="planner", prompt_id=ids[-1])
         s, notes = validate_strategy(Strategy.model_validate(raw.model_dump()), r)
     except Exception as e:  # noqa: BLE001 - any LLM failure degrades to the default strategy

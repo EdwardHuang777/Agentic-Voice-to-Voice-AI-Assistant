@@ -19,6 +19,7 @@ You match live web shopping listings to catalog products. A live price is shown 
 - `unsure`: the listing does not say enough to decide. Never guess; unsure is safe.
 - The price alone does not make two items the same or different, but a very different price is a reason to look again at size, pack and condition.
 - `reason`: a few words ("same 8-piece puzzle", "peg puzzle, another product", "used").
+- Use only the listing ids and catalog `doc_id`s given; matches with other ids are discarded.
 
 ## Output format
 A ReconcileOutput object: `matches`, one entry per listing.

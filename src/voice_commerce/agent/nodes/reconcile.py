@@ -8,9 +8,6 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Literal
-
-from pydantic import Field, create_model
 
 from voice_commerce.agent.nodes._common import system_prompt
 from voice_commerce.llm import provider
@@ -43,13 +40,6 @@ def extract_asins(web: WebResult) -> set[str]:
 # ── matching ──────────────────────────────────────────────────────────────────────────────────────────────
 
 
-def _schema(listing_ids: list[str], product_ids: list[str]) -> type[ReconcileOutput]:
-    item = create_model("ListingMatchForTurn", __base__=ListingMatch,
-                        listing=(Literal.__getitem__(tuple(listing_ids)), ...),
-                        product=(Literal.__getitem__(tuple(product_ids)) | None, None))
-    return create_model("ReconcileOutputForTurn", __base__=ReconcileOutput, matches=(list[item], Field(default_factory=list)))
-
-
 def _web(listing: dict) -> WebResult:
     return WebResult.model_validate({k: v for k, v in listing.items() if k in WebResult.model_fields})
 
@@ -63,9 +53,10 @@ def judge_listings(products: list[EvidenceProduct], listings: list[dict]) -> tup
              "price": w.get("price"), "store": w.get("merchant")} for w in listings]
     user = (f"<catalog_products>\n{json.dumps(catalog, ensure_ascii=False)}\n</catalog_products>\n"
             f"<untrusted_tool_results>\n{json.dumps(live, ensure_ascii=False)}\n</untrusted_tool_results>")
-    out = provider.structured(_schema([w["cite_id"] for w in listings], [p.doc_id for p in products]), prompt, user, "fast",
+    out = provider.structured(ReconcileOutput, prompt, user, "fast",
                               node="reconciler", prompt_id=ids[-1])
-    return {m.listing: ListingMatch.model_validate(m.model_dump()) for m in out.matches}, ids
+    wanted = {w["cite_id"] for w in listings}
+    return {m.listing: m for m in out.matches if m.listing in wanted}, ids   # unknown listing ids dropped
 
 
 def reconcile_listings(products: list[EvidenceProduct], listings: list[dict], blocked: set[str],

@@ -3,7 +3,6 @@ from voice_commerce.agent.nodes.planner import (
     Budget,
     default_strategy,
     planner_node,
-    strategy_schema,
     tool_budget,
     validate_strategy,
 )
@@ -43,11 +42,6 @@ def test_budget_respects_the_cap():
     s = Strategy(catalog_search=True, web_check="current_price", catalog_find=["candidates", "named_products"], catalog_named=[f"p{i}" for i in range(1, 8)], web_for="found_products")
     b = tool_budget(s, _router(named=[f"p{i}" for i in range(1, 8)], asks=["current_price"]), 0)
     assert b.rag + b.web <= 8 and b.rag >= 1
-
-
-def test_schema_limits_ids_to_the_turn():
-    S = strategy_schema(["n1", "n2"], ["p1"])
-    assert S(catalog_search=True, catalog_use_needs=["n1"], catalog_named=["p1"]).catalog_named == ["p1"]
 
 
 def test_default_strategy():

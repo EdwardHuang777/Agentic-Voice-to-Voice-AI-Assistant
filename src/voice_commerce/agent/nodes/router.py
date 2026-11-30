@@ -6,8 +6,8 @@ information asked for, a clarifying question, and a safety verdict. The router n
 
 Code then checks what the model wrote (every rule is stated in the prompt): each `quote` must be the user's own
 words, free-text fields are length-capped, `label` belongs to "other" needs only, and ids n1.. / p1.. are assigned
-in code. Dropped items are recorded in the trace. `referenced_products` is an enum of the shown product ids in the
-schema itself, so the model cannot name a product that was not shown.
+in code. Dropped items are recorded in the trace. `referenced_products` that were never shown are removed in code.
+The schema is fixed (a schema built per turn costs Anthropic a new grammar compile: +5-6 s measured).
 
 Early exits: chitchat and out-of-scope get a fixed reply; a clarifying question or a block gets the router's own
 sentence, which the output guard checks before it is shown. A failed LLM call ends the turn with an apology.
@@ -16,9 +16,6 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Literal
-
-from pydantic import Field, create_model
 
 from voice_commerce.agent import replies
 from voice_commerce.agent.guardrails.audit import log_decision
@@ -36,15 +33,6 @@ _TASKS = {"find_products": "product_search", "compare_products": "product_compar
 
 def _norm(s: str) -> str:
     return " ".join((s or "").lower().split())
-
-
-def router_schema(shown_ids: list[str]) -> type[RouterOutput]:
-    """RouterOutput whose `referenced_products` can only hold the ids of products shown in this session."""
-    if not shown_ids:
-        return RouterOutput
-    ids = Literal.__getitem__(tuple(dict.fromkeys(shown_ids)))
-    return create_model("RouterOutputForTurn", __base__=RouterOutput,
-                        referenced_products=(list[ids], Field(default_factory=list, description="doc_ids of products shown earlier.")))
 
 
 def _cap(text: str | None, n: int, what: str, notes: list[str]) -> str | None:
@@ -142,7 +130,7 @@ def router_node(state: dict) -> dict:
     ids: list[str] = []
     try:
         prompt, ids = system_prompt("router")
-        raw = provider.structured(router_schema(shown_ids), prompt, user, "fast", node="router", prompt_id=ids[-1])
+        raw = provider.structured(RouterOutput, prompt, user, "fast", node="router", prompt_id=ids[-1])
     except Exception as e:  # noqa: BLE001 - any LLM failure ends the turn with an apology
         log.warning("router LLM failed: %s", e)
         return {"final_kind": "apology", "answer_text": replies.APOLOGY, "reply_source": "template", "prompts_used": add_prompts(state, ids),

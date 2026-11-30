@@ -1,7 +1,7 @@
 """Answerer node: which products to recommend, and the words the shopper reads and hears. Owner: C (Leo37257).
 
 One structured LLM call (prompts/answerer.md) -> AnswerOutput: the outcome (recommend / none fit / answer a
-question), up to three picks chosen from the evidence (an enum of the evidence doc ids), the lead sentence for the
+question), up to three picks chosen from the evidence (unknown doc ids are dropped in code), the lead sentence for the
 screen, the spoken summary and an optional follow-up question. The text is free and natural; nothing in it is
 parsed. Everything with a number or an id is built in code from the evidence: the cards (`Recommendation`), the
 citations, the `answer_text` line per product, and the caveats.
@@ -14,9 +14,6 @@ from __future__ import annotations
 import json
 import re
 import time
-from typing import Literal
-
-from pydantic import Field, create_model
 
 from voice_commerce.agent import replies
 from voice_commerce.agent.nodes._common import add_prompts, system_prompt, trace, truncate_words
@@ -38,14 +35,6 @@ MAX_PICKS = 3
 LIVE_ASKS = ("current_price", "availability", "other_stores_price")
 EVIDENCE_FIELDS = ("doc_id", "title", "brand", "category", "price", "price_per_piece", "price_per_oz", "unit_count", "rating",
                    "rating_count", "review_snippets", "materials", "age_range", "features_snippet")
-
-
-def answer_schema(product_ids: list[str]) -> type[AnswerOutput]:
-    """AnswerOutput whose picks can only name products in the evidence."""
-    if not product_ids:
-        return AnswerOutput
-    pick = create_model("AnswerPickForTurn", __base__=AnswerPick, product=(Literal.__getitem__(tuple(product_ids)), ...))
-    return create_model("AnswerOutputForTurn", __base__=AnswerOutput, picks=(list[pick], Field(default_factory=list)))
 
 
 def short_title(title: str, brand: str | None = None, max_words: int = 9) -> str:
@@ -206,7 +195,7 @@ def answerer_node(state: dict) -> dict:
     else:
         try:
             prompt, ids = system_prompt("answerer")
-            raw = provider.structured(answer_schema([p.doc_id for p in ev.products]), prompt, _user_message(state, r, s, ev), "default",
+            raw = provider.structured(AnswerOutput, prompt, _user_message(state, r, s, ev), "default",
                                       node="answerer", prompt_id=ids[-1])
             a, source = AnswerOutput.model_validate(raw.model_dump()), "llm"
         except Exception as e:  # noqa: BLE001 - any LLM failure degrades to evidence cards with a neutral sentence
@@ -216,7 +205,9 @@ def answerer_node(state: dict) -> dict:
     recs = build_recommendations(a, ev, wants_live) if a.outcome != "none_fit" else []
     if a.outcome != "none_fit" and not recs:
         a = _no_evidence_answer(ev, r)
-    data = {"source": source, "outcome": a.outcome, "picks": [p.product for p in a.picks]}
+    known = {p.doc_id for p in ev.products}
+    data = {"source": source, "outcome": a.outcome, "picks": [p.product for p in a.picks],
+            "dropped_picks": [p.product for p in a.picks if p.product not in known]}
     if degraded:
         data["degraded"] = degraded
     return {"answer": a.model_dump(mode="json"), "recommendations": [x.model_dump(mode="json") for x in recs],
