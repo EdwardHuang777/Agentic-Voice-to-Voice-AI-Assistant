@@ -139,7 +139,7 @@ def test_must_filters_use_the_users_words_when_value_is_empty():
 def test_low_relevance_gets_one_rewrite_before_giving_up():
     from voice_commerce.agent.nodes.retriever import Task, _Run
     run = _Run.__new__(_Run)
-    run.hits, run.found_for = {}, {}
+    run.hits, run.found_for, run.exclude = {}, {}, set()
     t = Task(id="t1", kind="candidates")
     t.attempts = 1
     low = [{"doc_id": "amz-1", "score": 0.40, "match_reasons": ["vector"]}]
@@ -148,3 +148,27 @@ def test_low_relevance_gets_one_rewrite_before_giving_up():
     t.attempts = 2
     run._rag_results(t, low)
     assert t.status == "failed" and t.reason == "low_relevance"
+
+
+def test_shown_products_are_left_out_when_the_shopper_wants_others(fake_chat, fake_guard):
+    fake_guard()
+    from voice_commerce.schemas import RouterOutput
+    crayola = "amz-e757234fce03"
+    shown = [{"doc_id": crayola, "title": "Crayola", "price": 19.99}]
+    st = _state()
+    st["router"] = RouterOutput(task="find_products", relation_to_previous="modifies_previous_request", wants_other_products=True).model_dump()
+    st["shown_products"] = shown
+    fake_chat.calls = [[_rag()]]
+    out = retriever_node(st)
+    ids = [p["doc_id"] for p in out["evidence"]["products"]]
+    assert ids and crayola not in ids
+
+
+def test_context_reaches_the_retriever_but_is_never_a_filter(fake_chat, fake_guard):
+    fake_guard()
+    from voice_commerce.schemas import RouterOutput
+    st = _state()
+    st["router"] = RouterOutput(task="find_products", context="six years old, blind").model_dump()
+    fake_chat.calls = [[_rag()]]
+    out = retriever_node(st)
+    assert "blind" in fake_chat.messages[0][1].content and "blind" not in json.dumps(out["tool_calls"][0]["args"])

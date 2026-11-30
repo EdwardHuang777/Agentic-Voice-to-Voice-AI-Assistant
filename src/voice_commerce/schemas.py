@@ -339,6 +339,8 @@ class RouterOutput(BaseModel):
     asks_for: list[AskFor] = Field(default_factory=list)
     clarification_question: str | None = None
     reply: str | None = Field(None, description="Chitchat, about the assistant or out of scope: the router's short reply.")
+    context: str | None = Field(None, description="Who the gift is for and the occasion, as the shopper said it; never a filter.")
+    wants_other_products: bool = Field(False, description="The shopper wants products other than those already shown.")
     safety: RouterSafety = Field(default_factory=RouterSafety)
 
 

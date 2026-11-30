@@ -189,7 +189,7 @@ def _user_message(state: dict, r: RouterOutput, s: Strategy, ev: Evidence) -> st
     products = [{k: v for k, v in p.hit.model_dump(mode="json").items() if k in EVIDENCE_FIELDS} for p in ev.products]
     live = [w.model_dump(mode="json", include={"cite_id", "product", "price", "store", "availability"})
             for w in ev.live if w.match in ("sku", "same_product")]
-    request = {"task": r.task, "relation_to_previous": r.relation_to_previous,
+    request = {"task": r.task, "relation_to_previous": r.relation_to_previous, "context": r.context,
                "needs": [n.model_dump(mode="json", exclude={"id"}) | {"id": n.id} for n in r.needs],
                "asks_for": [a.info for a in r.asks_for], "named_products": [p.model_dump(mode="json") for p in r.named_products],
                "criteria": list(s.criteria)}

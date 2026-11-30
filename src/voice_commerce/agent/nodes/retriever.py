@@ -187,6 +187,7 @@ class _Run:
         self.safety: list[dict] = list(state.get("safety", []))
         self.notes: list[str] = []
         self.masked = state.get("masked") or ""
+        self.exclude = {p["doc_id"] for p in state.get("shown_products") or []} if self.router.wants_other_products else set()
         self.price_tasks_added = self.strategy.web_for != "found_products"
         self.judge_ids: list[str] = []
 
@@ -243,6 +244,8 @@ class _Run:
             self._web_results(task, results)
 
     def _rag_results(self, task: Task, results: list[dict]) -> None:
+        if self.exclude and task.kind == "candidates":
+            results = [h for h in results if h.get("doc_id") not in self.exclude]   # the shopper wants other products
         if not results:
             task.last_outcome = "no_results"
             if task.attempts >= 2:
@@ -301,7 +304,8 @@ class _Run:
                   "done_tasks": [{"task_id": t.id, "kind": t.kind, "status": t.status} for t in self.tasks if t.status != "pending"]}
         if short:
             status["budget_warning"] = f"Not enough calls left for every pending task ({', '.join(short)}): do the most important ones first."
-        return (f"<needs>\n{json.dumps(needs, ensure_ascii=False)}\n</needs>\n"
+        context = f"<context>\n{self.router.context}\n</context>\n" if self.router.context else ""
+        return (f"<needs>\n{json.dumps(needs, ensure_ascii=False)}\n</needs>\n{context}"
                 f"<message>\n{self.masked}\n</message>\n<status>\n{json.dumps(status, ensure_ascii=False)}\n</status>")
 
     def plan_calls(self, tool_calls: list[dict]) -> list[tuple[str, dict, Task]]:
@@ -324,7 +328,7 @@ class _Run:
             self.left[tool] -= 1
             if tool == "rag.search":
                 args = enforce_filters(args, self.router.needs)
-                args.setdefault("k", 5)
+                args.setdefault("k", 10 if self.exclude else 5)   # room for new products when the shown ones are left out
             else:
                 args.setdefault("max_results", WEB_RESULTS)
                 args.setdefault("mode", "shopping")

@@ -81,6 +81,7 @@ def validate_router(out: RouterOutput, user_turns: list[str]) -> tuple[RouterOut
                                          "named_products": [p.model_dump() for p in named], "asks_for": [a.model_dump() for a in asks],
                                          "clarification_question": _cap(out.clarification_question, LONG_FIELD, "clarifying question", notes),
                                          "reply": _cap(out.reply, LONG_FIELD, "reply", notes),
+                                         "context": _cap(out.context, LONG_FIELD, "context", notes),
                                          "safety": safety.model_dump()})
     return clean, notes
 
