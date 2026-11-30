@@ -96,6 +96,13 @@ Other things for C (Leo37257):
 * Measure filter violations against `products.parquet` columns (`price`, `age_min_years`, `age_max_years`,
   `rating`), not against hit text.
 * The score thresholds above were calibrated on 16 queries; the golden set should confirm or adjust them.
+* **Voice recordings from A are in `eval/audio/`** (PR "A: voice recordings for E"): `wang_<1-8>_<quiet|noisy>.wav`,
+  16 clips, mono 16 kHz WAV, 2-12 s each. Recorded as one quiet and one noisy take of all 8 sentences, then
+  split at the pauses (cut points are the quietest moment between sentences, so the natural pauses are kept).
+  Every clip was re-transcribed on its own to check it holds exactly one full sentence. `speakers.csv` has
+  `wang,non-native`; `manifest.csv` was regenerated with `make_manifest.py` (16 clips, no unrecognised names).
+  Note: sentence 3 was read as "What **is** the current price…" (reference says "What's"); this adds one
+  word error to that clip's WER.
 
 ## 4. Known limitations
 
