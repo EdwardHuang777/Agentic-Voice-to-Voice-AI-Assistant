@@ -43,8 +43,11 @@ web results and replies. Details: `docs/architecture.md`, `docs/safety.md`, `pro
 ## 3. Measured difference
 
 Same 22 turns (`scripts/agent_benchmark_scenarios.yaml`), same machine, MCP server and index, Claude Haiku 5.5 for every
-role. Legacy = `main` at the merge base. v1 = the first redesign, with an LLM critic that could veto the text.
-Results: `results/legacy.md`, `results/redesign_v1.md`, `results/redesign.md`.
+role. Legacy = `main` at the merge base `3b3dc4b`, which already contains C's PR #16 (`d00e5ae`). v1 = the first
+redesign, with an LLM critic that could veto the text. Results: `results/legacy.md`, `results/redesign_v1.md`,
+`results/redesign.md`. Legacy was re-run on 2026-11-30 with the same setup (`results/leo_main_rerun.md`): 10 of 22
+answers replaced by the template, 12 rewrites, product-turn median 15.6 s; of its critic's 51 flags, 43 were supported
+by the evidence and 2 real errors were raised (`results/leo_main_rerun_flags.md`).
 
 | | Legacy | v1 (LLM critic) | This PR |
 |---|---|---|---|
@@ -64,9 +67,10 @@ scenarios (typos, speech fillers, emoji, Chinese, a blind child, "show me more",
 
 ## 4. What is not better yet
 
-- **Prose can contradict the cards.** No LLM checks the text at runtime (seen: "7–12 years is a bit young for a
-  10-year-old", a wrong "cheapest"). The cards are always built from evidence. The v1 critic that did check the
-  text flagged 13 supported sentences for 1 real problem; see `why.html`.
+- **Prose can contradict the cards.** Every number in the answer text must appear in the evidence or the request
+  (code check; the failing piece of text is replaced), but comparisons and judgements in the prose are not checked
+  at runtime (seen: "7–12 years is a bit young for a 10-year-old", a wrong "cheapest"). The cards are always built
+  from evidence. The v1 critic that did check the text flagged 13 supported sentences for 1 real problem; see `why.html`.
 - **Data**: the brand field is often the parent company ("VTech" for a LeapFrog product).
 - **One search per turn**: several recipients → "who should we start with?".
 - **The first call after a schema change is slow** (~25 s while the provider compiles the schema), then 9–12 s.
