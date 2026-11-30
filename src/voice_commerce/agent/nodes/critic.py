@@ -21,6 +21,7 @@ import time
 
 from voice_commerce.agent import replies
 from voice_commerce.agent.nodes._common import add_prompts, system_prompt, trace
+from voice_commerce.agent.nodes.answerer import short_title
 from voice_commerce.llm import provider
 from voice_commerce.logging_utils import get_logger
 from voice_commerce.schemas import (
@@ -114,6 +115,24 @@ def choking_note(r: RouterOutput, hits: list[ProductHit]) -> str | None:
     return None
 
 
+def _superlative_pick(r: RouterOutput, recs: list[Recommendation], hits: dict[str, ProductHit]) -> tuple[str, str] | None:
+    """For "which one is cheapest / best rated?" about shown products: (need id, doc_id of the right answer), from the
+    structured price shown or rating. None when the question is not such a comparison."""
+    if r.task != "compare_products" or r.relation_to_previous != "about_shown_products" or not recs:
+        return None
+    n = next((x for x in r.needs if x.relation in ("lower_is_better", "higher_is_better") and x.dimension in ("price", "rating")), None)
+    if n is None:
+        return None
+    values = {x.doc_id: (x.price if n.dimension == "price" else hits[x.doc_id].rating) for x in recs}
+    known = {d: v for d, v in values.items() if v is not None}
+    if not known:
+        return None
+    pick = (min if n.relation == "lower_is_better" else max)(known, key=known.get)
+    if values.get(recs[0].doc_id) == known[pick]:
+        pick = recs[0].doc_id            # a tie with the answer's own top pick is fine
+    return n.id, pick
+
+
 def legacy_critic(verdict: str, out: CriticOutput, violations: list[str]) -> CriticReport:
     """The old CriticReport shape (E's evaluation reads AgentResult.critic)."""
     return CriticReport(verdict={"revise": "revise", "fail": "fail"}.get(verdict, "pass"), grounded=not out.problems,
@@ -174,8 +193,25 @@ def critic_node(state: dict) -> dict:
                     removed.setdefault(rec.doc_id, []).append(n.id)
                     notes.append(f"{rec.doc_id}: must need {n.id} ({n.label or n.value}) is {st}")
 
+    caveats: list[str] = []
+    if r.relation_to_previous == "about_shown_products" and r.task in ("product_question", "compare_products") and removed:
+        # The shopper asks about products already shown (e.g. their current price): keep them, say what they miss.
+        for d, ns in removed.items():
+            rec = next(x for x in recs if x.doc_id == d)
+            caveats.append(f"{short_title(rec.title, rec.brand, 6)} doesn't meet: {', '.join(needs[i].quote for i in ns if i in needs)}.")
+        notes.append("question about shown products: unmet must needs reported as caveats, not removed")
+        removed = {}
     kept = [x for x in recs if x.doc_id not in removed]
-    caveats = [replies.HAZARD_NOTES[p.hazard] for p in out.problems if p.type == "missing_safety_note" and p.hazard]
+    extra_feedback: list[dict] = []
+    best = _superlative_pick(r, kept, hits)
+    if best:
+        need_id, best_id = best
+        if kept[0].doc_id == best_id:
+            kept = kept[:1]                  # "which one is cheapest?" has one answer
+        else:
+            extra_feedback.append({"type": "wrong_top_pick", "product": best_id, "need": need_id})
+            notes.append(f"top pick is not the {need_id} winner {best_id}")
+    caveats += [replies.HAZARD_NOTES[p.hazard] for p in out.problems if p.type == "missing_safety_note" and p.hazard]
     note = choking_note(r, [hits[x.doc_id] for x in kept])
     if note:
         caveats.append(note)
@@ -196,13 +232,13 @@ def critic_node(state: dict) -> dict:
                    "answer": a.model_copy(update={"lead": lead, "spoken": lead, "follow_up": None}).model_dump()}
         verdict = "pass"
         summary = "LLM check failed: code checks only, neutral text"
-    elif (triggered or removed) and state.get("revise_count", 0) < 1:
-        feedback = [p.model_dump(mode="json") for p in triggered]
+    elif (triggered or removed or extra_feedback) and state.get("revise_count", 0) < 1:
+        feedback = [p.model_dump(mode="json") for p in triggered] + extra_feedback
         feedback += [{"type": "must_need_not_met", "product": d, "need": i} for d, ns in removed.items() for i in ns]
         update |= {"feedback": feedback, "revise_count": 1, "recommendations": [x.model_dump(mode="json") for x in kept]}
         verdict = "revise"
         summary = f"revise: {len(triggered)} problem(s), {len(removed)} pick(s) removed"
-    elif triggered or removed:
+    elif triggered or removed or extra_feedback:
         named = {p.product for p in triggered if p.where == "card_why"}
         lead = replies.neutral_lead(len(kept), r.needs)
         kept = [x.model_copy(update={"why": ""}) if x.doc_id in named else x for x in kept]

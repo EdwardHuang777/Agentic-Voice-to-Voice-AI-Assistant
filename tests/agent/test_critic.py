@@ -129,3 +129,38 @@ def test_choking_note_for_under_three():
 def test_legacy_critic():
     rep = legacy_critic("revise", CriticOutput(problems=[CriticProblem(quote="glows", where="lead", type="unsupported")]), ["amz-2 fails n1"])
     assert rep.verdict == "revise" and rep.unsupported_claims == ["glows"] and rep.constraint_violations == ["amz-2 fails n1"] and not rep.grounded
+
+
+def _shown_state(needs, hits, picks, relation="about_shown_products", task="product_question", prices=None):
+    st = _state(needs=needs, hits=hits)
+    r = RouterOutput(task=task, relation_to_previous=relation, needs=list(needs), referenced_products=[h.doc_id for h in hits])
+    st["router"] = r.model_dump()
+    st["answer"] = AnswerOutput(outcome="answer_question" if task == "product_question" else "recommend",
+                                picks=[AnswerPick(product=p) for p in picks], lead="Here they are.", spoken="Here they are.").model_dump()
+    prices = prices or {h.doc_id: h.price for h in hits}
+    st["recommendations"] = [Recommendation(rank=i + 1, doc_id=p, title=f"Puzzle {p}", price=prices[p]).model_dump() for i, p in enumerate(picks)]
+    return st
+
+
+def test_questions_about_shown_products_keep_them_and_note_the_budget(fake_llm):
+    fake_llm["CriticOutput"] = CriticOutput()
+    st = _shown_state([_need("n1", "price", "at_most", number=15)], [_hit("amz-1"), _hit("amz-2")], ["amz-1", "amz-2"], prices={"amz-1": 18.99, "amz-2": 9.99})
+    out = critic_node(st)
+    assert [x["doc_id"] for x in out["recommendations"]] == ["amz-1", "amz-2"] and out["critic"]["verdict"] == "pass"
+    assert any("Puzzle amz-1" in c and "q" in c for c in out["caveats_extra"])
+
+
+def test_which_one_is_cheapest_keeps_only_the_cheapest(fake_llm):
+    fake_llm["CriticOutput"] = CriticOutput()
+    cheap = _need("n2", "price", "lower_is_better", strength="preference")
+    st = _shown_state([cheap], [_hit("amz-1", price=9.99), _hit("amz-2", price=7.99)], ["amz-2", "amz-1"], task="compare_products")
+    out = critic_node(st)
+    assert [x["doc_id"] for x in out["recommendations"]] == ["amz-2"] and out["critic"]["verdict"] == "pass"
+
+
+def test_wrong_cheapest_pick_is_sent_back(fake_llm):
+    fake_llm["CriticOutput"] = CriticOutput()
+    cheap = _need("n2", "price", "lower_is_better", strength="preference")
+    st = _shown_state([cheap], [_hit("amz-1", price=9.99), _hit("amz-2", price=7.99)], ["amz-1", "amz-2"], task="compare_products")
+    out = critic_node(st)
+    assert out["critic"]["verdict"] == "revise" and {"type": "wrong_top_pick", "product": "amz-2", "need": "n2"} in out["feedback"]
