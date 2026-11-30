@@ -69,6 +69,7 @@ class Task:
     reason: str | None = None
     attempts: int = 0
     last_query: str | None = None
+    last_outcome: str | None = None    # "no_results" | "low_relevance": what the previous search found (shown to the LLM)
 
     @property
     def label(self) -> str:
@@ -243,12 +244,15 @@ class _Run:
 
     def _rag_results(self, task: Task, results: list[dict]) -> None:
         if not results:
+            task.last_outcome = "no_results"
             if task.attempts >= 2:
                 task.status, task.reason = "failed", "no_results"
             return                                   # stays pending once: the LLM may relax a preference
         if any("vector" in (h.get("match_reasons") or []) for h in results) and max(h.get("score") or 0 for h in results) < _floor():
-            task.status, task.reason = "failed", "low_relevance"
-            return
+            task.last_outcome = "low_relevance"
+            if task.attempts >= 2:
+                task.status, task.reason = "failed", "low_relevance"
+            return                                   # stays pending once: the LLM may describe the product better
         keep = results[:1] if task.kind == "named" else results
         for h in keep:
             self.hits.setdefault(h["doc_id"], h)
@@ -289,7 +293,7 @@ class _Run:
                 h = self.hits.get(t.target) or self.referenced.get(t.target) or {}
                 item["product"] = {k: h.get(k) for k in ("doc_id", "title", "brand", "sku")}
             if t.attempts:
-                item["previous_attempt"] = {"query": t.last_query, "results": 0}
+                item["previous_attempt"] = {"query": t.last_query, "found": t.last_outcome or "no_results"}
             tasks.append(item)
         need_calls = {"rag.search": sum(t.kind != "price_check" for t in pending), "web.search": sum(t.kind == "price_check" for t in pending)}
         short = [k for k, v in need_calls.items() if v > self.left[k]]
@@ -380,7 +384,7 @@ def retriever_node(state: dict) -> dict:
         if all(run.left["web.search" if t.kind == "price_check" else "rag.search"] <= 0 for t in pending):
             stop = "budget spent"
             for t in pending:
-                t.status, t.reason = "failed", "budget_exhausted"
+                t.status, t.reason = "failed", t.last_outcome or "budget_exhausted"   # what the last search found, if any
             break
         if rounds >= MAX_ROUNDS or (rounds and time.perf_counter() - t0 > LOOP_DEADLINE_S):
             stop = "round limit" if rounds >= MAX_ROUNDS else "deadline"
@@ -407,7 +411,7 @@ def retriever_node(state: dict) -> dict:
         if not calls:
             stop = "no calls"
             for t in run.pending():
-                t.status, t.reason = "failed", "no_results"
+                t.status, t.reason = "failed", t.last_outcome or "no_results"
             break
         run.execute(run.plan_calls(calls))
         if run.statuses() == before:

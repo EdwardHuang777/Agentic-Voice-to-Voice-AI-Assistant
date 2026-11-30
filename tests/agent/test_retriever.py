@@ -134,3 +134,17 @@ def test_retriever_degrades_to_one_coded_search(fake_chat, fake_guard):
 def test_must_filters_use_the_users_words_when_value_is_empty():
     n = Need(id="n1", dimension="brand", relation="equals", value="", strength="must", quote="Melissa and Doug")
     assert enforce_filters({"query": "puzzle"}, [n])["filters"]["brand"] == "Melissa and Doug"
+
+
+def test_low_relevance_gets_one_rewrite_before_giving_up():
+    from voice_commerce.agent.nodes.retriever import Task, _Run
+    run = _Run.__new__(_Run)
+    run.hits, run.found_for = {}, {}
+    t = Task(id="t1", kind="candidates")
+    t.attempts = 1
+    low = [{"doc_id": "amz-1", "score": 0.40, "match_reasons": ["vector"]}]
+    run._rag_results(t, low)
+    assert t.status == "pending" and t.last_outcome == "low_relevance"
+    t.attempts = 2
+    run._rag_results(t, low)
+    assert t.status == "failed" and t.reason == "low_relevance"
