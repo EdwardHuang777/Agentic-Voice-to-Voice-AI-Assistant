@@ -9,7 +9,6 @@ graph TD;
 	router(router)
 	planner(planner)
 	retriever(retriever)
-	reconciler(reconciler)
 	answerer(answerer)
 	critic(critic)
 	output_guard(output_guard)
@@ -21,13 +20,11 @@ graph TD;
 	critic -.-> output_guard;
 	input_guard -.-> finalize;
 	input_guard -.-> router;
-	output_guard -.-> answerer;
-	output_guard -.-> finalize;
+	output_guard --> finalize;
 	planner --> retriever;
-	reconciler --> answerer;
-	retriever -.-> planner;
-	retriever -.-> reconciler;
+	retriever --> answerer;
 	router -.-> finalize;
+	router -.-> output_guard;
 	router -.-> planner;
 	finalize --> __end__;
 	classDef default fill:#f2f0ff,line-height:1.2

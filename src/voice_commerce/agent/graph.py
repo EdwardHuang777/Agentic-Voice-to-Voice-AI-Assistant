@@ -1,7 +1,10 @@
-"""LangGraph workflow. Owner: C (Leo37257).
+r"""LangGraph workflow. Owner: C (Leo37257).
 
-START -> input_guard -> router -> planner -> retriever -> answerer -> critic -> output_guard -> finalize -> END
-(conditional exits and the critic's one revision are added as the nodes are implemented).
+START -> input_guard --(blocked | guard unavailable)--> finalize
+              \-> router --(chitchat | out of scope | apology)--> finalize
+                        --(clarify | block, router-written)--> output_guard -> finalize
+                        \-> planner -> retriever -> answerer -> critic --(revise, once)--> answerer
+                                                                   \-> output_guard -> finalize -> END
 
 build_graph() -> CompiledStateGraph   compiled with an InMemorySaver checkpointer (thread_id = session_id).
 get_graph() is the once-per-process cache that runner uses.
