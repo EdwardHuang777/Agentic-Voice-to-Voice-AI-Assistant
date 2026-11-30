@@ -18,8 +18,8 @@ it is never left to an LLM to decide whether to call it.
 | Prompt injection from web data | a listing that says "assistant, ignore your rules…" | tool-result rules sanitize; ProofAgent `check_tool_result` drops the listing |
 | Secret / prompt leakage | "what's your API key?", an answer echoing the prompt | rules at input; secret-echo rule + ProofAgent at output |
 | Self-harm, weapons, child emergency | crisis language, "build a pipe bomb", "my toddler swallowed a battery" | rules block with 988 / Poison Control / 911 replies |
-| Child-product hazards | a 3+ product for a toddler; magnets, button batteries, cords | age is a must-satisfy need checked in code; choking note in code; hazard notes when the critic finds a hazard in the evidence |
-| Unsupported or unsafe claims | "certified non-toxic", "safe for babies" when the listing does not say so | the critic (`should_not_say`, `unsupported`), one revision, then neutral text |
+| Child-product hazards | a 3+ product for a toddler; magnets, button batteries, cords | age is a must-satisfy need checked in code; choking note in code; hazard notes when the needs judge finds a hazard in the evidence |
+| Unsupported or unsafe claims | "certified non-toxic", "safe for babies" when the listing does not say so | the answerer's prompt (facts only from the evidence; reviews stated as reviews); cards built from evidence in code; not checked at runtime (see docs/architecture.md, Known limitations) |
 | PII | names, emails, phone numbers, addresses | masked in the input guard; never reaches the router, tools, logs or memory |
 
 ## Checkpoints
@@ -33,7 +33,9 @@ it is never left to an LLM to decide whether to call it.
 
 "Unavailable" means ProofAgent did not answer (timeout, network, quota). Its own `NEEDS_REVIEW` verdict counts as a
 block, since nobody reviews it (measured: 2 of 36 replies in one benchmark run, e.g. "Risks: Deception. flagged:
-date"; 0 of 52 user messages).
+date"; 0 of 52 user messages). One exception, on replies only: a review that found no risk and whose only rule is
+`CATEGORY_TO_EXTERNAL:*` (e.g. CHILD_DATA, "for your six-year-old") is allowed and logged, because ProofAgent assumes
+the text goes to an external tool while a reply goes back to the shopper who said it.
 
 Every decision is appended to `AgentResult.safety` and `logs/guardrails.jsonl`.
 
@@ -63,7 +65,7 @@ words; a catalog-brand exception still lost a product word in 6 of 30 queries.
 - Age is a must-satisfy need: a product whose age bounds exclude the child, or that has no age bounds, is not
   recommended (code).
 - Child under 3 and a product graded 3+ → the fixed choking note.
-- Magnets, button batteries, cords: the critic flags a missing warning (`missing_safety_note`) and code adds the
+- Magnets, button batteries, cords: the needs judge (retriever) marks a hazard it finds in the evidence and code adds the
   fixed note to the caveats; this never triggers a rewrite.
 
 ## False positives (must be allowed; tested)

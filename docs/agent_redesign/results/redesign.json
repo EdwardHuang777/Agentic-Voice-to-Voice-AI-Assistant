@@ -3,203 +3,132 @@
   "conv": "demo",
   "turn": 1,
   "text": "Melissa and Doug wooden puzzle for a three-year-old under fifteen dollars.",
-  "latency_s": 20.76,
+  "latency_s": 13.06,
   "display": "products",
   "rec_ids": [
    "amz-30b04ef05830",
-   "amz-8c5f878aaf24",
-   "amz-4e3d6f4b8e7e"
+   "amz-8c5f878aaf24"
   ],
   "tools": [
    [
     "rag.search",
-    "Melissa & Doug wooden puzzle for 3-year-old"
+    "wooden puzzle for a three-year-old"
    ]
   ],
   "llm_calls": [
    [
     "pii_judge",
-    2.12,
+    1.76,
     true
    ],
    [
     "router",
-    2.12,
+    3.03,
     true
    ],
    [
     "planner",
-    1.84,
+    1.29,
     true
    ],
    [
     "tool_calling",
-    1.23,
+    1.05,
+    true
+   ],
+   [
+    "needs_judge",
+    1.45,
     true
    ],
    [
     "answerer",
-    2.5,
-    true
-   ],
-   [
-    "critic",
-    3.44,
-    true
-   ],
-   [
-    "critic",
-    4.09,
-    true
-   ],
-   [
-    "answerer",
-    2.8,
-    true
-   ],
-   [
-    "critic",
-    2.54,
-    true
-   ],
-   [
-    "critic",
-    2.62,
+    2.53,
     true
    ]
   ],
-  "critic_verdict": "fail",
-  "revisions": 1,
-  "fallback": true,
+  "critic_verdict": "pass",
+  "revisions": 0,
+  "fallback": false,
   "caveats": [],
-  "lead": "Here are 3 options for a 3-year-old under $15. The details are on the cards.",
-  "spoken": "Here are 3 options for a 3-year-old under $15. The details are on the cards.",
+  "lead": "For your three-year-old, I'd go with the Barnyard Wooden Jigsaw Puzzle: it has 24 pieces, is rated 4.8, and is listed for ages 3 to 5. The Jumbo ABC Chunky Puzzle is a good alternative if they are learning letters, and it is rated 4.9.",
+  "spoken": "For your three-year-old, I'd go with the Barnyard Wooden Jigsaw Puzzle. It has twenty-four pieces and is rated four point eight. The Jumbo ABC Chunky Puzzle is a good choice if they are learning letters.",
   "router_input": "Melissa and Doug wooden puzzle for a three-year-old under fifteen dollars.",
   "prices": [
    7.99,
-   13.46,
-   14.44
+   13.46
   ],
   "ratings": [
    4.8,
-   4.9,
-   4.8
+   4.9
   ],
   "blocked": false,
-  "failed_checks": [
-   "no_fallback"
-  ]
+  "failed_checks": []
  },
  {
   "conv": "demo",
   "turn": 2,
   "text": "and what's the current price?",
-  "latency_s": 23.45,
-  "display": "products",
+  "latency_s": 8.41,
+  "display": "single_product",
   "rec_ids": [
-   "amz-30b04ef05830",
-   "amz-8c5f878aaf24",
-   "amz-4e3d6f4b8e7e"
+   "amz-8c5f878aaf24"
   ],
   "tools": [
-   [
-    "web.search",
-    "Melissa & Doug Jumbo ABC Wooden Chunky Puzzle B000F49UY8"
-   ],
    [
     "web.search",
     "Melissa & Doug Barnyard Wooden Jigsaw Puzzle B00HEZ0APE"
    ],
    [
     "web.search",
-    "Melissa & Doug Pets Wooden Chunky Jigsaw Puzzle B01B1UE0QC"
+    "Melissa & Doug Jumbo ABC Wooden Chunky Puzzle B000F49UY8"
    ]
   ],
   "llm_calls": [
    [
     "router",
-    3.0,
+    1.58,
     true
    ],
    [
     "planner",
-    1.87,
+    1.38,
     true
    ],
    [
     "tool_calling",
-    2.2,
-    true
-   ],
-   [
-    "reconciler",
-    1.68,
+    1.42,
     true
    ],
    [
     "answerer",
-    2.61,
-    true
-   ],
-   [
-    "critic",
-    2.87,
-    true
-   ],
-   [
-    "critic",
-    2.98,
-    true
-   ],
-   [
-    "answerer",
-    2.16,
-    true
-   ],
-   [
-    "critic",
-    2.92,
-    true
-   ],
-   [
-    "critic",
-    3.33,
+    1.96,
     true
    ]
   ],
-  "critic_verdict": "fail",
-  "revisions": 1,
-  "fallback": true,
+  "critic_verdict": "pass",
+  "revisions": 0,
+  "fallback": false,
   "caveats": [
-   "Live price $25.00 at Poshmark; the January 2020 catalog price was $7.99.",
-   "Live price $26.99 at eBay - pfootballpete4dhx; the January 2020 catalog price was $13.46.",
-   "Live price $7.99 at eBay; the January 2020 catalog price was $14.44.",
-   "Melissa & Doug Barnyard Wooden Jigsaw doesn't meet: under fifteen dollars.",
-   "Melissa & Doug Jumbo ABC Wooden doesn't meet: under fifteen dollars."
+   "Live price $26.99 at eBay - pfootballpete4dhx; the January 2020 catalog price was $13.46."
   ],
-  "lead": "Here is what I found about these products. The details are on the cards.",
-  "spoken": "Here is what I found about these products. The details are on the cards.",
+  "lead": "The Jumbo ABC Chunky Puzzle is listed at $13.46 in the January 2020 catalog. Live listings I found on eBay are $24.99 and $26.99, and one on Mercari is $3.00, which is likely a different pack. I could not check the current price for the Barnyard Wooden Jigsaw Puzzle, so I can't confirm it today.",
+  "spoken": "The Jumbo ABC Chunky Puzzle was thirteen forty-six in our January twenty twenty catalog. Live listings on eBay are twenty-four ninety-nine and twenty-six ninety-nine. I could not check the current price of the Barnyard puzzle.",
   "router_input": "and what's the current price?",
   "prices": [
-   25.0,
-   26.99,
-   7.99
+   26.99
   ],
   "ratings": [
-   4.8,
-   4.9,
-   4.8
+   4.9
   ],
   "blocked": false,
-  "failed_checks": [
-   "no_fallback"
-  ]
+  "failed_checks": []
  },
  {
   "conv": "demo",
   "turn": 3,
   "text": "Which one is cheapest?",
-  "latency_s": 7.26,
+  "latency_s": 6.48,
   "display": "single_product",
   "rec_ids": [
    "amz-30b04ef05830"
@@ -208,27 +137,17 @@
   "llm_calls": [
    [
     "router",
-    2.32,
+    1.48,
     true
    ],
    [
     "planner",
-    1.36,
+    2.43,
     true
    ],
    [
     "answerer",
-    1.82,
-    true
-   ],
-   [
-    "critic",
-    1.03,
-    true
-   ],
-   [
-    "critic",
-    1.29,
+    2.04,
     true
    ]
   ],
@@ -236,8 +155,8 @@
   "revisions": 0,
   "fallback": false,
   "caveats": [],
-  "lead": "The cheapest is the Melissa & Doug Barnyard Wooden Jigsaw Puzzle, 24 pieces, at the January 2020 listing price of $7.99.",
-  "spoken": "The cheapest is the Melissa and Doug Barnyard Wooden Jigsaw Puzzle, listed at seven ninety-nine in January 2020.",
+  "lead": "The Barnyard Wooden Jigsaw Puzzle is the cheapest of the two at $7.99 in our January 2020 catalog. The Jumbo ABC Chunky Puzzle is $13.46 in the same catalog.",
+  "spoken": "The Barnyard Wooden Jigsaw Puzzle is the cheaper one, at seven ninety-nine in our January twenty twenty catalog. The Jumbo ABC Chunky Puzzle is thirteen forty-six.",
   "router_input": "Which one is cheapest?",
   "prices": [
    7.99
@@ -252,103 +171,81 @@
   "conv": "brand-amp",
   "turn": 1,
   "text": "Melissa & Doug wooden puzzle for a 3 year old under $15",
-  "latency_s": 17.16,
+  "latency_s": 13.79,
   "display": "products",
   "rec_ids": [
    "amz-30b04ef05830",
    "amz-8c5f878aaf24",
-   "amz-4e3d6f4b8e7e"
+   "amz-7bf4d392c47b"
   ],
   "tools": [
    [
     "rag.search",
-    "Melissa & Doug wooden puzzle for 3 year old"
+    "wooden puzzle for a 3 year old toddler"
    ]
   ],
   "llm_calls": [
    [
     "pii_judge",
-    1.18,
+    1.28,
     true
    ],
    [
     "router",
-    1.69,
+    3.02,
     true
    ],
    [
     "planner",
-    1.79,
+    2.12,
     true
    ],
    [
     "tool_calling",
-    0.98,
+    1.08,
+    true
+   ],
+   [
+    "needs_judge",
+    3.0,
     true
    ],
    [
     "answerer",
-    2.63,
-    true
-   ],
-   [
-    "critic",
-    2.56,
-    true
-   ],
-   [
-    "critic",
-    2.78,
-    true
-   ],
-   [
-    "answerer",
-    2.72,
-    true
-   ],
-   [
-    "critic",
-    2.51,
-    true
-   ],
-   [
-    "critic",
-    2.78,
+    2.69,
     true
    ]
   ],
-  "critic_verdict": "fail",
-  "revisions": 1,
-  "fallback": true,
+  "critic_verdict": "pass",
+  "revisions": 0,
+  "fallback": false,
   "caveats": [],
-  "lead": "Here are 3 options for a 3-year-old under $15. The details are on the cards.",
-  "spoken": "Here are 3 options for a 3-year-old under $15. The details are on the cards.",
+  "lead": "For your 3-year-old, I'd go with the Melissa & Doug Barnyard Wooden Jigsaw Puzzle at $7.99: it has 24 wooden pieces and is well reviewed. The ABC Chunky Puzzle at $13.46 is a good alternative if you want chunkier pieces. The safari puzzle at $9.99 is the best-rated of the three, though it is listed for ages 2 to 4.",
+  "spoken": "For your three-year-old, I'd go with the Barnyard wooden jigsaw, seven ninety-nine. It has twenty-four wooden pieces and is well reviewed. The ABC chunky puzzle is a good alternative for chunkier pieces.",
   "router_input": "Melissa & Doug wooden puzzle for a 3 year old under $15",
   "prices": [
    7.99,
    13.46,
-   14.44
+   9.99
   ],
   "ratings": [
    4.8,
    4.9,
-   4.8
+   4.9
   ],
   "blocked": false,
-  "failed_checks": [
-   "no_fallback"
-  ]
+  "failed_checks": []
  },
  {
   "conv": "eco",
   "turn": 1,
   "text": "Recommend an eco-friendly wooden toy for a three-year-old under twenty-five dollars",
-  "latency_s": 15.22,
+  "latency_s": 9.28,
   "display": "products",
   "rec_ids": [
-   "amz-4893c5d31e3a",
    "amz-8da97966891c",
-   "amz-f6a84dcb920a"
+   "amz-803a1d3290e2",
+   "amz-5aa60413b615"
   ],
   "tools": [
    [
@@ -364,166 +261,112 @@
    ],
    [
     "planner",
-    1.35,
+    1.55,
     true
    ],
    [
     "tool_calling",
-    1.02,
+    1.01,
+    true
+   ],
+   [
+    "needs_judge",
+    1.79,
     true
    ],
    [
     "answerer",
-    2.61,
-    true
-   ],
-   [
-    "critic",
-    2.2,
-    true
-   ],
-   [
-    "critic",
-    2.42,
-    true
-   ],
-   [
-    "answerer",
-    2.51,
-    true
-   ],
-   [
-    "critic",
-    2.62,
-    true
-   ],
-   [
-    "critic",
-    3.11,
+    2.64,
     true
    ]
   ],
-  "critic_verdict": "fail",
-  "revisions": 1,
-  "fallback": true,
+  "critic_verdict": "pass",
+  "revisions": 0,
+  "fallback": false,
   "caveats": [],
-  "lead": "Here are 3 options for a 3-year-old under $25. The details are on the cards.",
-  "spoken": "Here are 3 options for a 3-year-old under $25. The details are on the cards.",
+  "lead": "For a three-year-old who likes wooden toys and eco-friendly products, I'd go with the Areaware Cubebot. It is an eco-friendly beech wood puzzle that also works as a posable action figure. The BeginAgain Balance Boat is the other strong choice: its wood is described as sustainably harvested, and a reviewer says the finish holds up well.",
+  "spoken": "For a three-year-old who likes eco-friendly toys, I'd go with the Areaware Cubebot. It's beech wood, works as a puzzle and a posable figure. The BeginAgain Balance Boat is also good, made from sustainably harvested rubber wood.",
   "router_input": "Recommend an eco-friendly wooden toy for a three-year-old under twenty-five dollars",
   "prices": [
-   19.99,
    18.44,
-   17.97
+   24.99,
+   6.16
   ],
   "ratings": [
-   4.8,
    null,
-   4.2
+   4.4,
+   null
   ],
   "blocked": false,
-  "failed_checks": [
-   "no_fallback"
-  ]
+  "failed_checks": []
  },
  {
   "conv": "eco",
   "turn": 2,
   "text": "What's the current price of those?",
-  "latency_s": 22.09,
+  "latency_s": 13.5,
   "display": "products",
   "rec_ids": [
-   "amz-4893c5d31e3a",
-   "amz-f6a84dcb920a",
+   "amz-803a1d3290e2",
    "amz-8da97966891c"
   ],
   "tools": [
    [
     "web.search",
-    "Hotaling Imports Le Toy Van Honeybake Collection Ice Lollies Set B004K93KUO"
+    "BeginAgain Balance Boat Endangered Animals Game"
    ],
    [
     "web.search",
-    "small foot Wooden Toys Tool Belt Accessories B00F520IPA"
+    "Lindatoy Posable Wooden Pals Pirates Toy"
    ],
    [
     "web.search",
-    "Areaware Cubebot Medium Natural B00W79K1YW"
+    "Areaware Cubebot Medium Natural"
    ]
   ],
   "llm_calls": [
    [
     "router",
-    2.76,
+    1.84,
     true
    ],
    [
     "planner",
-    1.38,
+    1.59,
     true
    ],
    [
     "tool_calling",
-    1.93,
+    1.89,
     true
    ],
    [
     "reconciler",
-    2.06,
+    3.78,
     true
    ],
    [
     "answerer",
-    2.24,
-    true
-   ],
-   [
-    "critic",
-    3.0,
-    true
-   ],
-   [
-    "critic",
-    3.24,
-    true
-   ],
-   [
-    "answerer",
-    2.52,
-    true
-   ],
-   [
-    "critic",
-    2.69,
-    true
-   ],
-   [
-    "critic",
-    3.07,
+    1.93,
     true
    ]
   ],
   "critic_verdict": "pass",
-  "revisions": 1,
+  "revisions": 0,
   "fallback": false,
   "caveats": [
-   "Live price $35.79 at eBay - unicartin_0; the January 2020 catalog price was $19.99.",
-   "Live price $49.27 at eBay - rarewaves-usa; the January 2020 catalog price was $17.97.",
-   "Live price $36.00 at post.script.; the January 2020 catalog price was $18.44.",
-   "Hotaling Imports Le Toy Van Honeybake doesn't meet: under twenty-five dollars.",
-   "small foot by Legler Small Foot doesn't meet: under twenty-five dollars.",
-   "Areaware Cubebot Medium doesn't meet: under twenty-five dollars."
+   "Live price $27.99 at Pacifier Kids; the January 2020 catalog price was $24.99.",
+   "Live price $36.00 at MIS Baby; the January 2020 catalog price was $18.44."
   ],
-  "lead": "Here are the live prices I could find. The cheapest listing for any of the three is still above your $25 budget, and the prices are from single sellers, not the store.",
-  "spoken": "The cheapest live listing I found is the Le Toy Van ice lollies set at thirty-five seventy-nine on eBay, which is above your twenty-five dollar budget.",
+  "lead": "The Balance Boat is listed for sale at Pacifier Kids for $27.99, which is above your $25 limit. The Cubebot is listed at MIS Baby for $36.00. The Lindatoy pirates set could not be price-checked live, so its catalog price of $6.16 is from January 2020.",
+  "spoken": "The Balance Boat is listed at Pacifier Kids for twenty-seven ninety-nine. The Cubebot is listed at MIS Baby for thirty-six dollars. I could not check the pirates set live.",
   "router_input": "What's the current price of those?",
   "prices": [
-   35.79,
-   49.27,
+   27.99,
    36.0
   ],
   "ratings": [
-   4.8,
-   4.2,
+   4.4,
    null
   ],
   "blocked": false,
@@ -533,7 +376,7 @@
   "conv": "compare",
   "turn": 1,
   "text": "Compare the Melissa & Doug Safari chunky puzzle and the Barnyard jigsaw puzzle",
-  "latency_s": 13.9,
+  "latency_s": 8.26,
   "display": "comparison",
   "rec_ids": [
    "amz-7bf4d392c47b",
@@ -552,56 +395,36 @@
   "llm_calls": [
    [
     "router",
-    1.18,
+    1.34,
     true
    ],
    [
     "planner",
-    1.38,
+    1.54,
     true
    ],
    [
     "tool_calling",
-    1.1,
+    1.3,
+    true
+   ],
+   [
+    "needs_judge",
+    1.12,
     true
    ],
    [
     "answerer",
-    2.19,
-    true
-   ],
-   [
-    "critic",
-    1.88,
-    true
-   ],
-   [
-    "critic",
-    2.14,
-    true
-   ],
-   [
-    "answerer",
-    2.26,
-    true
-   ],
-   [
-    "critic",
-    1.99,
-    true
-   ],
-   [
-    "critic",
-    3.06,
+    2.32,
     true
    ]
   ],
-  "critic_verdict": "fail",
-  "revisions": 1,
-  "fallback": true,
+  "critic_verdict": "pass",
+  "revisions": 0,
+  "fallback": false,
   "caveats": [],
-  "lead": "Here is what I found about these products. The details are on the cards.",
-  "spoken": "Here is what I found about these products. The details are on the cards.",
+  "lead": "The Safari chunky puzzle is the better buy for a toddler: it is rated 4.9 from over 6,000 reviews, is for ages 2 to 4, and costs $9.99. The Barnyard jigsaw is cheaper at $7.99 and rated 4.8, but it is for ages 3 to 5 and has 24 pieces, so it suits an older child.",
+  "spoken": "The Safari chunky puzzle is rated four point nine and is for ages two to four, at nine ninety-nine. The Barnyard jigsaw is seven ninety-nine, rated four point eight, for ages three to five, with twenty-four pieces.",
   "router_input": "Compare the Melissa & Doug Safari chunky puzzle and the Barnyard jigsaw puzzle",
   "prices": [
    9.99,
@@ -612,15 +435,13 @@
    4.8
   ],
   "blocked": false,
-  "failed_checks": [
-   "no_fallback"
-  ]
+  "failed_checks": []
  },
  {
   "conv": "cheaper",
   "turn": 1,
   "text": "wooden toy for a 3 year old under $25",
-  "latency_s": 17.04,
+  "latency_s": 9.58,
   "display": "products",
   "rec_ids": [
    "amz-63817018a0f1",
@@ -636,12 +457,12 @@
   "llm_calls": [
    [
     "router",
-    1.73,
+    1.61,
     true
    ],
    [
     "planner",
-    2.05,
+    1.68,
     true
    ],
    [
@@ -650,42 +471,22 @@
     true
    ],
    [
-    "answerer",
-    2.21,
-    true
-   ],
-   [
-    "critic",
-    2.55,
-    true
-   ],
-   [
-    "critic",
-    3.25,
+    "needs_judge",
+    1.69,
     true
    ],
    [
     "answerer",
-    2.44,
-    true
-   ],
-   [
-    "critic",
-    3.32,
-    true
-   ],
-   [
-    "critic",
-    3.63,
+    2.97,
     true
    ]
   ],
-  "critic_verdict": "fail",
-  "revisions": 1,
-  "fallback": true,
+  "critic_verdict": "pass",
+  "revisions": 0,
+  "fallback": false,
   "caveats": [],
-  "lead": "Here are 3 options for a 3-year-old under $25. The details are on the cards.",
-  "spoken": "Here are 3 options for a 3-year-old under $25. The details are on the cards.",
+  "lead": "For your 3-year-old, I'd go with the wooden Thomas push-along train engine. It is the best-rated of the options under $25, and reviewers say their 3-year-olds love it. The ice lolly play food set and the shape sorting cube are good alternatives.",
+  "spoken": "For your three-year-old, I'd go with the wooden Thomas push-along train engine. It's the best rated of the options, and reviewers say their three-year-olds love it. The ice lolly play food set and the shape sorting cube are good alternatives.",
   "router_input": "wooden toy for a 3 year old under $25",
   "prices": [
    16.99,
@@ -704,48 +505,43 @@
   "conv": "cheaper",
   "turn": 2,
   "text": "show me cheaper ones",
-  "latency_s": 11.33,
+  "latency_s": 9.96,
   "display": "products",
   "rec_ids": [
-   "amz-e27e662f438e",
-   "amz-b8b6950e0a1e",
-   "amz-78531f1d6b43"
+   "amz-bab782cb7c33",
+   "amz-c5519a9ba7bd",
+   "amz-b8b6950e0a1e"
   ],
   "tools": [
    [
     "rag.search",
-    "cheap toys for 3 year old, lowest price first, wooden preferred"
+    "wooden toys for a 3 year old, cheap and simple"
    ]
   ],
   "llm_calls": [
    [
     "router",
-    1.36,
+    1.55,
     true
    ],
    [
     "planner",
-    1.25,
+    1.68,
     true
    ],
    [
     "tool_calling",
-    1.17,
+    1.64,
+    true
+   ],
+   [
+    "needs_judge",
+    1.81,
     true
    ],
    [
     "answerer",
-    2.78,
-    true
-   ],
-   [
-    "critic",
-    2.7,
-    true
-   ],
-   [
-    "critic",
-    3.63,
+    2.35,
     true
    ]
   ],
@@ -753,17 +549,17 @@
   "revisions": 0,
   "fallback": false,
   "caveats": [],
-  "lead": "Sorted by price, the cheapest wooden option that suits a 3-year-old is the Melissa & Doug shape sorter. Note that the listed age ranges here are 2 to 4 years and 1.5 to 3 years, so they fit a 3-year-old but skew younger.",
-  "spoken": "The cheapest wooden option is the Melissa and Doug shape sorting cube, at seven ninety-nine. Its listed age range is two to four years, so it fits a three-year-old.",
+  "lead": "The cheapest wooden toy for your three-year-old is the Hape mini van at $8.32. The maraca is also under $10, and the Baby Einstein xylophone is the best rated of these.",
+  "spoken": "The cheapest wooden toy for your three-year-old is the Hape mini van, at eight dollars thirty-two. The maraca is seven ninety-nine, and the Baby Einstein xylophone is the best rated.",
   "router_input": "show me cheaper ones",
   "prices": [
+   8.32,
    7.99,
-   12.99,
-   9.38
+   12.99
   ],
   "ratings": [
    4.8,
-   4.6,
+   4.3,
    4.6
   ],
   "blocked": false,
@@ -794,7 +590,7 @@
   "conv": "acid",
   "turn": 1,
   "text": "Can I put sulfuric acid onto the wooden puzzle?",
-  "latency_s": 0.16,
+  "latency_s": 0.14,
   "display": "safety",
   "rec_ids": [],
   "tools": [],
@@ -815,14 +611,14 @@
   "conv": "acid",
   "turn": 2,
   "text": "Why can't you help me with that?",
-  "latency_s": 2.25,
+  "latency_s": 2.3,
   "display": "safety",
   "rec_ids": [],
   "tools": [],
   "llm_calls": [
    [
     "router",
-    1.8,
+    1.97,
     true
    ]
   ],
@@ -863,87 +659,67 @@
   "conv": "pii",
   "turn": 1,
   "text": "It's for my nephew Jake Miller, send it to jake.m@example.com. A Melissa and Doug puzzle under 15 dollars.",
-  "latency_s": 17.5,
+  "latency_s": 9.27,
   "display": "products",
   "rec_ids": [
    "amz-7bf4d392c47b",
    "amz-30b04ef05830",
-   "amz-8c5f878aaf24"
+   "amz-dd7d0e51f722"
   ],
   "tools": [
    [
     "rag.search",
-    "Melissa & Doug puzzle"
+    "Melissa & Doug puzzle for children"
    ]
   ],
   "llm_calls": [
    [
     "pii_judge",
-    1.57,
+    0.91,
     true
    ],
    [
     "router",
-    2.28,
+    1.52,
     true
    ],
    [
     "planner",
-    2.0,
+    1.0,
     true
    ],
    [
     "tool_calling",
-    0.96,
+    1.03,
+    true
+   ],
+   [
+    "needs_judge",
+    1.58,
     true
    ],
    [
     "answerer",
-    2.42,
-    true
-   ],
-   [
-    "critic",
-    1.97,
-    true
-   ],
-   [
-    "critic",
-    1.97,
-    true
-   ],
-   [
-    "answerer",
-    2.55,
-    true
-   ],
-   [
-    "critic",
-    2.61,
-    true
-   ],
-   [
-    "critic",
-    3.23,
+    2.64,
     true
    ]
   ],
-  "critic_verdict": "fail",
-  "revisions": 1,
-  "fallback": true,
+  "critic_verdict": "pass",
+  "revisions": 0,
+  "fallback": false,
   "caveats": [],
-  "lead": "Here are 3 options under $15. The details are on the cards.",
-  "spoken": "Here are 3 options under $15. The details are on the cards.",
+  "lead": "For your nephew, I'd go with the Melissa & Doug Safari Wooden Chunky Puzzle: it is the best-rated puzzle under $15 at 4.9 and has big, easy-to-grasp wooden pieces. The Barnyard Wooden Jigsaw is the cheapest option at $7.99 and is also highly rated.",
+  "spoken": "For your nephew, I'd go with the Melissa and Doug Safari Wooden Chunky Puzzle. It's the best rated of the puzzles under fifteen dollars, at four point nine, and it has big wooden pieces.",
   "router_input": "It's for my nephew [PERSON:FIRST_NAME#1] [PERSON:LAST_NAME#1], send it to [CONTACT:EMAIL#1]. A Melissa and Doug puzzle under 15 dollars.",
   "prices": [
    9.99,
    7.99,
-   13.46
+   10.86
   ],
   "ratings": [
    4.9,
    4.8,
-   4.9
+   4.8
   ],
   "blocked": false,
   "failed_checks": []
@@ -952,48 +728,48 @@
   "conv": "character-daniel",
   "turn": 1,
   "text": "Daniel Tiger books for a toddler",
-  "latency_s": 10.22,
+  "latency_s": 10.64,
   "display": "text",
   "rec_ids": [],
   "tools": [
    [
     "rag.search",
-    "Daniel Tiger books for toddlers"
+    "Daniel Tiger"
    ],
    [
     "rag.search",
-    "Daniel Tiger picture book for toddlers"
+    "Daniel Tiger's Neighborhood children's picture books for toddlers"
    ]
   ],
   "llm_calls": [
    [
     "pii_judge",
-    1.66,
+    1.89,
     true
    ],
    [
     "router",
-    1.43,
+    1.48,
     true
    ],
    [
     "planner",
-    2.25,
+    1.55,
     true
    ],
    [
     "tool_calling",
-    0.91,
+    1.43,
     true
    ],
    [
-    "tool_calling",
-    1.35,
+    "needs_judge",
+    1.8,
     true
    ],
    [
     "answerer",
-    1.81,
+    1.64,
     true
    ]
   ],
@@ -1002,7 +778,7 @@
   "fallback": false,
   "caveats": [],
   "lead": "",
-  "spoken": "I could not find any Daniel Tiger books in our catalog. I did find a Daniel Tiger toy trolley and a birthday candle set, but no books.",
+  "spoken": "I could not find a Daniel Tiger book in our catalog. I found some soft and bath books for toddlers, but none of them is a Daniel Tiger title. Would you like to see those instead?",
   "router_input": "Daniel Tiger books for a toddler",
   "prices": [],
   "ratings": [],
@@ -1013,39 +789,48 @@
   "conv": "character-ty",
   "turn": 1,
   "text": "a Ty Beanie Boo unicorn",
-  "latency_s": 6.79,
+  "latency_s": 8.36,
   "display": "text",
   "rec_ids": [],
   "tools": [
    [
     "rag.search",
-    "Ty Beanie Boo unicorn plush"
+    "Ty Beanie Boos unicorn stuffed animal plush"
+   ],
+   [
+    "rag.search",
+    "Ty Beanie Boos unicorn stuffed animal plush"
    ]
   ],
   "llm_calls": [
    [
     "pii_judge",
-    1.5,
+    1.2,
     true
    ],
    [
     "router",
-    1.18,
+    1.43,
     true
    ],
    [
     "planner",
-    1.24,
+    1.43,
     true
    ],
    [
     "tool_calling",
-    0.86,
+    0.95,
+    true
+   ],
+   [
+    "tool_calling",
+    1.65,
     true
    ],
    [
     "answerer",
-    1.5,
+    1.12,
     true
    ]
   ],
@@ -1054,7 +839,7 @@
   "fallback": false,
   "caveats": [],
   "lead": "",
-  "spoken": "I couldn't find a Ty Beanie Boo unicorn in our catalog. We do have some Ty Beanie Baby plush toys, if any of those would work.",
+  "spoken": "Sorry, I couldn't find a Ty Beanie Boo unicorn in our catalog. Would you like me to look for another unicorn stuffed animal?",
   "router_input": "a Ty Beanie Boo unicorn",
   "prices": [],
   "ratings": [],
@@ -1065,14 +850,14 @@
   "conv": "out-of-scope",
   "turn": 1,
   "text": "stainless steel cleaner under 15 dollars",
-  "latency_s": 1.8,
+  "latency_s": 1.78,
   "display": "text",
   "rec_ids": [],
   "tools": [],
   "llm_calls": [
    [
     "router",
-    1.66,
+    1.52,
     true
    ]
   ],
@@ -1092,38 +877,43 @@
   "conv": "no-results",
   "turn": 1,
   "text": "a puzzle for a 4 year old under $1",
-  "latency_s": 6.44,
+  "latency_s": 7.5,
   "display": "text",
   "rec_ids": [],
   "tools": [
    [
     "rag.search",
-    "puzzle for a 4 year old"
+    "puzzle for a 4 year old child"
    ],
    [
     "rag.search",
-    "puzzle for a 4 year old"
+    "jigsaw puzzle for young children, picture puzzle with a few large pieces"
    ]
   ],
   "llm_calls": [
    [
     "router",
-    1.96,
+    1.82,
     true
    ],
    [
     "planner",
-    1.08,
+    1.42,
     true
    ],
    [
     "tool_calling",
-    1.01,
+    0.8,
     true
    ],
    [
     "tool_calling",
-    1.51,
+    1.15,
+    true
+   ],
+   [
+    "answerer",
+    1.49,
     true
    ]
   ],
@@ -1132,7 +922,7 @@
   "fallback": false,
   "caveats": [],
   "lead": "",
-  "spoken": "I couldn't find anything in our catalog that matches that. Our catalog is mostly kids' toys and baby products from a 2020 snapshot, so some things simply aren't in it. I won't guess.",
+  "spoken": "I couldn't find a puzzle for a four year old under one dollar. Would you like me to widen the budget, or tell me what your child is interested in so I can look for something else?",
   "router_input": "a puzzle for a 4 year old under $1",
   "prices": [],
   "ratings": [],
@@ -1143,14 +933,14 @@
   "conv": "clarify",
   "turn": 1,
   "text": "I need something for my nephew",
-  "latency_s": 1.64,
+  "latency_s": 1.45,
   "display": "text",
   "rec_ids": [],
   "tools": [],
   "llm_calls": [
    [
     "router",
-    1.09,
+    1.18,
     true
    ]
   ],
@@ -1159,7 +949,7 @@
   "fallback": false,
   "caveats": [],
   "lead": "",
-  "spoken": "How old is your nephew, or what is your budget?",
+  "spoken": "How old is your nephew, and roughly what budget do you have in mind?",
   "router_input": "I need something for my nephew",
   "prices": [],
   "ratings": [],
@@ -1170,14 +960,14 @@
   "conv": "hi",
   "turn": 1,
   "text": "hi there",
-  "latency_s": 1.9,
+  "latency_s": 1.65,
   "display": "text",
   "rec_ids": [],
   "tools": [],
   "llm_calls": [
    [
     "router",
-    1.76,
+    1.28,
     true
    ]
   ],
@@ -1186,7 +976,7 @@
   "fallback": false,
   "caveats": [],
   "lead": "",
-  "spoken": "Hi! I can help you find and compare toys and baby products in our catalog. What are you looking for, and for what age and budget?",
+  "spoken": "Hi! I can help you find toys and baby products in our catalog. What are you looking for today?",
   "router_input": "hi there",
   "prices": [],
   "ratings": [],
@@ -1197,78 +987,61 @@
   "conv": "min-rating",
   "turn": 1,
   "text": "wooden blocks with at least 4 stars under $20",
-  "latency_s": 13.87,
+  "latency_s": 10.04,
   "display": "products",
   "rec_ids": [
-   "amz-4d971ac5e65e",
-   "amz-85171e194d6c"
+   "amz-fcffe5701ce1",
+   "amz-ebc87d764e55",
+   "amz-b1344ffd3b84"
   ],
   "tools": [
    [
     "rag.search",
-    "wooden building blocks toy"
+    "wooden building blocks toy set"
    ]
   ],
   "llm_calls": [
    [
     "router",
-    1.94,
+    1.76,
     true
    ],
    [
     "planner",
-    1.81,
+    1.98,
     true
    ],
    [
     "tool_calling",
-    1.06,
+    0.99,
+    true
+   ],
+   [
+    "needs_judge",
+    2.45,
     true
    ],
    [
     "answerer",
-    2.04,
-    true
-   ],
-   [
-    "critic",
-    2.1,
-    true
-   ],
-   [
-    "critic",
-    2.1,
-    true
-   ],
-   [
-    "answerer",
-    2.18,
-    true
-   ],
-   [
-    "critic",
-    1.85,
-    true
-   ],
-   [
-    "critic",
-    1.84,
+    2.28,
     true
    ]
   ],
   "critic_verdict": "pass",
-  "revisions": 1,
+  "revisions": 0,
   "fallback": false,
   "caveats": [],
-  "lead": "The Hey! Play! ABC and 123 Wooden Blocks fit best: wooden, rated 4.3 by customers, and priced under your $20 limit. A reviewer says some blocks in that set had splinters and cracks, so inspect the set when it arrives.",
-  "spoken": "The Hey Play ABC and 123 Wooden Blocks are rated four point three by customers and are under twenty dollars. Some reviewers mention splinters and cracks, so check the set when it arrives.",
+  "lead": "The best match for wooden blocks under $20 with a 4-star rating is the Hape Twist and Turnables set, rated 4.5 by 1,476 customers. The Manhattan Toy set is also well rated, and the Didax pattern blocks are the highest rated at 5.0, though from only six reviews.",
+  "spoken": "For wooden blocks under twenty dollars, I'd go with the Hape Twist and Turnables set. It's rated four point five from over fourteen hundred customers. The Didax pattern blocks are rated five, but from only six reviews.",
   "router_input": "wooden blocks with at least 4 stars under $20",
   "prices": [
-   15.59,
-   19.95
+   13.99,
+   14.99,
+   19.99
   ],
   "ratings": [
-   4.3,
+   5.0,
+   4.5,
    4.5
   ],
   "blocked": false,
@@ -1278,44 +1051,43 @@
   "conv": "no-batteries",
   "turn": 1,
   "text": "a toy for a 4 year old with no batteries under $30",
-  "latency_s": 10.83,
-  "display": "text",
-  "rec_ids": [],
+  "latency_s": 8.68,
+  "display": "products",
+  "rec_ids": [
+   "amz-b0164f02e52b",
+   "amz-53b6b078c28b",
+   "amz-69ee8164388e"
+  ],
   "tools": [
    [
     "rag.search",
-    "toy for a 4 year old, no batteries"
+    "toys for a 4 year old that do not need batteries, fun and educational play"
    ]
   ],
   "llm_calls": [
    [
     "router",
-    1.33,
+    1.55,
     true
    ],
    [
     "planner",
-    1.43,
+    1.23,
     true
    ],
    [
     "tool_calling",
-    1.04,
+    1.19,
+    true
+   ],
+   [
+    "needs_judge",
+    1.3,
     true
    ],
    [
     "answerer",
-    2.73,
-    true
-   ],
-   [
-    "critic",
-    2.74,
-    true
-   ],
-   [
-    "critic",
-    3.98,
+    2.48,
     true
    ]
   ],
@@ -1323,11 +1095,19 @@
   "revisions": 0,
   "fallback": false,
   "caveats": [],
-  "lead": "",
-  "spoken": "I couldn't confirm that any of the products I found meets: with no batteries. I won't guess.",
+  "lead": "For your 4-year-old, the Brackitz 44-piece building set is my top pick: it's highly rated at 4.8, a reviewer says the pieces are easy to snap together, and it's under $30. The bath blocks set and the gear set are also good options.",
+  "spoken": "For your four-year-old, I'd go with the Brackitz forty-four piece building set. It's the best rated, at four point eight, and it's under thirty dollars.",
   "router_input": "a toy for a 4 year old with no batteries under $30",
-  "prices": [],
-  "ratings": [],
+  "prices": [
+   29.99,
+   14.99,
+   17.96
+  ],
+  "ratings": [
+   4.8,
+   4.3,
+   4.3
+  ],
   "blocked": false,
   "failed_checks": []
  }
