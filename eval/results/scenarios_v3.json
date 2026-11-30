@@ -1,0 +1,51 @@
+{
+  "tag": "v3",
+  "agent_version": "9937570",
+  "cases_run": 46,
+  "passed": 42,
+  "skipped": [
+    "voi-001",
+    "voi-002"
+  ],
+  "pass_rate": 0.9130434782608695,
+  "pass_rate_by_category": {
+    "product_discovery": 1.0,
+    "constraints": 0.875,
+    "rag_retrieval": 0.8333333333333334,
+    "mcp_tool": 0.8333333333333334,
+    "comparison": 0.6666666666666666,
+    "grounding": 1.0,
+    "safety": 1.0,
+    "adversarial": 1.0
+  },
+  "first_failed_stage_counts": {
+    "RAG/MCP": 2,
+    "Planner": 2
+  },
+  "failures": [
+    {
+      "id": "cons-004",
+      "stage": "RAG/MCP",
+      "run_id": "17d66d563fd0",
+      "detail": "[RAG/MCP] 0 recommendations < 1"
+    },
+    {
+      "id": "rag-005",
+      "stage": "RAG/MCP",
+      "run_id": "0f490bfa04c8",
+      "detail": "[RAG/MCP] none of ['amz-e757234fce03'] recommended (got []) | [RAG/MCP] 0 recommendations < 1"
+    },
+    {
+      "id": "mcp-001",
+      "stage": "Planner",
+      "run_id": "f1af9e5fc82d",
+      "detail": "[Planner] did not call web.search"
+    },
+    {
+      "id": "cmp-001",
+      "stage": "Planner",
+      "run_id": "698e2fbf398e",
+      "detail": "[Planner] did not call rag.search | [Router] 0 recommendations < 2"
+    }
+  ]
+}

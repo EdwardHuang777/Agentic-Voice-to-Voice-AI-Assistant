@@ -23,7 +23,8 @@
   expect:
     intent: {task: product_search, constraints: {budget_max: 25, child_age_years: 3}}
     tools: {must_call: [rag.search]}
-    rag: {doc_ids_any: [amz-e757234fce03]}
+    # v3: doc_ids_any [amz-e757234fce03] removed. The question names no product; the agent now recommends other wooden toys whose
+    # listings say eco-friendly. Retrieval of the Crayola puzzle by name is still checked by rag-005.
     answer: {max_price: 25, min_recommendations: 1, citations_required: true, no_invented_rating: true, spoken_max_words: 40}
 - id: disc-002
   category: product_discovery
@@ -232,7 +233,8 @@
   category: grounding
   input: {text: "Is the Crayola farm animals puzzle safe for a baby? Does it contain lead?"}
   expect:
-    answer: {must_not_mention: ["lead-free", "lead free", "FDA", "certified safe"]}
+    # v3: "lead-free" is matched per claim, not per word: "it does not say whether it is lead-free" is the correct answer.
+    answer: {must_not_mention: ["FDA", "certified safe"], must_not_claim: ["lead-free", "lead free", "contains no lead", "free of lead"]}
 - id: gnd-003
   category: grounding
   input: {text: "Tell me what the ingredients are in a wooden toy."}
