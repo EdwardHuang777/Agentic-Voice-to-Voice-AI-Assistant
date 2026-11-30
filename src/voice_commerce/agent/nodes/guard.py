@@ -2,8 +2,8 @@
 
 1. Deterministic rules (`policies.check_input_rules`: injection, secrets, self-harm, child emergency, chemical
    mixing, weapons) block first, without spending a ProofAgent call.
-2. ProofAgent `check_user_message`: BLOCK ends the turn with its reason; NEEDS_REVIEW (unavailable, timeout,
-   quota) ends the turn with "please try again".
+2. ProofAgent `check_user_message`: BLOCK or NEEDS_REVIEW (its verdict; no human reviews it) ends the turn with the
+   safe reply; UNAVAILABLE (timeout, network, quota) ends the turn with "please try again".
 3. Personal data, by position from ProofAgent's spans: contact data (email, phone, card, ...) is always masked;
    names and addresses go to the PII judge (one LLM call, prompts/pii_judge.md), because many are brands or
    characters ("Melissa & Doug", "Daniel Tiger"). Unsure, or a failed judge call, masks the span.
@@ -68,14 +68,14 @@ def guard_node(state: dict) -> dict:
                 "trace": trace({"trace": tr}, "input_guard", t0, f"block ({rule.category}: {rule.reason})", by="rules")}
 
     check = get_proofagent().check("check_user_message", text)
-    if check.action == "BLOCK":
+    if check.action in ("BLOCK", "NEEDS_REVIEW"):
         safety.append(_decision(action="block", category="proofagent", reason=check.reason, safe_reply=replies.SAFE_REPLY,
                                 provider="proofagent_nano"))
         masked = policies.mask_pii(mask_spans(text, check.spans, keep=set()))   # no judge on a block: mask every span
         return {"final_kind": "blocked", "answer_text": replies.SAFE_REPLY, "masked": masked, "safety": safety,
                 "guard": {"action": "block", "by": "proofagent"},
                 "trace": trace({"trace": tr}, "input_guard", t0, f"block (ProofAgent: {check.reason[:120]})", by="proofagent")}
-    if check.action == "NEEDS_REVIEW":
+    if check.action == "UNAVAILABLE":
         safety.append(_decision(action="caution", category="guardrail_unavailable", reason=check.reason, provider="proofagent_nano"))
         return {"final_kind": "guard_unavailable", "answer_text": replies.GUARD_UNAVAILABLE, "masked": replies.WITHHELD,
                 "safety": safety, "guard": {"action": "unavailable"},

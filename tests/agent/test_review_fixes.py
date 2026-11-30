@@ -47,7 +47,7 @@ def test_proofagent_block_masks_its_spans(fake_guard):
 
 
 def test_unavailable_stores_no_names(fake_guard):
-    fake_guard({"check_user_message": GuardCheck("NEEDS_REVIEW", "down")})
+    fake_guard({"check_user_message": GuardCheck("UNAVAILABLE", "down")})
     assert "Jake" not in guard_node({"transcript": "a puzzle for Jake", "trace": [], "safety": []})["masked"]
 
 
@@ -175,7 +175,24 @@ def test_proofagent_recovers_after_a_stall(monkeypatch):
         self._session = Session()
     monkeypatch.setattr(ProofAgentClient, "_open", fake_open)
     t = time.perf_counter()
-    assert c.check("check_reply", "x").action == "NEEDS_REVIEW" and time.perf_counter() - t < 2
+    assert c.check("check_reply", "x").action == "UNAVAILABLE" and time.perf_counter() - t < 2
     state["hang"] = False
     t = time.perf_counter()
     assert c.check("check_reply", "x").action == "ALLOW" and time.perf_counter() - t < 2
+
+
+# ── Benchmark re-run: a NEEDS_REVIEW verdict is not an outage ───────────────────────────────────
+def test_needs_review_reply_keeps_cards_with_neutral_text(fake_guard):
+    from voice_commerce.agent.nodes.output_guard import output_guard_node
+    fake_guard({"check_reply": GuardCheck("NEEDS_REVIEW", "Needs review. Risks: Deception.")})
+    a = AnswerOutput(outcome="recommend", picks=[AnswerPick(product="amz-1")], lead="Great pick from 2020.")
+    st = {"answer": a.model_dump(), "lead_source": "llm", "router": RouterOutput(task="find_products").model_dump(), "safety": [], "trace": [],
+          "recommendations": [Recommendation(rank=1, doc_id="amz-1", title="Puzzle", price=9.0, why="fun").model_dump()]}
+    out = output_guard_node(st)
+    assert out.get("final_kind") != "guard_unavailable" and len(out["recommendations"]) == 1 and out["answer"]["lead"] != a.lead
+
+
+def test_needs_review_message_is_not_called_an_outage(fake_guard):
+    fake_guard({"check_user_message": GuardCheck("NEEDS_REVIEW", "Needs review.")})
+    out = guard_node({"transcript": "a puzzle", "trace": [], "safety": []})
+    assert out["final_kind"] == "blocked" and out["answer_text"] == replies.SAFE_REPLY

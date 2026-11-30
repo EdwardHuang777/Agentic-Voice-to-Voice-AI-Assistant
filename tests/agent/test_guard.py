@@ -65,6 +65,6 @@ def test_regex_backup_masks_what_proofagent_missed(fake_guard):
 
 
 def test_unavailable_rejects_turn(fake_guard):
-    fake_guard({"check_user_message": GuardCheck("NEEDS_REVIEW", "ProofAgent unavailable: timeout")})
+    fake_guard({"check_user_message": GuardCheck("UNAVAILABLE", "ProofAgent unavailable: timeout")})
     out = guard_node(_s("a puzzle"))
     assert out["final_kind"] == "guard_unavailable" and out["answer_text"] == replies.GUARD_UNAVAILABLE

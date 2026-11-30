@@ -46,6 +46,6 @@ def test_allowed_reply_passes(fake_guard):
 
 
 def test_reply_check_unavailable(fake_guard):
-    fake_guard({"check_reply": GuardCheck("NEEDS_REVIEW", "timeout")})
+    fake_guard({"check_reply": GuardCheck("UNAVAILABLE", "timeout")})
     out = output_guard_node(_answer_state())
     assert out["final_kind"] == "guard_unavailable" and out["answer_text"] == replies.GUARD_UNAVAILABLE and out["recommendations"] == []

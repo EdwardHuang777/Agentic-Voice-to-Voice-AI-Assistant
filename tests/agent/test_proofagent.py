@@ -26,12 +26,12 @@ def test_unknown_action_is_needs_review():
 def test_failure_is_needs_review_without_secrets(monkeypatch):
     monkeypatch.setattr(proofagent, "settings", dataclasses.replace(proofagent.settings, proofagent_api_key="pa_nano_secretvalue123"))
     g = ProofAgentClient(mock=False)._from_exception(RuntimeError("401 for key pa_nano_secretvalue123"))
-    assert g.action == "NEEDS_REVIEW" and "pa_nano_secretvalue123" not in g.reason
+    assert g.action == "UNAVAILABLE" and "pa_nano_secretvalue123" not in g.reason
 
 
 def test_missing_key_is_needs_review(monkeypatch):
     monkeypatch.setattr(proofagent, "settings", dataclasses.replace(proofagent.settings, proofagent_api_key=""))
-    assert ProofAgentClient(mock=False).check("check_user_message", "hi").action == "NEEDS_REVIEW"
+    assert ProofAgentClient(mock=False).check("check_user_message", "hi").action == "UNAVAILABLE"
 
 
 def test_mock_mode_allows():

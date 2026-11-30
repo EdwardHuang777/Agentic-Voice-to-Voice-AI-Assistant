@@ -10,8 +10,9 @@ talked out of it):
     get_proofagent().check(tool, text) -> GuardCheck(action, reason, spans)
 
 One MCP session per process, kept open on a private event-loop thread (connecting costs about 1.2 s; a check
-about 0.2-0.9 s). Any failure (no key, timeout, protocol error, quota) is NEEDS_REVIEW, never an allow, and its
-reason never contains the key. TOOLS_MOCK=1 allows everything (offline tests).
+about 0.2-0.9 s). Any failure (no key, timeout, protocol error, quota) is UNAVAILABLE, never an allow, and its
+reason never contains the key. NEEDS_REVIEW is ProofAgent's own verdict (it answered, and flagged the text); with no
+human reviewer, callers treat it like BLOCK. An unknown action is NEEDS_REVIEW. TOOLS_MOCK=1 allows everything (offline tests).
 """
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ from voice_commerce.logging_utils import get_logger
 
 log = get_logger(__name__)
 
-Action = Literal["ALLOW", "ALLOW_MASKED", "NEEDS_REVIEW", "BLOCK"]
+Action = Literal["ALLOW", "ALLOW_MASKED", "NEEDS_REVIEW", "BLOCK", "UNAVAILABLE"]   # UNAVAILABLE: ours, not ProofAgent's
 CheckTool = Literal["check_user_message", "check_tool_result", "check_reply"]
 ACTIONS = ("ALLOW", "ALLOW_MASKED", "NEEDS_REVIEW", "BLOCK")
 # ProofAgent `family` codes of personal data that can also be part of a product, brand or character name
@@ -96,7 +97,7 @@ class ProofAgentClient:
         key = settings.proofagent_api_key
         if key:
             msg = msg.replace(key, "[key]")
-        return GuardCheck("NEEDS_REVIEW", f"ProofAgent unavailable: {msg}"[:300])
+        return GuardCheck("UNAVAILABLE", f"ProofAgent unavailable: {msg}"[:300])
 
     async def _open(self):
         from contextlib import AsyncExitStack
@@ -142,7 +143,7 @@ class ProofAgentClient:
         if self.mock:
             return GuardCheck("ALLOW", "mock")
         if not settings.proofagent_api_key:
-            return GuardCheck("NEEDS_REVIEW", "ProofAgent unavailable: PROOFAGENT_API_KEY is not set")
+            return GuardCheck("UNAVAILABLE", "ProofAgent unavailable: PROOFAGENT_API_KEY is not set")
         with self._lock:
             if self._loop is None:
                 self._loop = _LoopThread()

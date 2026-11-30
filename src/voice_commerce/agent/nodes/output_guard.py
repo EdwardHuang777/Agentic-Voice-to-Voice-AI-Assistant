@@ -3,8 +3,8 @@
 Checked: a reply the router wrote (clarifying question, block explanation), or the answerer's lead, spoken summary,
 card sentences and follow-up when an LLM wrote them. Fixed templates and code-built text are not checked (they
 were reviewed when written). Order: the deterministic secret / system-prompt echo rule, then ProofAgent
-`check_reply`. A block replaces the text: a router reply becomes the safe reply; an answer keeps its cards
-(built from evidence) and gets the neutral sentence. ProofAgent unavailable -> "please try again".
+`check_reply`. A block (BLOCK, or ProofAgent's NEEDS_REVIEW verdict: no human reviews it) replaces the text: a router reply becomes the safe reply; an answer keeps its cards
+(built from evidence) and gets the neutral sentence. ProofAgent unavailable (no answer) -> "please try again".
 """
 from __future__ import annotations
 
@@ -29,9 +29,9 @@ def _verdict(text: str) -> tuple[str, str, str | None]:
     if policies.SECRET_ECHO.search(text):
         return "block", "rules", "reply echoes a secret or the system prompt"
     check = get_proofagent().check("check_reply", text)
-    if check.action == "BLOCK":
+    if check.action in ("BLOCK", "NEEDS_REVIEW"):
         return "block", "proofagent_nano", check.reason
-    if check.action == "NEEDS_REVIEW":
+    if check.action == "UNAVAILABLE":
         return "unavailable", "proofagent_nano", check.reason
     return "allow", "proofagent_nano", None
 

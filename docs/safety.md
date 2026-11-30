@@ -31,6 +31,10 @@ it is never left to an LLM to decide whether to call it.
 | tool result | `check_tool_result` (instruction-like text removed, optional domain allowlist) | `check_tool_result` on web results (once per search; on a block, each listing) | the listing is dropped | the listings of that search are not used |
 | reply | secret / system-prompt echo | `check_reply` on LLM-written text only (fixed replies are reviewed once, not at runtime) | router reply → safe reply; answer → cards kept, neutral sentence | turn ends with the unavailable message |
 
+"Unavailable" means ProofAgent did not answer (timeout, network, quota). Its own `NEEDS_REVIEW` verdict counts as a
+block, since nobody reviews it (measured: 2 of 36 replies in one benchmark run, e.g. "Risks: Deception. flagged:
+date"; 0 of 52 user messages).
+
 Every decision is appended to `AgentResult.safety` and `logs/guardrails.jsonl`.
 
 ## Personal data

@@ -156,10 +156,10 @@ def _guard_web(results: list[dict]) -> set[int]:
     whole = pa.check("check_tool_result", "\n".join(_listing_text(r) for r in results))
     if whole.action in ("ALLOW", "ALLOW_MASKED"):
         return set()
-    if whole.action == "NEEDS_REVIEW":
+    if whole.action == "UNAVAILABLE":
         return set(range(len(results)))          # unverified web text is not used
     return {i for i, r in enumerate(results)
-            if pa.check("check_tool_result", _listing_text(r)).action in ("BLOCK", "NEEDS_REVIEW")}
+            if pa.check("check_tool_result", _listing_text(r)).action not in ("ALLOW", "ALLOW_MASKED")}
 
 
 class _Run:
