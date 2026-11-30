@@ -86,7 +86,11 @@ class Settings:
 
     # ── C (Leo37257) · agent ─────────────────────────────────────────────────────────────────────────────
     tools_mock: bool = field(default_factory=lambda: _env_bool("TOOLS_MOCK", False))  # C (Leo37257)'s client serves fixtures, no MCP
-    guardrail_provider: str = field(default_factory=lambda: _env("GUARDRAIL_PROVIDER", "rules"))  # rules | llm | proofagent_nano
+    # Guardrails: deterministic rules always run; ProofAgent Nano (MCP) checks input, web results and replies.
+    proofagent_mcp_url: str = field(default_factory=lambda: _env("PROOFAGENT_MCP_URL", "https://nano.proofagent.ai/mcp"))
+    # Agent: tool calls per turn (ceiling over the planner's budget) and A's calibrated "not in the catalog" score.
+    tool_budget_cap: int = field(default_factory=lambda: _env_int("TOOL_BUDGET_CAP", 8))
+    relevance_floor: float = field(default_factory=lambda: _env_float("RELEVANCE_FLOOR", 0.45))
     proofagent_api_key: str = field(default_factory=lambda: _env("PROOFAGENT_API_KEY"), repr=False)
 
     # ── D (T0MYYY) · voice + UI ────────────────────────────────────────────────────────────────────────

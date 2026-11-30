@@ -32,24 +32,6 @@ def add_prompts(state: dict, ids: list[str]) -> list[str]:
     return used
 
 
-def constraints_summary(c: dict) -> str:
-    parts = []
-    if c.get("budget_max") is not None:
-        parts.append(f"budget≤{c['budget_max']:g}")
-    if c.get("budget_min") is not None:
-        parts.append(f"budget≥{c['budget_min']:g}")
-    if c.get("child_age_years") is not None:
-        parts.append(f"age {c['child_age_years']:g}")
-    parts += c.get("materials", []) + c.get("features", [])
-    if c.get("category"):
-        parts.append(c["category"])
-    if c.get("brand"):
-        parts.append(c["brand"])
-    if c.get("exclude"):
-        parts.append("no " + "/".join(c["exclude"]))
-    return ", ".join(parts) or "no constraints"
-
-
 def truncate_words(text: str, n: int = MAX_SPOKEN_WORDS) -> str:
     words = text.split()
     if len(words) <= n:
