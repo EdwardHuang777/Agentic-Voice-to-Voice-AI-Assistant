@@ -130,7 +130,7 @@ class ProofAgentClient:
                 self._loop = _LoopThread()
         try:
             return parse_check(self._loop.run(self._call(tool, text), TIMEOUT_S))
-        except Exception as e:  # timeout, network, protocol, quota: never an allow
+        except Exception as e:  # noqa: BLE001 - timeout, network, protocol, quota: never an allow
             log.warning("ProofAgent %s failed: %s", tool, self._from_exception(e).reason)
             return self._from_exception(e)
 
