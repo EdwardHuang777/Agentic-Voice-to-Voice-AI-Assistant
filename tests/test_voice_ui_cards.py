@@ -187,3 +187,8 @@ def test_citations_without_records_stay_plain():
 def test_private_source_pill_opens_its_record():
     html = cards.sources_html([RECORD])
     assert '<details class="vc-rec">' in html and "Handcrafted &amp; sustainable" in html
+
+
+def test_progress_line_has_an_animated_mark_on_the_left():
+    html = cards.progress_html("agent")
+    assert html.index('class="vc-spark"') < html.index('class="vc-progress"') and 'aria-hidden="true"' in html

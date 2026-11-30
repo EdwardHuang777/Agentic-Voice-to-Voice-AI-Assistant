@@ -83,7 +83,13 @@
   background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   animation: vc-shimmer 1.6s linear infinite; }
 @keyframes vc-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-@media (prefers-reduced-motion: reduce) { .vc-progress { animation: none; -webkit-text-fill-color: currentColor; } }
+.vc-progress-row { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.vc-progress-row .vc-progress { margin: 0; }
+.vc-spark { display: inline-flex; width: 18px; height: 18px; flex: none; }
+.vc-spark svg { animation: vc-spin 2.4s cubic-bezier(.45,.05,.55,.95) infinite; transform-origin: 50% 50%; }
+.vc-spark ellipse { opacity: .9; }
+@keyframes vc-spin { 0% { transform: rotate(0deg) scale(.82); } 50% { transform: rotate(180deg) scale(1.08); } 100% { transform: rotate(360deg) scale(.82); } }
+@media (prefers-reduced-motion: reduce) { .vc-progress { animation: none; -webkit-text-fill-color: currentColor; } .vc-spark svg { animation: none; } }
 .vc-follow { font-size: 15px; color: var(--vc-text); margin: 6px 0 2px; }
 
 /* ── comparison table (ChatGPT-style: no grid, thin row rules) ── */
