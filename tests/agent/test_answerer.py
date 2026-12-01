@@ -115,3 +115,27 @@ def test_no_evidence_needs_no_llm(fake_llm):
 def test_fallback_answer_takes_evidence_order():
     a = fallback_answer(_evidence(), RouterOutput(task="find_products"))
     assert [p.product for p in a.picks] == ["amz-1"] and a.outcome == "recommend"
+
+
+def test_card_shows_the_cheapest_matched_listing():
+    """Item 1 of D's re-run: three matched listings ($22.99, $7.99, $12.00); the card used the first, the text the cheapest."""
+    def w(cid, price, store):
+        return LiveListing(cite_id=cid, product="amz-1", title="Barnyard", url=f"https://x/{cid}", store=store, price=price, match="same_product")
+    live = [w("W1", 22.99, "olde church emporium"), w("W2", 7.99, "eBay"), w("W3", 12.00, "Poshmark")]
+    rec = build_recommendations(_one_pick(), _evidence(price=7.99, live=live), wants_live=True)[0]
+    assert (rec.price, rec.live_url, rec.citations) == (7.99, "https://x/W2", ["amz-1", "W2"])
+
+
+def test_unpriced_matched_listing_is_not_preferred():
+    priced = LiveListing(cite_id="W2", product="amz-1", title="x", url="https://x/2", store="eBay", price=11.0, match="same_product")
+    unpriced = LiveListing(cite_id="W1", product="amz-1", title="x", url="https://x/1", store="Z", price=None, match="same_product")
+    rec = build_recommendations(_one_pick(), _evidence(live=[unpriced, priced]), wants_live=True)[0]
+    assert rec.price == 11.0 and rec.citations[-1] == "W2"
+    rec = build_recommendations(_one_pick(), _evidence(live=[unpriced]), wants_live=True)[0]
+    assert rec.price_source == "catalog"
+
+
+def test_answerer_prompt_separates_no_listing_from_cannot_check():
+    from pathlib import Path
+    text = (Path(__file__).resolve().parents[2] / "prompts" / "answerer.md").read_text()
+    assert "never that you cannot check prices" in text and "`tool_failed` means the check itself failed" in text

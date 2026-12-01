@@ -64,7 +64,12 @@ def highlights_for(materials: list[str], age_range: str | None) -> list[str]:
 
 
 def _matched(ev: Evidence, doc_id: str):
-    return next((w for w in ev.live if w.product == doc_id and w.match in ("sku", "same_product")), None)
+    """The live listing a card shows: of the matched listings (already range-checked against the catalog price), the
+    cheapest one with a price: "what is the current price?" is the lowest price the shopper can get. Listings without
+    a price only count when no matched listing has one."""
+    found = [w for w in ev.live if w.product == doc_id and w.match in ("sku", "same_product")]
+    priced = [w for w in found if w.price is not None]
+    return min(priced, key=lambda w: w.price) if priced else (found[0] if found else None)
 
 
 def build_recommendations(a: AnswerOutput, ev: Evidence, wants_live: bool) -> list[Recommendation]:
