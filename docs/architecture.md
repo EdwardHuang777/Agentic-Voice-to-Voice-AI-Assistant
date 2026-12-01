@@ -1,6 +1,6 @@
 # Architecture
 
-> Owner: **C** (Leo37257). Redesign drafted by D (T0MYYY) on branch `d/agent-redesign`, pending C's review.
+> Owner: **C** (Leo37257). The redesign was drafted by D (T0MYYY) and merged in PR #18.
 > The agent is `agent.runner.run_agent(text, session_id) -> AgentResult`; everything below is internal to it.
 
 ## Overview (Voice → ASR → Intent → Planning → RAG/MCP → Grounded Answer → TTS)

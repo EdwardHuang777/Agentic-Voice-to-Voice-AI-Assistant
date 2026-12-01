@@ -1,5 +1,7 @@
 # Handoff C (Leo37257): Agent (LangGraph, guardrails, prompts) · Integration Lead
 
+> **Status:** the original work package, kept as written. Part C is done and merged. The graph became router, planner, retriever, answerer with ProofAgent guards (PR #18, `docs/architecture.md`); the `critic` and `reconciler` nodes and `agent/reconcile.py` described below no longer exist as separate parts (reconciliation is `agent/nodes/reconcile.py`).
+
 ## 0. Read first, in this order
 
 1. **`INSTRUCTION.md`, the whole file.** You own the part that ties everything together: §1 "Agentic

@@ -1,6 +1,6 @@
 # MCP server (B · EdwardHuang777): handoff to C (Leo37257)
 
-> **Status: B is done**, on branch `b/mcp-server` (PR to `main` pending). This file is everything the agent needs
+> **Status: B is done and merged to `main`.** This is a historical hand-off: `prompts/tool_use.md` (row 7 below) no longer exists after the agent redesign (PR #18; the prompts are listed in `prompts/README.md`). This file is everything the agent needs
 > from the MCP server, written against `main` at `6de595b` (your PRs #11 and #12 included).
 > Full reference: [`docs/mcp_server.md`](mcp_server.md). Exact LLM-facing tool text:
 > [`docs/schemas/tool_descriptions.md`](schemas/tool_descriptions.md).

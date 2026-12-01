@@ -145,7 +145,7 @@ microphone only on `localhost` or HTTPS, so run the demo from localhost. See the
 
 ## Demo script (≤ 7 minutes)
 
-Draft. It will be timed and adjusted once the real agent, catalog index and live web search run together.
+Draft script. The agent, index and live search now run together; time it with a stopwatch in rehearsal and adjust.
 
 | Time | Who | What |
 |---|---|---|

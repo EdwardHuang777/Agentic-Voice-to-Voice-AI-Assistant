@@ -1,6 +1,6 @@
 # Handoff for C's agent: review of the agent redesign
 
-> For the coding agent working with **C (Leo37257)**. Written by D (T0MYYY) on branch `d/agent-redesign`.
+> For the coding agent working with **C (Leo37257)**. Written by D (T0MYYY) for the redesign that was merged in PR #18.
 > Your job: read this, check the code against it, and tell Leo **where you disagree and why**, before he decides.
 > Do not merge the PR yourself. The human-facing version (diagrams) is `docs/agent_redesign/why.html`.
 
