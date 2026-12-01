@@ -23,15 +23,13 @@ log = get_logger(__name__)
 
 
 def _turn_input(text: str, session_id: str) -> dict:
-    """Per-turn fields are reset here; `history`, `last_hits`, `last_recommendations` are left out so the
-    checkpointer keeps them between turns of one session."""
+    """Per-turn fields are reset here; `history` and `shown_products` are left out so the checkpointer keeps
+    them between turns of one session."""
     return {
         "session_id": session_id, "run_id": uuid.uuid4().hex[:12], "started_at": time.perf_counter(),
-        "transcript": text, "query": text, "intent": None, "plan": None, "rag_results": [], "web_results": [],
-        "reconciliations": [], "display": {}, "draft": None, "recommendations": [], "citations": [],
-        "answer_text": "", "answer_lead": "", "follow_up": "", "warnings": [], "relevance": "ok", "spoken_summary": "", "critic": None, "safety": [], "trace": [], "tool_calls": [],
-        "prompts_used": [], "retry_pending": False, "retry_count": 0, "revise_count": 0, "guard_revise_count": 0,
-        "guard_loop": False, "force_template": False, "relaxed": [], "feedback": "", "final_kind": "", "result": None,
+        "transcript": text, "masked": "", "guard": None, "router": None, "strategy": None, "budget": None,
+        "tasks": [], "evidence": None, "answer": None, "recommendations": [], "critic": None, "final_kind": "", "reply_source": "", "lead_source": "", "answer_text": "",
+        "trace": [], "tool_calls": [], "safety": [], "prompts_used": [], "result": None,
     }
 
 
@@ -47,8 +45,9 @@ def run_agent(text: str, session_id: str = "default") -> AgentResult:
         return AgentResult.model_validate(out["result"])
     except Exception:  # never crash the UI / evaluator: return an honest error turn
         log.exception("agent turn failed")
-        msg = "Sorry, something went wrong on my side while handling that. Please try again."
-        result = AgentResult(run_id=inp["run_id"], session_id=session_id, transcript=text, answer_text=msg, spoken_summary=msg,
+        from voice_commerce.agent.replies import APOLOGY, WITHHELD
+        result = AgentResult(run_id=inp["run_id"], session_id=session_id, transcript=WITHHELD, answer_text=APOLOGY,
+                             spoken_summary=APOLOGY, display="text",
                              total_latency_ms=round((time.perf_counter() - t0) * 1000, 1))
         write_run(result)
         return result

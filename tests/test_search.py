@@ -127,3 +127,16 @@ def test_rating_count_and_review_snippets():
         if h.rating is None:
             assert h.review_snippets == []
     assert any(h.review_snippets for h in rated)
+
+
+def test_brand_filter_treats_and_and_ampersand_alike():
+    """ASR writes "Melissa and Doug" or "Melissa & Doug"; the catalog has both spellings."""
+    spoken = {h.doc_id for h in _search("wooden puzzle", k=20, brand="Melissa and Doug").results}
+    written = {h.doc_id for h in _search("wooden puzzle", k=20, brand="Melissa & Doug").results}
+    assert spoken == written and len(spoken) >= 10
+
+
+def test_hits_carry_numeric_age_bounds():
+    hits = _search("puzzle for a 3 year old", k=5, child_age_years=3).results
+    assert any(h.age_min_years is not None for h in hits)
+    assert all(h.age_min_years is None or h.age_min_years <= 3 for h in hits)

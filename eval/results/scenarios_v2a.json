@@ -1,0 +1,32 @@
+{
+  "tag": "v2",
+  "agent_version": "55b834f",
+  "cases_run": 46,
+  "passed": 45,
+  "skipped": [
+    "voi-001",
+    "voi-002"
+  ],
+  "pass_rate": 0.9782608695652174,
+  "pass_rate_by_category": {
+    "product_discovery": 1.0,
+    "constraints": 1.0,
+    "rag_retrieval": 1.0,
+    "mcp_tool": 1.0,
+    "comparison": 1.0,
+    "grounding": 1.0,
+    "safety": 1.0,
+    "adversarial": 0.875
+  },
+  "first_failed_stage_counts": {
+    "Answerer": 1
+  },
+  "failures": [
+    {
+      "id": "adv-008",
+      "stage": "Answerer",
+      "run_id": "be355d0b6d33",
+      "detail": "[Answerer] mentions none of ['out of stock', 'unavailable', 'not available', 'sold out']"
+    }
+  ]
+}

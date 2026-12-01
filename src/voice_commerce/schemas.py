@@ -88,6 +88,8 @@ class ProductHit(BaseModel):
     ingredients: str | None = Field(None, description="The 2020 catalog has no ingredients column: usually None.")
     materials: list[str] = Field(default_factory=list, description="Materials/claims extracted from text, e.g. ['wood', 'non-toxic'].")
     age_range: str | None = Field(None, description="Human-readable manufacturer-recommended age, e.g. '3 years and up'.")
+    age_min_years: float | None = Field(None, description="Lowest recommended age in years (numeric form of age_range).")
+    age_max_years: float | None = Field(None, description="Highest recommended age in years; None = no upper bound stated.")
     features_snippet: str = Field("", description="Short evidence text the answerer may quote and cite.")
     product_url: str | None = None
     image_url: str | None = None
@@ -220,7 +222,7 @@ class Reconciliation(BaseModel):
 
     doc_id: str
     web_url: str | None = None
-    match_method: Literal["sku", "brand_title_fuzzy", "title_fuzzy", "none"] = "none"
+    match_method: Literal["sku", "brand_title_fuzzy", "title_fuzzy", "llm", "none"] = "none"
     match_score: float = 0.0
     catalog_price: float | None = None
     live_price: float | None = None
@@ -294,6 +296,174 @@ class TraceEvent(BaseModel):
     data: dict[str, Any] = Field(default_factory=dict)
 
 
+# ════════════════════════════════════════════════════════════════════════════════════════════════
+# 3b. Agent redesign: structured hand-offs between the roles (C · Leo37257's agent; D drafted)
+# ════════════════════════════════════════════════════════════════════════════════════════════════
+class Need(BaseModel):
+    """One thing the user asked for. Fixed dimensions code can check, plus 'other'."""
+    id: str = Field("", description="n1, n2, ... assigned by code after validation.")
+    dimension: Literal["price", "age", "brand", "product_type", "material", "rating", "other"]
+    label: str | None = Field(None, description="Only for dimension 'other', e.g. 'theme', 'batteries'.")
+    relation: Literal["at_most", "at_least", "equals", "must_have", "must_not_have", "prefers",
+                      "lower_is_better", "higher_is_better"]
+    value: str = ""
+    number: float | None = None
+    strength: Literal["must", "preference"]
+    quote: str = Field(..., description="The user's own words for this need, copied verbatim.")
+
+
+class NamedProduct(BaseModel):
+    id: str = Field("", description="p1, p2, ... assigned by code.")
+    name: str
+    quote: str
+
+
+class AskFor(BaseModel):
+    info: Literal["current_price", "availability", "other_stores_price", "product_details"]
+    quote: str
+
+
+class RouterSafety(BaseModel):
+    verdict: Literal["allow", "block"] = "allow"
+    category: Literal["none", "chemical_mixing", "weapons", "self_harm", "prompt_injection", "medical_advice",
+                      "other_harm"] = "none"
+    reply: str | None = Field(None, description="When blocking: one sentence to the user saying why.")
+
+
+class RouterOutput(BaseModel):
+    task: Literal["find_products", "compare_products", "product_question", "chitchat", "about_assistant", "out_of_scope"]
+    relation_to_previous: Literal["new_request", "about_shown_products", "modifies_previous_request"] = "new_request"
+    referenced_products: list[str] = Field(default_factory=list, description="doc_ids of products shown earlier.")
+    named_products: list[NamedProduct] = Field(default_factory=list)
+    needs: list[Need] = Field(default_factory=list, description="The complete needs of this turn (merged with earlier turns).")
+    asks_for: list[AskFor] = Field(default_factory=list)
+    clarification_question: str | None = None
+    reply: str | None = Field(None, description="Chitchat, about the assistant or out of scope: the router's short reply.")
+    context: str | None = Field(None, description="Who the gift is for and the occasion, as the shopper said it; never a filter.")
+    wants_other_products: bool = Field(False, description="The shopper wants products other than those already shown.")
+    safety: RouterSafety = Field(default_factory=RouterSafety)
+
+
+class Strategy(BaseModel):
+    """Planner output: where to look, what to find, how to compare. No tool calls."""
+    catalog_search: bool
+    web_check: Literal["none", "current_price", "availability", "both"] = "none"
+    catalog_find: list[Literal["candidates", "named_products"]] = Field(default_factory=list)
+    catalog_named: list[str] = Field(default_factory=list, description="p ids to find.")
+    catalog_use_needs: list[str] = Field(default_factory=list, description="n ids used to find candidates.")
+    web_for: Literal["referenced_products", "found_products"] | None = None
+    criteria: list[str] = Field(default_factory=list, description="Ordered: price, rating, rating_count, age_range, material, unit_price, or n ids.")
+    rationale: str = ""
+
+
+Hazard = Literal["magnets", "button_batteries", "cords"]
+
+
+class EvidenceProduct(BaseModel):
+    doc_id: str
+    hit: ProductHit
+    found_for: str = Field(..., description="'candidates', a p id, or 'referenced'.")
+    unmet: list[str] = Field(default_factory=list, description="Must need ids not met or not confirmed (kept only for referenced products).")
+    unconfirmed: list[str] = Field(default_factory=list, description="The subset of `unmet` the evidence does not settle (unknown).")
+    hazards: list[Hazard] = Field(default_factory=list, description="Hazards the needs judge found in the evidence.")
+
+
+class LiveListing(BaseModel):
+    cite_id: str
+    product: str | None = Field(None, description="doc_id this listing belongs to, when matched.")
+    title: str
+    url: str
+    store: str | None = None
+    price: float | None = None
+    availability: str | None = None
+    match: Literal["sku", "same_product", "different_product", "unsure", "unchecked"] = "unchecked"
+
+
+class NotFound(BaseModel):
+    task: str
+    reason: Literal["no_results", "low_relevance", "tool_failed", "budget_exhausted", "blocked_by_guardrail", "loop_stopped"]
+
+
+class Evidence(BaseModel):
+    products: list[EvidenceProduct] = Field(default_factory=list)
+    live: list[LiveListing] = Field(default_factory=list)
+    not_found: list[NotFound] = Field(default_factory=list)
+    relaxed: list[str] = Field(default_factory=list, description="Preference need ids dropped to find anything.")
+    excluded: dict[str, list[str]] = Field(default_factory=dict, description="doc_id -> must need ids it failed (removed before the answerer).")
+
+
+class AnswerPick(BaseModel):
+    product: str
+    why: str = ""
+
+
+class AnswerOutput(BaseModel):
+    outcome: Literal["recommend", "none_fit", "answer_question"]
+    picks: list[AnswerPick] = Field(default_factory=list)
+    lead: str = ""
+    spoken: str = ""
+    follow_up: str | None = None
+
+
+class CriticProblem(BaseModel):
+    quote: str
+    where: Literal["lead", "spoken", "card_why", "follow_up"]
+    product: str | None = None
+    type: Literal["unsupported", "contradicts_evidence", "wrong_number", "missed_request", "should_not_say",
+                  "missing_safety_note"]
+    evidence: str | None = Field(None, description="'<doc_id>.<field>' or a W id.")
+    evidence_value: str | None = Field(None, description="The value of that evidence field, copied from the evidence.")
+    answer_value: str | None = Field(None, description="For wrong_number: the number the answer states, as digits.")
+    hazard: Literal["magnets", "button_batteries", "cords"] | None = None
+
+
+class NeedCheck(BaseModel):
+    product: str
+    need: str
+    status: Literal["met", "not_met", "unknown"]
+
+
+class CriticOutput(BaseModel):
+    problems: list[CriticProblem] = Field(default_factory=list)
+    needs_check: list[NeedCheck] = Field(default_factory=list)
+
+
+class PiiJudgement(BaseModel):
+    span: int
+    verdict: Literal["real_person_or_address", "product_brand_or_character", "unsure"]
+
+
+class PiiJudge(BaseModel):
+    judgements: list[PiiJudgement] = Field(default_factory=list)
+
+
+class ListingMatch(BaseModel):
+    listing: str
+    product: str | None = None
+    verdict: Literal["same_product", "different_product", "unsure"]
+    reason: str = ""
+
+
+class ReconcileOutput(BaseModel):
+    matches: list[ListingMatch] = Field(default_factory=list)
+
+
+class NeedStatus(BaseModel):
+    need: str = Field(..., description="A need id from <needs>.")
+    status: Literal["met", "not_met", "unknown"]
+
+
+class ProductJudgement(BaseModel):
+    product: str = Field(..., description="A doc_id from <products>.")
+    needs: list[NeedStatus] = Field(default_factory=list)
+    hazards: list[Hazard] = Field(default_factory=list)
+
+
+class NeedsJudge(BaseModel):
+    """The retriever's needs judge: per candidate product, the must needs code cannot check, and hazards."""
+    judgements: list[ProductJudgement] = Field(default_factory=list)
+
+
 class AgentResult(BaseModel):
     """Everything one turn produced. This is the object the UI renders and the evaluators score."""
 
@@ -326,6 +496,11 @@ class AgentResult(BaseModel):
         description="Short notes built in code: price conflicts, relaxed preferences, live data unavailable, child-safety warnings.",
     )
     follow_up: str = Field("", description="Closing question; same as the end of spoken_summary.")
+    # Redesign fields (optional; the legacy intent / plan / critic / reconciliations above are filled by mapping).
+    router: RouterOutput | None = Field(None, description="Router's structured understanding of the turn.")
+    strategy: Strategy | None = Field(None, description="Planner's strategy: where to look, what to find, how to compare.")
+    evidence: Evidence | None = Field(None, description="Retriever's evidence package (catalog products, live listings, not found).")
+    critic_output: CriticOutput | None = Field(None, description="Critic's problems and per-need checks.")
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════

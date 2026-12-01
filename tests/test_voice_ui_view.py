@@ -197,3 +197,13 @@ def test_records_describe_each_citation():
     assert private["features"] == HITS[0]["features_snippet"] and private["reviews"] == []
     assert rec["W1"]["kind"] == "web" and rec["W1"]["url"].startswith("https://shop.example.com/")
 
+
+def test_lead_without_tokens_gets_pills_from_citations():
+    from voice_commerce.schemas import Citation
+    r = RESULT.model_copy(update={"answer_lead": "Top pick below.", "citations": [
+        Citation(cite_id="amz-1", kind="private", title="Puzzle", doc_id="amz-1"),
+        Citation(cite_id="amz-2", kind="private", title="Puzzle 2", doc_id="amz-2"),
+        Citation(cite_id="W1", kind="web", title="Safari Puzzle · Booksy Galore", url="https://g.co/x")]})
+    md = view.lead_markdown(r)
+    assert md.startswith("Top pick below.") and md.count(":gray-badge[Catalog]") == 1 and ":blue-badge[Booksy Galore]" in md
+    assert "[amz-1]" not in md

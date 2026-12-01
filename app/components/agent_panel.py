@@ -10,12 +10,13 @@ from voice_commerce.schemas import AgentResult, VoiceTurn
 
 _STEP_NAMES = {
     "input_guard": "Checked the request is safe",
+    "pii_judge": "Checked names in the request",
     "router": "Understood the request",
     "planner": "Planned the search",
     "retriever": "Searched",
     "reconciler": "Compared catalog and live prices",
     "answerer": "Wrote the answer",
-    "critic": "Checked prices, citations and constraints",
+    "needs_judge": "Checked the products against your requirements",
     "output_guard": "Final safety check",
     "finalize": "Saved the conversation",
 }

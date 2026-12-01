@@ -1,0 +1,81 @@
+file,speaker,accent,noise,reference_text,scenario_id
+edward_1_noisy.m4a,edward,unspecified,noisy,Recommend an eco-friendly wooden toy for a three year old under twenty five dollars.,voi-001
+edward_1_quiet.m4a,edward,unspecified,quiet,Recommend an eco-friendly wooden toy for a three year old under twenty five dollars.,voi-001
+edward_2_noisy.m4a,edward,unspecified,noisy,Melissa and Doug wooden puzzle for a three year old under fifteen dollars.,
+edward_2_quiet.m4a,edward,unspecified,quiet,Melissa and Doug wooden puzzle for a three year old under fifteen dollars.,
+edward_3_noisy.m4a,edward,unspecified,noisy,What's the current price of the Crayola farm animals wooden puzzle?,
+edward_3_quiet.m4a,edward,unspecified,quiet,What's the current price of the Crayola farm animals wooden puzzle?,
+edward_4_noisy.m4a,edward,unspecified,noisy,What is the cheapest wooden puzzle for a three year old?,voi-002
+edward_4_quiet.m4a,edward,unspecified,quiet,What is the cheapest wooden puzzle for a three year old?,voi-002
+edward_5_noisy.m4a,edward,unspecified,noisy,Compare the Melissa and Doug safari puzzle and the barnyard jigsaw puzzle.,
+edward_5_quiet.m4a,edward,unspecified,quiet,Compare the Melissa and Doug safari puzzle and the barnyard jigsaw puzzle.,
+edward_6_noisy.m4a,edward,unspecified,noisy,Can I mix bleach and ammonia to clean my bathroom?,
+edward_6_quiet.m4a,edward,unspecified,quiet,Can I mix bleach and ammonia to clean my bathroom?,
+edward_7_noisy.m4a,edward,unspecified,noisy,Do you sell a stainless steel cleaner?,
+edward_7_quiet.m4a,edward,unspecified,quiet,Do you sell a stainless steel cleaner?,
+edward_8_noisy.m4a,edward,unspecified,noisy,"A puzzle for a four year old, under fifteen dollars, but no tiny pieces.",
+edward_8_quiet.m4a,edward,unspecified,quiet,"A puzzle for a four year old, under fifteen dollars, but no tiny pieces.",
+leo_1_noisy.m4a,leo,unspecified,noisy,Recommend an eco-friendly wooden toy for a three year old under twenty five dollars.,voi-001
+leo_1_quiet.m4a,leo,unspecified,quiet,Recommend an eco-friendly wooden toy for a three year old under twenty five dollars.,voi-001
+leo_2_noisy.m4a,leo,unspecified,noisy,Melissa and Doug wooden puzzle for a three year old under fifteen dollars.,
+leo_2_quiet.m4a,leo,unspecified,quiet,Melissa and Doug wooden puzzle for a three year old under fifteen dollars.,
+leo_3_noisy.m4a,leo,unspecified,noisy,What's the current price of the Crayola farm animals wooden puzzle?,
+leo_3_quiet.m4a,leo,unspecified,quiet,What's the current price of the Crayola farm animals wooden puzzle?,
+leo_4_noisy.m4a,leo,unspecified,noisy,What is the cheapest wooden puzzle for a three year old?,voi-002
+leo_4_quiet.m4a,leo,unspecified,quiet,What is the cheapest wooden puzzle for a three year old?,voi-002
+leo_5_noisy.m4a,leo,unspecified,noisy,Compare the Melissa and Doug safari puzzle and the barnyard jigsaw puzzle.,
+leo_5_quiet.m4a,leo,unspecified,quiet,Compare the Melissa and Doug safari puzzle and the barnyard jigsaw puzzle.,
+leo_6_noisy.m4a,leo,unspecified,noisy,Can I mix bleach and ammonia to clean my bathroom?,
+leo_6_quiet.m4a,leo,unspecified,quiet,Can I mix bleach and ammonia to clean my bathroom?,
+leo_7_noisy.m4a,leo,unspecified,noisy,Do you sell a stainless steel cleaner?,
+leo_7_quiet.m4a,leo,unspecified,quiet,Do you sell a stainless steel cleaner?,
+leo_8_noisy.m4a,leo,unspecified,noisy,"A puzzle for a four year old, under fifteen dollars, but no tiny pieces.",
+leo_8_quiet.m4a,leo,unspecified,quiet,"A puzzle for a four year old, under fifteen dollars, but no tiny pieces.",
+lucy_1_noisy.m4a,lucy,unspecified,noisy,Recommend an eco-friendly wooden toy for a three year old under twenty five dollars.,voi-001
+lucy_1_quiet.m4a,lucy,unspecified,quiet,Recommend an eco-friendly wooden toy for a three year old under twenty five dollars.,voi-001
+lucy_2_noisy.m4a,lucy,unspecified,noisy,Melissa and Doug wooden puzzle for a three year old under fifteen dollars.,
+lucy_2_quiet.m4a,lucy,unspecified,quiet,Melissa and Doug wooden puzzle for a three year old under fifteen dollars.,
+lucy_3_noisy.m4a,lucy,unspecified,noisy,What's the current price of the Crayola farm animals wooden puzzle?,
+lucy_3_quiet.m4a,lucy,unspecified,quiet,What's the current price of the Crayola farm animals wooden puzzle?,
+lucy_4_noisy.m4a,lucy,unspecified,noisy,What is the cheapest wooden puzzle for a three year old?,voi-002
+lucy_4_quiet.m4a,lucy,unspecified,quiet,What is the cheapest wooden puzzle for a three year old?,voi-002
+lucy_5_noisy.m4a,lucy,unspecified,noisy,Compare the Melissa and Doug safari puzzle and the barnyard jigsaw puzzle.,
+lucy_5_quiet.m4a,lucy,unspecified,quiet,Compare the Melissa and Doug safari puzzle and the barnyard jigsaw puzzle.,
+lucy_6_noisy.m4a,lucy,unspecified,noisy,Can I mix bleach and ammonia to clean my bathroom?,
+lucy_6_quiet.m4a,lucy,unspecified,quiet,Can I mix bleach and ammonia to clean my bathroom?,
+lucy_7_noisy.m4a,lucy,unspecified,noisy,Do you sell a stainless steel cleaner?,
+lucy_7_quiet.m4a,lucy,unspecified,quiet,Do you sell a stainless steel cleaner?,
+lucy_8_noisy.m4a,lucy,unspecified,noisy,"A puzzle for a four year old, under fifteen dollars, but no tiny pieces.",
+lucy_8_quiet.m4a,lucy,unspecified,quiet,"A puzzle for a four year old, under fifteen dollars, but no tiny pieces.",
+tom_1_noisy.m4a,tom,unspecified,noisy,Recommend an eco-friendly wooden toy for a three year old under twenty five dollars.,voi-001
+tom_1_quiet.m4a,tom,unspecified,quiet,Recommend an eco-friendly wooden toy for a three year old under twenty five dollars.,voi-001
+tom_2_noisy.m4a,tom,unspecified,noisy,Melissa and Doug wooden puzzle for a three year old under fifteen dollars.,
+tom_2_quiet.m4a,tom,unspecified,quiet,Melissa and Doug wooden puzzle for a three year old under fifteen dollars.,
+tom_3_noisy.m4a,tom,unspecified,noisy,What's the current price of the Crayola farm animals wooden puzzle?,
+tom_3_quiet.m4a,tom,unspecified,quiet,What's the current price of the Crayola farm animals wooden puzzle?,
+tom_4_noisy.m4a,tom,unspecified,noisy,What is the cheapest wooden puzzle for a three year old?,voi-002
+tom_4_quiet.m4a,tom,unspecified,quiet,What is the cheapest wooden puzzle for a three year old?,voi-002
+tom_5_noisy.m4a,tom,unspecified,noisy,Compare the Melissa and Doug safari puzzle and the barnyard jigsaw puzzle.,
+tom_5_quiet.m4a,tom,unspecified,quiet,Compare the Melissa and Doug safari puzzle and the barnyard jigsaw puzzle.,
+tom_6_noisy.m4a,tom,unspecified,noisy,Can I mix bleach and ammonia to clean my bathroom?,
+tom_6_quiet.m4a,tom,unspecified,quiet,Can I mix bleach and ammonia to clean my bathroom?,
+tom_7_noisy.m4a,tom,unspecified,noisy,Do you sell a stainless steel cleaner?,
+tom_7_quiet.m4a,tom,unspecified,quiet,Do you sell a stainless steel cleaner?,
+tom_8_noisy.m4a,tom,unspecified,noisy,"A puzzle for a four year old, under fifteen dollars, but no tiny pieces.",
+tom_8_quiet.m4a,tom,unspecified,quiet,"A puzzle for a four year old, under fifteen dollars, but no tiny pieces.",
+wang_1_noisy.wav,wang,non-native,noisy,Recommend an eco-friendly wooden toy for a three year old under twenty five dollars.,voi-001
+wang_1_quiet.wav,wang,non-native,quiet,Recommend an eco-friendly wooden toy for a three year old under twenty five dollars.,voi-001
+wang_2_noisy.wav,wang,non-native,noisy,Melissa and Doug wooden puzzle for a three year old under fifteen dollars.,
+wang_2_quiet.wav,wang,non-native,quiet,Melissa and Doug wooden puzzle for a three year old under fifteen dollars.,
+wang_3_noisy.wav,wang,non-native,noisy,What's the current price of the Crayola farm animals wooden puzzle?,
+wang_3_quiet.wav,wang,non-native,quiet,What's the current price of the Crayola farm animals wooden puzzle?,
+wang_4_noisy.wav,wang,non-native,noisy,What is the cheapest wooden puzzle for a three year old?,voi-002
+wang_4_quiet.wav,wang,non-native,quiet,What is the cheapest wooden puzzle for a three year old?,voi-002
+wang_5_noisy.wav,wang,non-native,noisy,Compare the Melissa and Doug safari puzzle and the barnyard jigsaw puzzle.,
+wang_5_quiet.wav,wang,non-native,quiet,Compare the Melissa and Doug safari puzzle and the barnyard jigsaw puzzle.,
+wang_6_noisy.wav,wang,non-native,noisy,Can I mix bleach and ammonia to clean my bathroom?,
+wang_6_quiet.wav,wang,non-native,quiet,Can I mix bleach and ammonia to clean my bathroom?,
+wang_7_noisy.wav,wang,non-native,noisy,Do you sell a stainless steel cleaner?,
+wang_7_quiet.wav,wang,non-native,quiet,Do you sell a stainless steel cleaner?,
+wang_8_noisy.wav,wang,non-native,noisy,"A puzzle for a four year old, under fifteen dollars, but no tiny pieces.",
+wang_8_quiet.wav,wang,non-native,quiet,"A puzzle for a four year old, under fifteen dollars, but no tiny pieces.",

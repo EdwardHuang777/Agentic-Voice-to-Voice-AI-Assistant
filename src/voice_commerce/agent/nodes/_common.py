@@ -1,6 +1,7 @@
 """Helpers shared by the graph nodes. Owner: C (Leo37257)."""
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -32,24 +33,6 @@ def add_prompts(state: dict, ids: list[str]) -> list[str]:
     return used
 
 
-def constraints_summary(c: dict) -> str:
-    parts = []
-    if c.get("budget_max") is not None:
-        parts.append(f"budget≤{c['budget_max']:g}")
-    if c.get("budget_min") is not None:
-        parts.append(f"budget≥{c['budget_min']:g}")
-    if c.get("child_age_years") is not None:
-        parts.append(f"age {c['child_age_years']:g}")
-    parts += c.get("materials", []) + c.get("features", [])
-    if c.get("category"):
-        parts.append(c["category"])
-    if c.get("brand"):
-        parts.append(c["brand"])
-    if c.get("exclude"):
-        parts.append("no " + "/".join(c["exclude"]))
-    return ", ".join(parts) or "no constraints"
-
-
 def truncate_words(text: str, n: int = MAX_SPOKEN_WORDS) -> str:
     words = text.split()
     if len(words) <= n:
@@ -57,3 +40,22 @@ def truncate_words(text: str, n: int = MAX_SPOKEN_WORDS) -> str:
     cut = " ".join(words[:n])
     end = max(cut.rfind(". "), cut.rfind("? "), cut.rfind("! "))
     return (cut[: end + 1] if end > 20 else cut.rstrip(",;:") + ".").strip()
+
+
+_PLACEHOLDER = re.compile(r"\[([A-Z_]+):[A-Z_]+#\d+\](?:\s+\[\1:[A-Z_]+#\d+\])*")
+_GENERIC = {"PERSON": "your child", "ADDRESS_LOCATION": "that address", "CONTACT": "those contact details",
+            "PERSONAL_DATE": "that date", "PAYMENT_CARD": "that card"}
+
+
+def restore_names(text: str, pii_map: dict[str, str]) -> str:
+    """The reply to the shopper with their own names back in place of the masking placeholders (the input guard's
+    session map). A placeholder the map does not know (a model invented it) becomes a plain word ("your child");
+    adjacent ones of the same family ("[PERSON:FIRST_NAME#1] [PERSON:LAST_NAME#1]") are one person."""
+    if not text or "[" not in text:
+        return text
+    def one(m: re.Match) -> str:
+        parts = re.findall(r"\[[A-Z_]+:[A-Z_]+#\d+\]", m.group(0))
+        if all(p in pii_map for p in parts):
+            return " ".join(pii_map[p] for p in parts)
+        return _GENERIC.get(m.group(1), "that")
+    return _PLACEHOLDER.sub(one, text)
