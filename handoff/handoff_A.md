@@ -1,5 +1,7 @@
 # Handoff A (wwang0731): Retrieval (private catalog → `search_products()`)
 
+> **Status:** the original work package, kept as written. Part A is done and merged: see `docs/data_and_indexing.md`; the interfaces it calls are real now, not stubs.
+
 ## 0. Read first, in this order
 
 1. **`INSTRUCTION.md`, the whole file.** Not just §3 "Agentic RAG" and "Data": the grader scores the

@@ -95,7 +95,7 @@ make app      # the UI at http://localhost:8501
 | `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | The agent's LLM (`LLM_MODEL`) | Use `AGENT_MOCK=1` to see the UI with a sample answer |
 | `OPENAI_API_KEY` | Embeddings for `make index` (`EMBEDDING_MODEL`) | Search falls back to BM25 keywords only |
 | `ELEVENLABS_API_KEY` | Speech to text and text to speech | Set `ASR_PROVIDER=mock` and `TTS_PROVIDER=mock` |
-| `SERPER_API_KEY`, `TAVILY_API_KEY` or `BRAVE_API_KEY` | Live web search (`WEB_SEARCH_PROVIDER`) | `WEB_SEARCH_PROVIDER=mock` serves sample listings |
+| `SERPER_API_KEY` | Live web search (`WEB_SEARCH_PROVIDER=serper`) | `WEB_SEARCH_PROVIDER=mock` serves sample listings |
 | `COHERE_API_KEY` | Optional reranker (`RERANKER_MODEL`) | Reranking is off |
 
 Keys are read from `.env` only; never commit it.
@@ -120,7 +120,8 @@ Every setting lives in `.env` (copy `.env.example`); `tests/test_env_example.py`
 |---|---|---|
 | `LLM_MODEL` | `anthropic:claude-opus-5-5` | LLM for the agent, as a LangChain `provider:model` string |
 | `LLM_MODEL_FAST` | empty | Cheaper model for the router, judges and reconciliation; empty means `LLM_MODEL` everywhere |
-| `LLM_MAX_TOKENS` | `2048` | Max output tokens per LLM call |
+| `LLM_MAX_TOKENS` | `8000` | Max output tokens per LLM call |
+| `LLM_THINKING` | `disabled` | `anthropic:*` models only: `disabled` or `adaptive` (thinking tokens count against `LLM_MAX_TOKENS`) |
 | `LLM_REASONING_EFFORT` | empty | Set to `none` for OpenAI gpt-5 / gpt-6 models (function calling needs it) |
 | `LLM_BASE_URL` | empty | Optional OpenAI-compatible gateway |
 | `EMBEDDING_MODEL` | `openai:text-embedding-3-small` | Embedding model for the catalog index |
@@ -135,7 +136,7 @@ Every setting lives in `.env` (copy `.env.example`); `tests/test_env_example.py`
 | `REVIEWS_PATH` | `data/processed/reviews.parquet` | Review snippets table |
 | `MCP_TRANSPORT` | `streamable-http` | `streamable-http` or `stdio` |
 | `MCP_HOST`, `MCP_PORT` | `127.0.0.1`, `8765` | Where the MCP server listens |
-| `WEB_SEARCH_PROVIDER` | `mock` | `serper`, `tavily`, `brave` or `mock` |
+| `WEB_SEARCH_PROVIDER` | `mock` | `serper` or `mock` |
 | `WEB_CACHE_TTL_S` | `180` | Seconds a web search result is cached |
 | `WEB_RATE_LIMIT_PER_MIN` | `30` | Web searches allowed per minute |
 | `WEB_ALLOWED_DOMAINS` | empty | Comma-separated allowlist; empty means any domain |
@@ -143,6 +144,7 @@ Every setting lives in `.env` (copy `.env.example`); `tests/test_env_example.py`
 | `TOOLS_MOCK` | `0` | `1`: sample tool results, no MCP server |
 | `PROOFAGENT_API_KEY` | — | ProofAgent Nano guardrail key (always on; checks the message, web results and replies) |
 | `TOOL_BUDGET_CAP` / `RELEVANCE_FLOOR` | `8` / `0.45` | Max tool calls per turn; retrieval score below which the catalog does not carry the product |
+| `LIVE_PRICE_LOW` / `LIVE_PRICE_HIGH` | `0.40` / `3.0` | A live listing priced below 40% or above 3x the catalog price is ignored (used items, parts, bundles) |
 | `ASR_PROVIDER` | `elevenlabs` | `elevenlabs`, `openai` or `mock` |
 | `ASR_MODEL` | empty | Empty means the provider default (`scribe_v3`, `gpt-4o-mini-transcribe`) |
 | `TTS_PROVIDER` | `elevenlabs` | `elevenlabs`, `openai` or `mock` |
@@ -152,13 +154,14 @@ Every setting lives in `.env` (copy `.env.example`); `tests/test_env_example.py`
 | `LOG_DIR` | `logs` | Run logs, prompt log, guardrail log |
 
 API keys: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`, `COHERE_API_KEY`, `SERPER_API_KEY`,
-`TAVILY_API_KEY`, `BRAVE_API_KEY`, `PROOFAGENT_API_KEY`, `ELEVENLABS_API_KEY`.
+`PROOFAGENT_API_KEY`, `ELEVENLABS_API_KEY`.
 
 ## Evaluation
 
 ```bash
 make eval             # ProofAgent run (adversarial multi-turn, LLM-judged)
 make eval-scenarios   # our scenario suite; each failure is attributed to a stage
+make eval-voice       # word error rate per speaker and noise level, voice vs text (needs make mcp)
 make eval-retrieval   # Recall@k / MRR / nDCG, hybrid vs vector vs BM25, rerank on/off
 ```
 
@@ -217,11 +220,11 @@ part, and nobody imports anybody else's internals:
 
 | Member | The ONE interface they expose | Consumed by | Status today |
 |---|---|---|---|
-| **A** (wwang0731) | `retrieval.search.search_products(RagSearchInput) -> RagSearchOutput` | B (EdwardHuang777, inside `rag.search`), E (lucylyx03, retrieval eval) | stub returns fixture products |
-| **B** (EdwardHuang777) | The MCP server at `MCP_URL` with tools **`rag.search`** and **`web.search`** (discovery + JSON schemas) | C (Leo37257, over the MCP protocol) | **runs today**: both tools serve fixtures |
-| **C** (Leo37257) | `agent.runner.run_agent(text, session_id) -> AgentResult` | D (T0MYYY), E (lucylyx03) | stub returns a fixture `AgentResult` |
-| **D** (T0MYYY) | `pipeline.run_voice_turn(audio, session_id) -> VoiceTurn` (+ the Streamlit app) | E (lucylyx03, voice eval), end users | works today on mock ASR/TTS + the `run_agent` stub |
-| **E** (lucylyx03) | `eval/results/summary.json` (`EvalSummary`) | D (T0MYYY)'s evaluation tab | fixture `tests/fixtures/sample_eval_summary.json` |
+| **A** (wwang0731) | `retrieval.search.search_products(RagSearchInput) -> RagSearchOutput` | B (EdwardHuang777, inside `rag.search`), E (lucylyx03, retrieval eval) | **real** (hybrid search, filters, optional reranker) |
+| **B** (EdwardHuang777) | The MCP server at `MCP_URL` with tools **`rag.search`** and **`web.search`** (discovery + JSON schemas) | C (Leo37257, over the MCP protocol) | **real**: `rag.search` over the index, `web.search` via Serper (or the mock provider) |
+| **C** (Leo37257) | `agent.runner.run_agent(text, session_id) -> AgentResult` | D (T0MYYY), E (lucylyx03) | **real** (LangGraph agent with ProofAgent guards) |
+| **D** (T0MYYY) | `pipeline.run_voice_turn(audio, session_id) -> VoiceTurn` (+ the Streamlit app) | E (lucylyx03, voice eval), end users | **real** (ElevenLabs ASR and TTS, the real agent) |
+| **E** (lucylyx03) | `eval/results/summary.json` (`EvalSummary`) | D (T0MYYY)'s evaluation tab | **real**: `eval/results/summary.json` (the fixture `tests/fixtures/sample_eval_summary.json` is the fallback) |
 
 All models live in [`src/voice_commerce/schemas.py`](src/voice_commerce/schemas.py);
 `tests/test_interfaces.py` pins all five signatures. **Nobody waits for anybody:** every consumer
@@ -237,7 +240,7 @@ There are no intermediate checkpoints: every member builds their part to its fin
 | **B** (EdwardHuang777) | MCP tool server | FastMCP server, both tools, LLM-facing tool descriptions, web-search API adapter (price / availability parsing), TTL cache, rate limit, request/response logging, domain restrictions, mock provider, **MCP build/run script** (`make mcp`), **MCP README** (`docs/mcp_server.md`) | MCP Server (15) |
 | **C** (Leo37257) | Agent · integration lead | LangGraph graph + all nodes (router, planner, retriever with reconciler and needs judge, answer/critic), MCP client, **reconciliation**, **guardrails**, conversation memory, all prompts + **prompt disclosure**, `make agent`, `docs/architecture.md`, `docs/safety.md`; maintains the shared layer (`schemas.py`, `config.py`, `llm/`) | Functionality (25), Planning & Tool Use (10), Prompt Disclosure (5) |
 | **D** (T0MYYY) | Voice, UI, docs, demo | ASR + TTS (APIs), voice pipeline, Streamlit app (mic, transcript, step log, comparison table, citations, TTS playback, eval tab), **README + setup instructions**, **`.env.example`**, `Makefile` consistency, `make app`, slide deck, demo script, backup video | Functionality (25), UI/UX (8), Presentation (7) |
-| **E** (lucylyx03) | Evaluation | Retrieval golden set + ablation, ProofAgent config / traps / runs, scenario suite (incl. adversarial + fault injection), organizing the team's accent recordings, voice evaluation, scorecards v1 → v2, **failure analysis (≥ 2 cases)**, `make eval*`, `docs/evaluation.md` | ProofAgent Evaluation (10) |
+| **E** (lucylyx03) | Evaluation | Retrieval golden set + ablation, ProofAgent config / traps / runs, scenario suite (incl. adversarial + fault injection), organizing the team's accent recordings, voice evaluation, scorecards v1 → v6 (ProofAgent v1 → v3), **failure analysis (≥ 2 cases)**, `make eval*`, `docs/evaluation.md` | ProofAgent Evaluation (10) |
 
 Shared by everyone: 1–2 slides each (D · T0MYYY assembles), and recording voice clips for E (lucylyx03)'s eval set.
 
@@ -307,7 +310,7 @@ Disclosure" has exactly one owner:
 | Voice → ASR → agentic workflow → RAG/MCP → answer → TTS, end to end | C (Leo37257, agent, integration), D (T0MYYY, voice ends) | `agent/`, `pipeline.py` |
 | Private catalog retrieval, hybrid + metadata filters, unit normalization (price per oz) | A (wwang0731) | `retrieval/`, `products.parquet` |
 | Two-tool MCP server, tool schemas, discovery, caching, rate limiting, logging | B (EdwardHuang777) | `mcp_server/`, `logs/mcp_tool_calls.jsonl` |
-| ≥ 1 live MCP web comparison, reconciliation, conflict handling | B (EdwardHuang777, live tool), C (Leo37257, planning + reconciliation) | `web.search`, `agent/reconcile.py` |
+| ≥ 1 live MCP web comparison, reconciliation, conflict handling | B (EdwardHuang777, live tool), C (Leo37257, planning + reconciliation) | `web.search`, `agent/nodes/reconcile.py` |
 | Citations (private doc IDs + live links) | C (Leo37257, answer), D (T0MYYY, display) | `AgentResult.citations`, UI |
 | Guardrails and safety checks | C (Leo37257) | `agent/guardrails/`, `docs/safety.md` |
 | UI: mic, transcript, agent steps, comparison table, citations, TTS playback | D (T0MYYY) | `app/` |
@@ -347,8 +350,7 @@ clone · every `docs/*.md` filled · no local model anywhere.
 
 1. **Letters → people**, and add everyone as GitHub collaborators.
 2. **Catalog slice.** Recommended: Toys & Games + Baby Products, plus uncategorized rows that carry a
-   manufacturer-recommended age (a "kids' store", 7,499 products). Alternative: index all 10k, with category as a filter.
+   manufacturer-recommended age (a "kids' store"; the final catalog has 7,495 products). Alternative: index all 10k, with category as a filter.
 3. **API providers and keys:** the LLM (`LLM_MODEL`), embeddings (`EMBEDDING_MODEL`; Anthropic has none, so
-   e.g. OpenAI), ASR/TTS (OpenAI by default), web search (Serper has a shopping endpoint with prices, or
-   Tavily), optional reranker (Cohere). Decide who pays for which key, and whether keys are shared.
+   e.g. OpenAI), ASR/TTS (ElevenLabs in the final system; OpenAI is an alternative), web search (Serper, which has a shopping endpoint with prices), optional reranker (Cohere). Decide who pays for which key, and whether keys are shared.
 4. The internal deadline and a weekly integration slot.

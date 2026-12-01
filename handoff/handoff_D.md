@@ -1,5 +1,7 @@
 # Handoff D (T0MYYY): Voice (ASR/TTS APIs), UI · Docs + Demo Lead
 
+> **Status:** the original work package, kept as written. Part D is done and merged: see `docs/voice_and_ui.md`. The README is the project doc; `docs/team_process.md` was not created, the team process is the second half of `README.md`.
+
 ## 0. Read first, in this order
 
 1. **`INSTRUCTION.md`, the whole file.** §2 "ASR", §5 "TTS", and §6 "User Interface" are yours, but you

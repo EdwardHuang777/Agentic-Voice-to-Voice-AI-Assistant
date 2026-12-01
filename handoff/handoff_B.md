@@ -1,5 +1,7 @@
 # Handoff B (EdwardHuang777): MCP Tool Server (`rag.search` + `web.search`)
 
+> **Status:** the original work package, kept as written. Part B is done and merged: see `docs/mcp_server.md`; `rag.search` calls A's real search, not a stub.
+
 ## 0. Read first, in this order
 
 1. **`INSTRUCTION.md`, the whole file.** §4 "Tool & MCP Layer" is yours; also read "Implementation

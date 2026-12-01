@@ -1,5 +1,7 @@
 # Handoff E (lucylyx03): Evaluation (ProofAgent, scenarios, retrieval, voice, failure analysis)
 
+> **Status:** the original work package, kept as written. Parts 4.1 to 4.6 are done (`docs/evaluation.md`). Not built: `eval/proofagent/agent_voice.py` (the ProofAgent voice campaign) and the optional LLM-judge quality score; voice is covered by `eval/run_voice.py` instead.
+
 ## 0. Read first, in this order
 
 1. **`INSTRUCTION.md`, the whole file.** §7 "Agent Evaluation with ProofAgent" is yours, but you evaluate the

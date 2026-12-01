@@ -51,6 +51,8 @@ API key → BM25 only (a warning is logged once). All tests pass either way.
 
 ## 3. Notes per member
 
+> Historical hand-off (A's data enrichment, merged). Since the agent redesign (PR #18) `prompts/tool_use.md` and `agent/nodes/critic.py`, named below, no longer exist; the current prompts are listed in `prompts/README.md`.
+
 ### C (Leo37257, agent): please update these prompts
 They still tell the model the catalog has no ratings or reviews, so the new data is never used.
 `agent/nodes/critic.py:77` is already compatible: it only flags a rating when no evidence hit carries one.

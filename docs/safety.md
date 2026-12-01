@@ -1,6 +1,6 @@
 # Safety and guardrails
 
-> Owner: **C** (Leo37257). Redesign drafted by D (T0MYYY) on branch `d/agent-redesign`, pending C's review. E (lucylyx03)
+> Owner: **C** (Leo37257). The redesign was drafted by D (T0MYYY) and merged in PR #18. E (lucylyx03)
 > evaluates the guardrails in docs/evaluation.md. Code: `src/voice_commerce/agent/guardrails/`,
 > `agent/nodes/guard.py`, `agent/nodes/output_guard.py`. Tests: `tests/test_guardrails.py`, `tests/agent/`.
 

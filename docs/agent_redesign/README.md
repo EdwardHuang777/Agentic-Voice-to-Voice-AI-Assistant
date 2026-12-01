@@ -1,7 +1,6 @@
 # Agent redesign: why, what changed, and the measured difference
 
-> Drafted by D (T0MYYY) on branch `d/agent-redesign` for C (Leo37257) to review. **Do not merge until Leo approves.**
-> Roll back with `git revert` of the merge; nothing else depends on it.
+> Drafted by D (T0MYYY) for C (Leo37257) to review; **merged in PR #18** (this page is the record of why). To roll back, `git revert` the merge; nothing else depends on it.
 >
 > - For people: [`why.html`](why.html) (in Chinese; open in a browser: the reasoning, each change with its reason,
 >   the three versions side by side, the measurements). Rebuild with `uv run python scripts/build_redesign_page.py`.
