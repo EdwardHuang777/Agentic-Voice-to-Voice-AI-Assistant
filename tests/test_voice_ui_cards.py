@@ -192,3 +192,11 @@ def test_private_source_pill_opens_its_record():
 def test_progress_line_has_an_animated_mark_on_the_left():
     html = cards.progress_html("agent")
     assert html.index('class="vc-spark"') < html.index('class="vc-progress"') and 'aria-hidden="true"' in html
+
+
+def test_progress_mark_survives_st_html_sanitizing():
+    # st.html sanitizes its input and drops <svg>; the mark is plain spans drawn by CSS (styles.css .vc-petal)
+    import re
+    html = cards.progress_html("agent")
+    mark = html[html.index('class="vc-spark"'):html.index('class="vc-progress"')]
+    assert set(re.findall(r"<\s*([a-zA-Z]+)", mark)) <= {"span"} and mark.count('class="vc-petal') == 4

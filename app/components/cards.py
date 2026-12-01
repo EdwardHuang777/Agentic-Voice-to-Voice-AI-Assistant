@@ -102,11 +102,11 @@ def follow_up_html(text: str) -> str:
 _STAGE_TEXT = {"asr": "Transcribing", "agent": "Searching and writing the answer", "tts": "Preparing the spoken answer"}
 
 
-_SPARK = (  # four toy-coloured petals; the row turns and breathes while a turn runs (static with reduced motion)
-    '<span class="vc-spark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18">'
-    '<ellipse cx="12" cy="6" rx="3" ry="5" fill="#257de0"/><ellipse cx="18" cy="12" rx="5" ry="3" fill="#f47230"/>'
-    '<ellipse cx="12" cy="18" rx="3" ry="5" fill="#00b894"/><ellipse cx="6" cy="12" rx="5" ry="3" fill="#f2a600"/>'
-    '</svg></span>')
+_SPARK = (  # four toy-coloured petals drawn by CSS (st.html drops <svg>); the mark turns and breathes while a turn
+    # runs, static with reduced motion
+    '<span class="vc-spark" aria-hidden="true">'
+    + "".join(f'<span class="vc-petal vc-petal-{side}"></span>' for side in ("n", "e", "s", "w"))
+    + "</span>")
 
 
 def progress_html(stage: str) -> str:
