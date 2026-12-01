@@ -10,6 +10,7 @@ import json
 import re
 
 from voice_commerce.agent.nodes._common import system_prompt
+from voice_commerce.config import settings
 from voice_commerce.llm import provider
 from voice_commerce.logging_utils import get_logger
 from voice_commerce.schemas import (
@@ -95,6 +96,13 @@ def reconcile_listings(products: list[EvidenceProduct], listings: list[dict], bl
             log.warning("listing judge failed, SKU matches only: %s", e)
             notes.append(f"listing judge failed ({e.__class__.__name__}): only SKU matches used")
             failed = True
+    for cid, x in list(out.items()):   # a matched price far from the catalog price is a used / resale / bundle listing
+        cat = next((p.hit.price for p in products if p.doc_id == x.product), None)
+        if x.match in ("sku", "same_product") and x.price is not None and cat:
+            ratio = x.price / cat
+            if not settings.live_price_low <= ratio <= settings.live_price_high:
+                notes.append(f"{cid}: live ${x.price:,.2f} is {ratio:.2f}x the catalog price: not used")
+                out[cid] = x.model_copy(update={"match": "unchecked", "product": None})
     live = [out[w["cite_id"]] for w in listings]
     not_found = []
     for doc in dict.fromkeys(w.get("for_product") for w in listings if w.get("for_product")):

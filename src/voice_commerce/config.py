@@ -91,6 +91,9 @@ class Settings:
     # Agent: tool calls per turn (ceiling over the planner's budget) and A's calibrated "not in the catalog" score.
     tool_budget_cap: int = field(default_factory=lambda: _env_int("TOOL_BUDGET_CAP", 8))
     relevance_floor: float = field(default_factory=lambda: _env_float("RELEVANCE_FLOOR", 0.45))
+    # A matched live price outside [low, high] x the catalog price is not used (used / resale / part, bundle / other pack).
+    live_price_low: float = field(default_factory=lambda: _env_float("LIVE_PRICE_LOW", 0.40))
+    live_price_high: float = field(default_factory=lambda: _env_float("LIVE_PRICE_HIGH", 3.0))
     proofagent_api_key: str = field(default_factory=lambda: _env("PROOFAGENT_API_KEY"), repr=False)
 
     # ── D (T0MYYY) · voice + UI ────────────────────────────────────────────────────────────────────────

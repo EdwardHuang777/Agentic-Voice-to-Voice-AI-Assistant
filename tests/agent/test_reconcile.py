@@ -55,3 +55,39 @@ def test_legacy_reconciliations():
     live, _ = reconcile_listings([_prod("amz-1", sku="B000TEST01")], [_listing("W1", url="https://x.com/dp/B000TEST01")], set())
     rec = legacy_reconciliations(ev.model_copy(update={"live": live}))
     assert [(r.doc_id, r.match_method) for r in rec] == [("amz-1", "sku"), ("amz-2", "none")]
+
+
+def _same(price, doc="amz-1"):
+    return ReconcileOutput(matches=[ListingMatch(listing="W1", product=doc, verdict="same_product", reason="same")])
+
+
+def test_price_far_below_the_catalog_price_is_not_used(fake_llm):
+    fake_llm["ReconcileOutput"] = _same(3.00)       # 30% of $9.99: a used or part listing
+    live, nf = reconcile_listings([_prod("amz-1")], [_listing("W1", price=3.00)], set())
+    assert live[0].match == "unchecked" and live[0].product is None
+    assert nf == [NotFound(task="price_check amz-1", reason="no_results")]
+
+
+def test_price_far_above_the_catalog_price_is_not_used(fake_llm):
+    fake_llm["ReconcileOutput"] = _same(40.0)       # 4x: a bundle or another pack
+    live, nf = reconcile_listings([_prod("amz-1")], [_listing("W1", price=40.0)], set())
+    assert live[0].match == "unchecked" and nf
+
+
+def test_sku_match_is_range_checked_too(fake_llm):
+    live, nf = reconcile_listings([_prod("amz-1", sku="B000TEST01")], [_listing("W1", url="https://x.com/dp/B000TEST01", price=2.0)], set())
+    assert live[0].match == "unchecked" and nf
+
+
+def test_price_inside_the_range_is_kept(fake_llm):
+    fake_llm["ReconcileOutput"] = _same(12.99)      # 130%
+    live, nf = reconcile_listings([_prod("amz-1")], [_listing("W1", price=12.99)], set())
+    assert live[0].match == "same_product" and live[0].price == 12.99 and nf == []
+    fake_llm["ReconcileOutput"] = _same(29.0)       # just under 3x
+    assert reconcile_listings([_prod("amz-1")], [_listing("W1", price=29.0)], set())[0][0].match == "same_product"
+
+
+def test_no_catalog_price_skips_the_range_check(fake_llm):
+    fake_llm["ReconcileOutput"] = _same(2.0)
+    live, _ = reconcile_listings([_prod("amz-1", price=None)], [_listing("W1", price=2.0)], set())
+    assert live[0].match == "same_product"
