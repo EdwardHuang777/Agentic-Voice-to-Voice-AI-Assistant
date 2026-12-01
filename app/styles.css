@@ -83,7 +83,17 @@
   background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   animation: vc-shimmer 1.6s linear infinite; }
 @keyframes vc-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-@media (prefers-reduced-motion: reduce) { .vc-progress { animation: none; -webkit-text-fill-color: currentColor; } }
+.vc-progress-row { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.vc-progress-row .vc-progress { margin: 0; }
+.vc-spark { position: relative; display: inline-block; width: 18px; height: 18px; flex: none;
+  animation: vc-spin 2.4s cubic-bezier(.45,.05,.55,.95) infinite; transform-origin: 50% 50%; }
+.vc-petal { position: absolute; border-radius: 50%; opacity: .9; }
+.vc-petal-n, .vc-petal-s { left: 6px; width: 6px; height: 9px; }
+.vc-petal-e, .vc-petal-w { top: 6px; width: 9px; height: 6px; }
+.vc-petal-n { top: 0; background: #257de0; } .vc-petal-s { bottom: 0; background: #00b894; }
+.vc-petal-e { right: 0; background: #f47230; } .vc-petal-w { left: 0; background: #f2a600; }
+@keyframes vc-spin { 0% { transform: rotate(0deg) scale(.82); } 50% { transform: rotate(180deg) scale(1.08); } 100% { transform: rotate(360deg) scale(.82); } }
+@media (prefers-reduced-motion: reduce) { .vc-progress { animation: none; -webkit-text-fill-color: currentColor; } .vc-spark { animation: none; } }
 .vc-follow { font-size: 15px; color: var(--vc-text); margin: 6px 0 2px; }
 
 /* ── comparison table (ChatGPT-style: no grid, thin row rules) ── */
@@ -106,3 +116,21 @@ a.vc-source:hover { background: var(--vc-pill-hover); }
 .vc-shield { font-size: 20px; line-height: 1.1; }
 .vc-safety-title { font-weight: 600; color: var(--vc-safety-title); font-size: 14px; text-transform: capitalize; margin-bottom: 2px; }
 .vc-safety-text { color: var(--vc-safety-text); font-size: 14px; line-height: 1.45; }
+
+/* ── clickable records (D): a citation unfolds into the catalog record the answer used ── */
+.vc-title a, .vc-live a { color: inherit; text-decoration: none; }
+.vc-title a:hover, .vc-live a:hover { text-decoration: underline; }
+.vc-live { font-size: 12.5px; color: var(--vc-text-2); margin-top: 2px; }
+a.vc-cite { text-decoration: none; }
+a.vc-cite:hover, .vc-rec summary:hover { background: var(--vc-pill-hover); }
+.vc-rec { display: inline-block; vertical-align: top; }
+.vc-rec summary { cursor: pointer; list-style: none; display: inline-block; }
+.vc-rec summary::-webkit-details-marker { display: none; }
+.vc-rec summary::after { content: " ▸"; color: var(--vc-faint); }
+.vc-rec[open] summary::after { content: " ▾"; }
+.vc-rec-body { margin-top: 6px; padding: 8px 10px; border: 1px solid var(--vc-pill); border-radius: 10px; font-size: 12.5px;
+  color: var(--vc-text-2); white-space: normal; min-width: 240px; max-width: 420px; line-height: 1.45; }
+.vc-rec-body > div { margin-top: 3px; }
+.vc-rec-title { color: var(--vc-text); font-weight: 600; }
+.vc-rec-q { color: var(--vc-muted); }
+.vc-rec-body a { color: var(--vc-text); text-decoration: underline; }

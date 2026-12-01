@@ -182,6 +182,20 @@ def test_meta_line_leaves_materials_to_the_highlights_when_there_are_some():
     assert view.card_views(rec_with(**rec, highlights=["Sustainable wood"]), {})[0].chips == ["3 years and up", "In stock"]
     assert view.card_views(rec_with(**rec, highlights=[]), {})[0].chips == ["wood", "sustainable wood", "3 years and up",
                                                                               "In stock"]
+def test_card_carries_the_catalog_url_and_the_live_store():
+    r = with_rag(RESULT, HITS)
+    card = view.card_views(r, view.evidence_index([r]))[0]
+    assert card.product_url == HITS[0]["product_url"] and card.live_store == "shop.example.com"
+
+
+def test_records_describe_each_citation():
+    r = with_rag(RESULT, HITS)
+    rec = view.citation_records(r, view.evidence_index([r]))
+    private = rec["amz-e757234fce03"]
+    assert private["kind"] == "private" and private["url"] == HITS[0]["product_url"]
+    assert private["price"] == "$19.99 (Jan 2020 catalog)" and private["age"] == "3 years and up"
+    assert private["features"] == HITS[0]["features_snippet"] and private["reviews"] == []
+    assert rec["W1"]["kind"] == "web" and rec["W1"]["url"].startswith("https://shop.example.com/")
 
 
 def test_lead_without_tokens_gets_pills_from_citations():
