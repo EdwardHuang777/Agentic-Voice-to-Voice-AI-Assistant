@@ -6,7 +6,7 @@ A five-person course project. Each member works with their own Claude Code sessi
 
 1. Read `INSTRUCTION.md` in full: it is the assignment and the grading rubric.
 2. Read `README.md`: architecture, the five interfaces, team split, workflow.
-3. Ask your human which member they are (A–E) if it isn't obvious, then read `handoff/handoff_<letter>.md`.
+3. Ask your human which member they are (A–E) if it isn't obvious, then work only inside that member's part (README §3/§4).
 4. Read `src/voice_commerce/schemas.py`: every interface is typed with these models.
 
 ## Rules
@@ -14,7 +14,7 @@ A five-person course project. Each member works with their own Claude Code sessi
 - **Each member exposes exactly one interface** (README §2). Build everything else as internals of
   your own part. Never import another member's internals, and never re-implement another member's logic.
   Consume other parts only through their interface (or its stub/fixture).
-- **Stay inside your member's owned paths** (README §3/§4 and your handoff). If something outside them
+- **Stay inside your member's owned paths** (README §3/§4). If something outside them
   must change, stop and tell your human.
 - **Don't change an interface** (signature or the `schemas.py` models it uses) without its owner's,
   its consumers', and C (Leo37257)'s agreement. Adding an optional field is OK. Keep `tests/test_interfaces.py`

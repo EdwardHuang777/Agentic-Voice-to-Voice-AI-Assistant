@@ -30,7 +30,7 @@ agent:            ## one text turn from the CLI: make agent Q="wooden toy under 
 app:              ## Streamlit UI                                            (D · T0MYYY)
 	$(PY) -m streamlit run app/streamlit_app.py
 
-eval:             ## ProofAgent run; see handoff_E.md for all flags          (E · lucylyx03)
+eval:             ## ProofAgent run; see docs/evaluation.md for all flags          (E · lucylyx03)
 	uv run proof run eval/proofagent/agent.py --agent voice-commerce-assistant \
 	  --agent-version $$(git rev-parse --short HEAD) --profile default_multi_turn \
 	  --context-dir eval/proofagent/context --extra-traps eval/proofagent/traps \

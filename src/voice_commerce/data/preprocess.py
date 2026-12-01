@@ -4,7 +4,7 @@ Run:  python -m voice_commerce.data.preprocess [--slice kids|all]        (or `ma
       Run `make enrich` first to add ratings / brand / review snippets; without it those stay null.
 
 Output contract (products.parquet): one row per product, these columns at minimum
-(see data/README.md for the source of each and handoff/handoff_A.md for the cleaning rules):
+(see data/README.md for the source of each and docs/data_and_indexing.md for the cleaning rules):
 
     doc_id            str    'amz-' + Uniq Id[:12]          (unique, the private citation id)
     sku               str    ASIN from Product Url /dp/<ASIN>

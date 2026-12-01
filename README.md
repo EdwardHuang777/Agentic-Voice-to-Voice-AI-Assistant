@@ -205,7 +205,7 @@ The full assignment is in [`INSTRUCTION.md`](INSTRUCTION.md).
 
 # Team process (for contributors)
 
-How we split and run the work. Sections are numbered because `CLAUDE.md` and the handoffs refer to them.
+How we split and run the work. Sections are numbered because `CLAUDE.md` refers to them.
 
 ## 1. Read this first: what our data actually contains
 
@@ -244,8 +244,7 @@ There are no intermediate checkpoints: every member builds their part to its fin
 
 Shared by everyone: 1–2 slides each (D · T0MYYY assembles), and recording voice clips for E (lucylyx03)'s eval set.
 
-**Detailed per-member instructions: [`handoff/handoff_A.md`](handoff/handoff_A.md) …
-[`handoff/handoff_E.md`](handoff/handoff_E.md).** Give your own handoff to your Claude Code session.
+**Scope per member is the table above; the working rules are in [`CLAUDE.md`](CLAUDE.md).**
 
 ### 3.1 Why this split keeps people independent
 
@@ -267,7 +266,6 @@ Shared by everyone: 1–2 slides each (D · T0MYYY assembles), and recording voi
 ├── INSTRUCTION.md              assignment (source of truth)
 ├── README.md                   this file                                       D (T0MYYY)
 ├── CLAUDE.md                   rules Claude Code loads automatically in this repo
-├── handoff/handoff_{A..E}.md   per-member work packages
 ├── .env.example                every setting; copy to .env                     D (T0MYYY)
 ├── pyproject.toml  Makefile    install / build / run entry points              D (T0MYYY, targets: each owner)
 ├── data/
