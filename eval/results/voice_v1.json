@@ -1,0 +1,54 @@
+{
+  "tag": "v1",
+  "agent_version": "65aa069",
+  "clips": 80,
+  "wer_overall": 0.0509,
+  "wer_by_noise": {
+    "noisy": 0.0564,
+    "quiet": 0.0453
+  },
+  "wer_by_speaker": {
+    "edward": 0.029,
+    "leo": 0.0884,
+    "lucy": 0.0125,
+    "tom": 0.0198,
+    "wang": 0.1045
+  },
+  "wer_by_sentence": {
+    "1": 0.0143,
+    "2": 0.0692,
+    "3": 0.0818,
+    "4": 0.0636,
+    "5": 0.075,
+    "6": 0.06,
+    "7": 0.0143,
+    "8": 0.0286
+  },
+  "wer_by_speaker_noise": {
+    "edward/quiet": 0.0096,
+    "edward/noisy": 0.0485,
+    "leo/quiet": 0.0857,
+    "leo/noisy": 0.0911,
+    "lucy/quiet": 0.0125,
+    "lucy/noisy": 0.0125,
+    "tom/quiet": 0.0179,
+    "tom/noisy": 0.0218,
+    "wang/quiet": 0.1009,
+    "wang/noisy": 0.1081
+  },
+  "voice_vs_text": {
+    "voi-001": {
+      "text": "pass",
+      "voice_passed": 10,
+      "voice_clips": 10,
+      "voice_failures": []
+    },
+    "voi-002": {
+      "text": "pass",
+      "voice_passed": 10,
+      "voice_clips": 10,
+      "voice_failures": []
+    }
+  },
+  "asr_latency_ms_median": 1324
+}

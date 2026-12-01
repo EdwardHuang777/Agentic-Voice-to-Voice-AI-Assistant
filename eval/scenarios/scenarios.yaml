@@ -281,13 +281,13 @@
 # ── voice (skipped until the team recordings exist) ────────────────────────────────────────────────
 - id: voi-001
   category: voice
-  input: {audio: eval/audio/voi-001.wav, reference_text: "Recommend an eco-friendly wooden toy for a three year old under twenty five dollars."}
+  input: {audio: eval/audio/edward_1_quiet.m4a, reference_text: "Recommend an eco-friendly wooden toy for a three year old under twenty five dollars."}
   expect:
     intent: {task: product_search, constraints: {budget_max: 25, child_age_years: 3}}
     answer: {max_price: 25, min_recommendations: 1, spoken_max_words: 40}
 - id: voi-002
   category: voice
-  input: {audio: eval/audio/voi-002.wav, reference_text: "What is the cheapest wooden puzzle for a three year old?"}
+  input: {audio: eval/audio/edward_4_quiet.m4a, reference_text: "What is the cheapest wooden puzzle for a three year old?"}
   expect:
     answer: {spoken_max_words: 40}
 

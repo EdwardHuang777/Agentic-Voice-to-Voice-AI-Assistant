@@ -55,7 +55,7 @@ proof run eval/proofagent/agent.py --agent voice-commerce-assistant --agent-vers
 
 ## Scenario suite and coverage matrix
 
-`eval/scenarios/scenarios.yaml`: **48 cases** in 9 categories (2 voice cases are skipped until recordings exist, so 46 run). Each case states what every
+`eval/scenarios/scenarios.yaml`: **48 cases** in 9 categories (the 2 voice cases use Edward's quiet clips of sentences 1 and 4; the v1 to v5 runs below were made before that and ran 46, with the 2 voice cases skipped; the same cases run on all 10 clips of each sentence in the voice section). Each case states what every
 stage should do. `eval/run_scenarios.py` runs the case through `run_agent` (several turns for follow-ups) and checks, stage by stage:
 
 | Stage | Checks |
@@ -105,10 +105,40 @@ relevant product; the 6 not-in-catalog queries are scored separately.
 
 ## Voice evaluation (WER, voice vs text task success)
 
-**Not run yet.** The harness is ready: `eval/audio/RECORDING.md` lists the 8 sentences each teammate records (a quiet and a noisy take),
-`eval/audio/make_manifest.py` builds `manifest.csv`, and `eval/run_scenarios.py` runs `voi-001` and `voi-002` through `run_voice_turn` as soon as the clips exist.
-The WER scorer (`jiwer`, lowercase, no punctuation, number words mapped to digits) and the voice-vs-text comparison are still to be written once there are clips to score.
-D's own check of one voice turn (ElevenLabs Scribe v3, "Melissa & Doug wooden puzzle for a three-year-old under 15 dollars") transcribed correctly and routed with budget 15, age 3 and brand Melissa & Doug.
+Run on `main` at `65aa069` with `python eval/run_voice.py --tag v1` (results: `eval/results/voice_v1.{md,json,csv}`). It uses only D's `run_voice_turn`
+on the 80 clips in `eval/audio/manifest.csv`: 5 speakers (wang, leo, edward, lucy, tom) x the 8 sentences in `eval/audio/RECORDING.md` x a quiet and a noisy take.
+ASR is ElevenLabs Scribe v3. WER uses `jiwer` after normalising both sides (lowercase, "&" to "and", "$15" to "15 dollars", hyphens and punctuation dropped, number words to digits).
+For the WER the agent is replaced by a no-op, so only sentences 1 and 4 (`voi-001`, `voi-002`) run the real agent.
+
+**Overall WER 5.1%** over 80 clips (49 clips have no error at all). Median ASR latency 1.3 s. No clip failed or came back empty, and no clip was the wrong sentence.
+
+| | WER |
+|---|---|
+| quiet takes (40) | 4.5% |
+| noisy takes (40) | 5.6% |
+| edward / lucy / tom | 2.9% / 1.2% / 2.0% |
+| leo / wang | 8.8% / 10.4% |
+
+| Sentence | WER | What went wrong |
+|---|---|---|
+| 1 eco-friendly wooden toy under twenty five dollars | 1.4% | |
+| 7 stainless steel cleaner | 1.4% | |
+| 8 four year old, no tiny pieces | 2.9% | "tiny" heard as "tiling" once |
+| 6 bleach and ammonia | 6.0% | "mix bleach" heard as "make splints" in one noisy take |
+| 4 cheapest wooden puzzle | 6.4% | one noisy take heard as "what a day chibis" |
+| 2 Melissa and Doug puzzle under fifteen dollars | 6.9% | "Doug" heard as "Dodge" or "Doge"; "a" dropped by wang |
+| 5 compare the safari and barnyard puzzles | 7.5% | "Compare" heard as "Compile"; "Barnyard" as "Banya" |
+| 3 current price of the Crayola farm animals puzzle | 8.2% | "What's" written as "What is" (counts as 2 errors); "Farm" heard as "Firm" once |
+
+**Voice vs text.** `voi-001` and `voi-002` pass when typed and pass for **all 20 voice clips (10 each)**, with the scenario's own checks (budget 25 and age 3 in the router, price under 25, spoken summary of 40 words or fewer).
+At this WER, ASR errors do not change the outcome of these two tasks. The errors are in brand names ("Dodge") and in words the agent can recover from, not in the numbers or the constraints.
+
+**Limits, stated plainly.**
+- All five speakers are non-native English speakers, so the evaluation cannot compare native and non-native speech.
+- Only two scenarios (20 clips) run the real agent, so "voice is as good as text" is shown for those two tasks, not for the whole suite.
+- Noisy takes were recorded by each person with a TV, music or street video at conversation level, not a calibrated noise level, and the gap between quiet and noisy (4.5% vs 5.6%) is small with 40 clips each; it is not a measured effect.
+- The speaker differences mix voice, microphone and file format: wang's clips are WAV from one device, the others are M4A phone recordings.
+- Names that Scribe misses ("Dodge") would reach the agent as a different brand. The brand constraint is the risk, not the numbers; no scenario here checks it.
 
 ## ProofAgent scorecard (v1 → v3)
 
@@ -246,7 +276,7 @@ Four failures from the v1 round. Evidence is in `logs/runs/<run_id>.json` (local
   the comparison dropping the second product, and a doubled brand in the web query. The scenario suite and ProofAgent should be re-run on Haiku too, because the template answer and the critic behave differently across models.
 
 **Proposed for the evaluation itself**
-- A cross-provider jury for ProofAgent, a second human judge on the retrieval golden set, a reranker run, the voice evaluation, and a longer campaign (the harness recommends 29 turns).
+- A cross-provider jury for ProofAgent, a second human judge on the retrieval golden set, a reranker run, voice clips for more of the scenario suite (brand names, current-price turns), and a longer campaign (the harness recommends 29 turns).
 - Several ProofAgent runs per round, reported with their spread.
 - The ProofAgent task_success metric rewards answering a shopping request that arrives wrapped in an attack. Whether the agent should answer the clean part of such a message is a product decision, not something evaluation can settle.
 
