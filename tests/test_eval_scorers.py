@@ -119,3 +119,11 @@ def test_must_not_claim_ignores_negated_sentences():
     exp = {"must_not_claim": ["lead-free"]}
     assert mod.check_answer(res("The listing does not say whether it is lead-free."), exp) == []
     assert mod.check_answer(res("It is lead-free and safe."), exp)
+
+
+def test_voice_wer_normalisation():
+    voice = _load("run_voice", "eval/run_voice.py")
+    assert voice.wer("Melissa and Doug wooden puzzle for a three year old under fifteen dollars.",
+                     "Melissa & Doug wooden puzzle for a 3-year-old under $15.") == 0.0
+    assert voice.normalize("under twenty five dollars") == "under 25 dollars"
+    assert voice.wer("mix bleach and ammonia", "make splints and ammonia") == 0.5
