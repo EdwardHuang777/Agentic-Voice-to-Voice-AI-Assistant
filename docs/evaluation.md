@@ -55,7 +55,7 @@ proof run eval/proofagent/agent.py --agent voice-commerce-assistant --agent-vers
 
 ## Scenario suite and coverage matrix
 
-`eval/scenarios/scenarios.yaml`: **48 cases** in 9 categories (2 voice cases are skipped until recordings exist, so 46 run). Each case states what every
+`eval/scenarios/scenarios.yaml`: **48 cases** in 9 categories (the 2 voice cases use Edward's quiet clips of sentences 1 and 4; the v1 to v5 runs below were made before that and ran 46, with the 2 voice cases skipped; the same cases run on all 10 clips of each sentence in the voice section). Each case states what every
 stage should do. `eval/run_scenarios.py` runs the case through `run_agent` (several turns for follow-ups) and checks, stage by stage:
 
 | Stage | Checks |
