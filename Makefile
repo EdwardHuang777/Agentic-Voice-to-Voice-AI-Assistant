@@ -4,7 +4,7 @@
 # Runs inside the uv-locked .venv by default (no activation needed); override with `make PY=python`.
 PY ?= uv run python
 
-.PHONY: install enrich data index mcp mcp-schemas app agent eval eval-scenarios eval-retrieval test lint
+.PHONY: install enrich data index mcp mcp-schemas app agent eval eval-scenarios eval-voice eval-retrieval test lint
 
 install:          ## create/update .venv from uv.lock (all extras + dev tools)
 	uv sync --all-extras
@@ -38,6 +38,9 @@ eval:             ## ProofAgent run; see handoff_E.md for all flags          (E 
 
 eval-scenarios:   ## our stage-attributed scenario suite                     (E · lucylyx03)
 	$(PY) eval/run_scenarios.py
+
+eval-voice:       ## WER per speaker/noise + voice vs text (needs make mcp)       (E · lucylyx03)
+	$(PY) eval/run_voice.py
 
 eval-retrieval:   ## Recall@k / MRR / nDCG ablation over search_products     (E · lucylyx03)
 	$(PY) eval/run_retrieval_eval.py

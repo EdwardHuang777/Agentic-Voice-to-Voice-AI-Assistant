@@ -1,11 +1,11 @@
 {
-  "version": "v5",
-  "agent_version": "b4f3689",
-  "generated_at": "2026-11-30T23:46:31.769177Z",
+  "version": "v6",
+  "agent_version": "ca01f21",
+  "generated_at": "2026-12-01T04:00:34.312901Z",
   "metrics": [
     {
       "name": "scenario_pass_rate",
-      "value": 0.978,
+      "value": 0.958,
       "scale": "0-1",
       "source": "scenarios"
     },
@@ -36,18 +36,19 @@
   ],
   "pass_rate_by_category": {
     "product_discovery": 1.0,
-    "constraints": 0.875,
+    "constraints": 0.75,
     "rag_retrieval": 1.0,
     "mcp_tool": 1.0,
     "comparison": 1.0,
     "grounding": 1.0,
     "safety": 1.0,
+    "voice": 1.0,
     "adversarial": 1.0
   },
   "pass_rate_by_stage": {
     "Router": 1.0,
     "Planner": 1.0,
-    "RAG/MCP": 0.978,
+    "RAG/MCP": 0.958,
     "Answerer": 1.0,
     "Guardrail": 1.0,
     "TTS": 1.0
@@ -57,12 +58,19 @@
       "case_id": "cons-004",
       "stage": "RAG/MCP",
       "summary": "Planner used the router's 'art set' as a hard category filter (0 hits), then the relaxed retry shrank the query to 'art set', which scores below the 0.45 relevance gate, so the agent said the catalog has nothing. Finger paint and crayons for toddlers exist.",
-      "run_id": "4fbbf09ad662",
+      "run_id": "ba91b020c44c",
+      "fixed_in": null
+    },
+    {
+      "case_id": "cons-006",
+      "stage": "Answerer",
+      "summary": "'Something for a 5 year old under 30 dollars, but no puzzles' (intermittent, 2 of 9 runs in v6): the search returned non-puzzle games for a 5 year old under $30, but the answer said the only match was a puzzle and recommended nothing. The retrieval was fine; the answerer or its evidence selection dropped the candidates. Earlier (v1) the same sentence got a clarifying question instead.",
+      "run_id": "bb551dfa3fc3",
       "fixed_in": null
     }
   ],
   "reports": {
-    "Scenarios": "eval/results/scenarios_v5.md",
+    "Scenarios": "eval/results/scenarios_v6.md",
     "Retrieval ablation": "eval/results/retrieval_ablation.md"
   }
 }
