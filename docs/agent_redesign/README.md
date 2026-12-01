@@ -4,7 +4,6 @@
 >
 > - For people: [`why.html`](why.html) (in Chinese; open in a browser: the reasoning, each change with its reason,
 >   the three versions side by side, the measurements). Rebuild with `uv run python scripts/build_redesign_page.py`.
-> - For C's coding agent: [`handoff_for_C.md`](handoff_for_C.md) (decisions, evidence, what to check).
 
 ## 1. Why
 

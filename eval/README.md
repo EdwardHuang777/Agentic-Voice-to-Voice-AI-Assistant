@@ -11,4 +11,4 @@
 | `run_voice.py` | WER per speaker / noise / sentence through `run_voice_turn`, and voice vs text for `voi-001` and `voi-002` (`make eval-voice`, needs `make mcp`) |
 | `results/` | Committed scorecards: ProofAgent JSON/Markdown reports, scenario results, retrieval tables, and **`summary.json`** (`EvalSummary`, rendered by D (T0MYYY)'s UI) |
 
-See `handoff/handoff_E.md` for the commands and `docs/evaluation.md` for methodology and failure analysis.
+See `docs/evaluation.md` for the commands, methodology and failure analysis.

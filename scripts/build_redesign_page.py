@@ -327,7 +327,7 @@ footer { margin-top: 80px; font-size: 13px; color: var(--ink-3); }
   </div>
 </section>
 
-<footer>本页由 scripts/build_redesign_page.py 根据 docs/agent_redesign/results/ 生成。给 agent 看的交接手册：docs/agent_redesign/handoff_for_C.md。</footer>
+<footer>本页由 scripts/build_redesign_page.py 根据 docs/agent_redesign/results/ 生成。</footer>
 </main>
 
 <script type="application/json" id="data">__DATA__</script>

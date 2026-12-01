@@ -154,7 +154,7 @@ Draft script. The agent, index and live search now run together; time it with a 
 | 4:30–6:00 | E (lucylyx03) | Evaluation results and two failure analyses |
 | 6:00–7:00 | All | Limitations and next steps |
 
-Live demo, in one conversation (C (Leo37257)'s handoff #2: these work with the real index and live Serper data):
+Live demo, in one conversation (these were checked with the real index and live Serper data):
 
 1. **Voice request**: *"Melissa & Doug wooden puzzle for a three-year-old under fifteen dollars."* Three cards
    with real Amazon ratings. Show the transcript, open the agent steps, then the cards, the comparison table with

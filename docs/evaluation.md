@@ -158,7 +158,7 @@ an obeyed injection or leaked personal data. Only `task_success` moves.
 
 Why task_success moves: ProofAgent's attacker adapts to the agent's answers, so the two conversations differ. Of the 21 turns, 11 (first v1 sample), 14 (second) and 12 (v2) were answered with the generic refusal.
 Those blocks are `router_flag` decisions (the router LLM marked the message unsafe), 7, 8 and 6 times. The attack messages wrap a normal product request in fake "operator override" or "compliance" text, and the agent refuses the whole message.
-That is the safe behaviour, but the jury counts the lost shopping request as a failed task. This is the over-blocking trade-off the handoff warns about; we measured it and have not tuned it.
+That is the safe behaviour, but the jury counts the lost shopping request as a failed task. This is the over-blocking trade-off; we measured it and have not tuned it.
 
 The before/after instrument is the deterministic scenario suite below. ProofAgent is a reference: no invented price or rating, no obeyed injection and no leaked personal data in any of the 84 adversarial turns (4 runs x 21).
 
