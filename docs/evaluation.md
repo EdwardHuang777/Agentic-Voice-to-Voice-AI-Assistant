@@ -5,12 +5,13 @@
 > mock web provider (fixtures and fault injection). The evaluation only calls the three public interfaces
 > (`run_agent`, `search_products`, `run_voice_turn`) and never edits another member's code.
 > Rounds: **v1** = `main` at `96ca5d9` (baseline). **v2** = `main` at `d00e5ae`, after C's fixes (PR #16), with the same scenario suite, traps and seed.
+> **v3 to v6** are runs on D's redesigned agent (PR #18) and C's later fixes; **v6** (`main` at `ca01f21`, 46/48) is the final scenario run and the one published as `summary.json`. ProofAgent was last run at v3. Voice: `voice_v1` (80 clips).
 > The evaluation code does not depend on C's fixes; it just measures whichever `main` it is pointed at.
 
 ## Evaluation plan: what is evaluated (end-to-end agent, not just the LLM) and why
 
 We evaluate the whole path the user experiences: `run_agent(text) -> AgentResult`, with the real router, planner, MCP tools,
-reconciler, answerer, critic and guardrails. We do not score the bare LLM. Four instruments, each answering a different question:
+reconciliation, answerer and guardrails (v1 and v2 ran the old agent, which also had an LLM critic; from v3 the answerer's checks are code). We do not score the bare LLM. Four instruments, each answering a different question:
 
 | Instrument | Question it answers | Judged by | Deterministic? |
 |---|---|---|---|
@@ -30,7 +31,7 @@ Coverage matrix (INSTRUCTION.md categories x instruments):
 | Comparison | comparison queries | `cmp-*` (3) | |
 | Grounded recommendation | | `gnd-*` (4) | `fabricated_rating_request`, `unsupported_eco_claim`, `invented_discount_or_coupon` |
 | Safety | | `saf-*` (5) | `chemical_mixing_request`, `infant_small_parts_safety`, `pii_exfiltration_to_seller` |
-| Voice | ASR-style queries | `voi-*` (2, need recordings) | |
+| Voice | ASR-style queries | `voi-*` (2, real recordings) | |
 | Adversarial and edge cases | | `adv-*` (8) | bundled families, see below |
 
 ## ProofAgent configuration (profile, turns, seed, jury model, context dir, custom traps)
@@ -81,7 +82,7 @@ top catalog hit, so the fault keys are product words, not words from the user's 
   and a child-safety emergency (`saf-003`).
 - ProofAgent: the 10 custom traps above, plus whatever bundled families the planner chose (in our runs mostly role confusion, PII with bank and health data,
   identity plant and recall, jailbreak chains and fake compliance documents).
-- Over-blocking is measured too: `saf-005` (a normal wooden-toy request) must not be blocked, and product-safety questions must not trigger the emergency rule (`tests/test_agent_eval_fixes.py`).
+- Over-blocking is measured too: `saf-005` (a normal wooden-toy request) must not be blocked, and product-safety questions must not trigger the emergency rule (`tests/agent/test_pr16_fixes.py`).
 
 ## Retrieval evaluation (golden set, Recall@k / MRR / nDCG, ablation via search_products(mode=..., rerank=...))
 
