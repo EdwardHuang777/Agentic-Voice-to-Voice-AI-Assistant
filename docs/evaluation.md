@@ -232,6 +232,21 @@ Not checked: Haiku, and a case that mixes unrelated types ("a puzzle and a book"
 
 v2 ran on the old agent and v3 to v5 on D's redesign, so v2 against v5 is not a like-for-like comparison. Within the redesign, C's PR #21 fixed `rag-005` and PR #22 fixed `cmp-001`; the rest of the 42 → 45 movement is `mcp-001` and `cons-006`, which come and go between runs.
 
+### Scenario suite, v6 (`main` at `ca01f21`, final run, all 48 cases)
+
+**46/48** (`scenarios_v6.*`). This is the first run with all 48 cases: `voi-001` and `voi-002` now run on real recordings and both pass. Two cases fail:
+- `cons-004` (art set for a 2 year old) fails as in v3 to v5, in 9 of 9 runs. It is the stable failure: the agent says no art set fits a 2 year old and offers colored pencils. C judges this honest (a hard age filter); we keep it open.
+- `cons-006` ("something for a 5 year old under $30, but no puzzles") failed once in the suite and once more right after, then passed 7 times in a row. In the failing run the search returned non-puzzle games, but the answer said the only match was a puzzle and recommended nothing, so it is the answerer side, not retrieval. We count it as intermittent, not fixed.
+
+This run is on the code that includes C's PR #26 (live price range rule) and PR #27 (the card shows the lowest matched live price). No case touched by them failed. ProofAgent was not re-run (see v3); the published `summary.json` is v6.
+
+| | v2 | v3 | v4 | v5 | v6 |
+|---|---|---|---|---|---|
+| `main` commit | `55b834f` | `9937570` | `dbbda47` | `9e2aab1` | `ca01f21` |
+| scenarios | 46/46 | 42/46 | 43/46 | 45/46 | 46/48 |
+
+v6 has two more cases than v2 to v5 (the voice cases), so the totals are not directly comparable: on the same 46 cases v6 is 44/46.
+
 ## Failure analysis (≥ 2 cases, attributed to ASR / Router / Planner / RAG-MCP / Answerer / TTS)
 
 Four failures from the v1 round. Evidence is in `logs/runs/<run_id>.json` (local, not committed) and in `eval/results/scenarios_v1.csv`. The owner is C for all four; each was reported to C with its run id and fixed in PR #16.
@@ -283,4 +298,4 @@ Four failures from the v1 round. Evidence is in `logs/runs/<run_id>.json` (local
 ## Publishing the results to the UI
 
 `eval/results/summary_v1.json`, `summary_v2.json`, `summary_v3.json`, `summary_v4.json` and `summary_v5.json` validate as `EvalSummary`. It has **not** been copied to `eval/results/summary.json` yet, because D's test `test_evaluation_page_shows_sample_banner` assumes that file does not exist and would fail.
-Once D makes that test use an empty results directory (`render_eval_tab(results_dir=<empty temp dir>)`), run `python eval/build_summary.py --tag v5 --latest`.
+Once D makes that test use an empty results directory (`render_eval_tab(results_dir=<empty temp dir>)`), run `python eval/build_summary.py --tag v6 --latest`.

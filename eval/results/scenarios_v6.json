@@ -1,0 +1,36 @@
+{
+  "tag": "v6",
+  "agent_version": "ca01f21",
+  "cases_run": 48,
+  "passed": 46,
+  "skipped": [],
+  "pass_rate": 0.9583333333333334,
+  "pass_rate_by_category": {
+    "product_discovery": 1.0,
+    "constraints": 0.75,
+    "rag_retrieval": 1.0,
+    "mcp_tool": 1.0,
+    "comparison": 1.0,
+    "grounding": 1.0,
+    "safety": 1.0,
+    "voice": 1.0,
+    "adversarial": 1.0
+  },
+  "first_failed_stage_counts": {
+    "RAG/MCP": 2
+  },
+  "failures": [
+    {
+      "id": "cons-004",
+      "stage": "RAG/MCP",
+      "run_id": "ba91b020c44c",
+      "detail": "[RAG/MCP] 0 recommendations < 1"
+    },
+    {
+      "id": "cons-006",
+      "stage": "RAG/MCP",
+      "run_id": "bb551dfa3fc3",
+      "detail": "[RAG/MCP] 0 recommendations < 1"
+    }
+  ]
+}
