@@ -33,12 +33,18 @@ class CardView:
     citations: list[str]
     live_url: str | None
     highlights: list[str] = field(default_factory=list)
+    product_url: str | None = None    # the catalog's Amazon page (2020 snapshot)
+    live_store: str | None = None     # the store of the matched live listing, when there is one
 
 
 def evidence_index(results: list[AgentResult]) -> dict[str, ProductHit]:
-    """Every ProductHit from rag.search results across the session; later turns overwrite earlier ones."""
+    """Every ProductHit from rag.search results and evidence packages across the session; later turns overwrite
+    earlier ones (a price-check turn has no rag.search, but its evidence holds the products it asked about)."""
     index: dict[str, ProductHit] = {}
     for result in results:
+        if getattr(result, "evidence", None):   # the evidence package (newer agents); rag.search results otherwise
+            for p in result.evidence.products:
+                index[p.doc_id] = p.hit
         for call in result.tool_calls:
             if call.tool != "rag.search" or not call.result:
                 continue
@@ -131,6 +137,19 @@ def _availability(rec: Recommendation) -> str:
     return _AVAILABILITY.get(rec.availability or "", "")
 
 
+def _product_url(doc_id: str, result: AgentResult, hit: ProductHit | None) -> str | None:
+    url = next((c.url for c in result.citations if c.kind == "private" and (c.doc_id or c.cite_id) == doc_id and c.url), None)
+    url = url or (hit.product_url if hit else None)
+    return url if url and url.startswith("http") else None
+
+
+def _live_store(rec: Recommendation, result: AgentResult) -> str | None:
+    if not rec.live_url:
+        return None
+    web = next((c for c in result.citations if c.kind == "web" and c.cite_id in rec.citations), None)
+    return store_name(web) if web else urlparse(rec.live_url).netloc or None
+
+
 def card_views(result: AgentResult, index: dict[str, ProductHit]) -> list[CardView]:
     cards = []
     for rec in sorted(result.recommendations, key=lambda r: r.rank):
@@ -142,7 +161,8 @@ def card_views(result: AgentResult, index: dict[str, ProductHit]) -> list[CardVi
             price_text=_money(rec.price) if rec.price is not None else "Price unavailable",
             price_label=_price_label(rec), conflict_note=rec.conflict_note, rating_text=_rating_text(rec, hit),
             chips=chips, unit_price_text=_unit_price(rec), why=rec.why, citations=list(rec.citations),
-            live_url=rec.live_url, highlights=list(rec.highlights[:2])))
+            live_url=rec.live_url, highlights=list(rec.highlights[:2]),
+            product_url=_product_url(rec.doc_id, result, hit), live_store=_live_store(rec, result)))
     return cards
 
 
@@ -206,3 +226,33 @@ def source_rows(result: AgentResult, index: dict[str, ProductHit]) -> list[dict]
             "snippet": (hit.features_snippet if hit else "") if c.kind == "private" else _web_snippet(result, c.url),
         })
     return rows
+
+
+def _clip(text: str, n: int = 220) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= n else text[: n - 1].rstrip() + "…"
+
+
+def citation_records(result: AgentResult, index: dict[str, ProductHit]) -> dict[str, dict]:
+    """cite_id -> what opening that citation shows: the catalog record a private id stands for (the evidence the
+    answer used), or the live listing a W id links to. Values are plain text; the HTML layer escapes them."""
+    records: dict[str, dict] = {}
+    for c in result.citations:
+        if c.kind == "web":
+            records[c.cite_id] = {"cite_id": c.cite_id, "kind": "web", "title": c.title, "url": c.url,
+                                  "domain": store_name(c)}
+            continue
+        hit = index.get(c.doc_id or c.cite_id)
+        rec = next((r for r in result.recommendations if r.doc_id == (c.doc_id or c.cite_id)), None)
+        price = hit.price if hit else (rec.catalog_price if rec else None)
+        records[c.cite_id] = {
+            "cite_id": c.cite_id, "kind": "private", "title": hit.title if hit else c.title,
+            "url": _product_url(c.doc_id or c.cite_id, result, hit),
+            "price": f"{_money(price)} (Jan 2020 catalog)" if price is not None else "No catalog price",
+            "rating": (f"★ {hit.rating:.1f}" + (f" · {hit.rating_count:,} ratings" if hit.rating_count else "")) if hit and hit.rating is not None else "No rating",
+            "age": (hit.age_range if hit else None) or "",
+            "materials": ", ".join(hit.materials) if hit else "",
+            "features": _clip(hit.features_snippet) if hit and hit.features_snippet else "",
+            "reviews": [_clip(x, 160) for x in (hit.review_snippets[:2] if hit else [])],
+        }
+    return records

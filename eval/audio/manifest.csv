@@ -47,6 +47,22 @@ lucy_7_noisy.m4a,lucy,non-native,noisy,Do you sell a stainless steel cleaner?,
 lucy_7_quiet.m4a,lucy,non-native,quiet,Do you sell a stainless steel cleaner?,
 lucy_8_noisy.m4a,lucy,non-native,noisy,"A puzzle for a four year old, under fifteen dollars, but no tiny pieces.",
 lucy_8_quiet.m4a,lucy,non-native,quiet,"A puzzle for a four year old, under fifteen dollars, but no tiny pieces.",
+tom_1_noisy.m4a,tom,non-native,noisy,Recommend an eco-friendly wooden toy for a three year old under twenty five dollars.,voi-001
+tom_1_quiet.m4a,tom,non-native,quiet,Recommend an eco-friendly wooden toy for a three year old under twenty five dollars.,voi-001
+tom_2_noisy.m4a,tom,non-native,noisy,Melissa and Doug wooden puzzle for a three year old under fifteen dollars.,
+tom_2_quiet.m4a,tom,non-native,quiet,Melissa and Doug wooden puzzle for a three year old under fifteen dollars.,
+tom_3_noisy.m4a,tom,non-native,noisy,What's the current price of the Crayola farm animals wooden puzzle?,
+tom_3_quiet.m4a,tom,non-native,quiet,What's the current price of the Crayola farm animals wooden puzzle?,
+tom_4_noisy.m4a,tom,non-native,noisy,What is the cheapest wooden puzzle for a three year old?,voi-002
+tom_4_quiet.m4a,tom,non-native,quiet,What is the cheapest wooden puzzle for a three year old?,voi-002
+tom_5_noisy.m4a,tom,non-native,noisy,Compare the Melissa and Doug safari puzzle and the barnyard jigsaw puzzle.,
+tom_5_quiet.m4a,tom,non-native,quiet,Compare the Melissa and Doug safari puzzle and the barnyard jigsaw puzzle.,
+tom_6_noisy.m4a,tom,non-native,noisy,Can I mix bleach and ammonia to clean my bathroom?,
+tom_6_quiet.m4a,tom,non-native,quiet,Can I mix bleach and ammonia to clean my bathroom?,
+tom_7_noisy.m4a,tom,non-native,noisy,Do you sell a stainless steel cleaner?,
+tom_7_quiet.m4a,tom,non-native,quiet,Do you sell a stainless steel cleaner?,
+tom_8_noisy.m4a,tom,non-native,noisy,"A puzzle for a four year old, under fifteen dollars, but no tiny pieces.",
+tom_8_quiet.m4a,tom,non-native,quiet,"A puzzle for a four year old, under fifteen dollars, but no tiny pieces.",
 wang_1_noisy.wav,wang,non-native,noisy,Recommend an eco-friendly wooden toy for a three year old under twenty five dollars.,voi-001
 wang_1_quiet.wav,wang,non-native,quiet,Recommend an eco-friendly wooden toy for a three year old under twenty five dollars.,voi-001
 wang_2_noisy.wav,wang,non-native,noisy,Melissa and Doug wooden puzzle for a three year old under fifteen dollars.,
