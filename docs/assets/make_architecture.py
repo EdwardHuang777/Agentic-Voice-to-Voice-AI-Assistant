@@ -92,13 +92,13 @@ def draw(theme: str) -> str:
     s.text(90, 333, "voice or text", size=11.5, fill=t["sub"], anchor="middle")
 
     # D · voice and chat UI
-    s.panel(196, 60, 236, 466, "D", "Voice & chat UI · D")
+    s.panel(196, 60, 236, 466, "D", "Voice & chat UI")
     s.node(214, 104, 200, 74, "Speech to text", ["ElevenLabs Scribe v3"])
     s.node(214, 262, 200, 96, "Chat UI", ["product cards · comparison", "table · citations · steps"])
     s.node(214, 428, 200, 74, "Text to speech", ["ElevenLabs Flash · ≤ 15 s"])
 
     # C · agent
-    s.panel(478, 60, 290, 466, "C", "LangGraph agent · C")
+    s.panel(478, 60, 290, 466, "C", "LangGraph agent")
     y0, h, gap = 98, 42, 9
     ys = [y0 + i * (h + gap) for i in range(len(STEPS))]
     for (name, detail, check), y in zip(STEPS, ys):
@@ -115,7 +115,7 @@ def draw(theme: str) -> str:
     s.text(764, (ya + yc) / 2 + 4, "revise once", size=10.5, fill=t["loop"])
 
     # B · MCP server
-    s.panel(840, 186, 196, 244, "B", "MCP server · B")
+    s.panel(840, 186, 196, 244, "B", "MCP server")
     s.node(858, 230, 160, 60, "rag.search", ["private catalog"])
     s.node(858, 330, 160, 60, "web.search", ["cache · rate limit"])
 
@@ -126,7 +126,7 @@ def draw(theme: str) -> str:
                  f'fill="{fill}" stroke="{line}" stroke-width="1.2"/>')
     s.out.append(f'<ellipse cx="{cx + cw / 2}" cy="{cy + 14}" rx="{cw / 2}" ry="14" fill="none" stroke="{line}" '
                  'stroke-width="1.2"/>')
-    s.text(cx + cw / 2, cy + 52, "Private catalog · A", size=13.5, weight=600, anchor="middle")
+    s.text(cx + cw / 2, cy + 52, "Private catalog", size=13.5, weight=600, anchor="middle")
     s.text(cx + cw / 2, cy + 70, "7,495 products", size=11.5, fill=t["sub"], anchor="middle")
     s.text(cx + cw / 2, cy + 86, "BM25 + vectors + rerank", size=11.5, fill=t["sub"], anchor="middle")
     s.rect(1070, 330, 150, 60, t["node"], t["node_line"], rx=30)
@@ -136,7 +136,7 @@ def draw(theme: str) -> str:
     # E · evaluation
     fill, line = t["E"]
     s.rect(478, 556, 742, 46, fill, line, rx=14)
-    s.text(498, 584, "EVALUATION · E", size=11.5, weight=700, fill=t["sub"], spacing=0.8)
+    s.text(498, 584, "EVALUATION", size=11.5, weight=700, fill=t["sub"], spacing=0.8)
     s.text(628, 584, "ProofAgent  ·  scenario suite with stage attribution  ·  retrieval and voice evaluation",
            size=12.5, fill=t["text"])
 
