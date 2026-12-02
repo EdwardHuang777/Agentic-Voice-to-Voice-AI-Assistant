@@ -43,3 +43,6 @@ proofagent_report*.json
 .superpowers/
 docs/superpowers/
 .playwright-mcp/
+
+# Claude Code instructions (local)
+CLAUDE.md
