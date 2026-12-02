@@ -201,6 +201,62 @@ Method and results: [`docs/evaluation.md`](docs/evaluation.md). Scorecards and t
 
 The full assignment is in [`INSTRUCTION.md`](INSTRUCTION.md).
 
+## References
+
+The data, methods, protocol, libraries and hosted services this project builds on. Exact library versions are
+pinned in `uv.lock`.
+
+**Data**
+
+- PromptCloud. [*Amazon Product Dataset 2020*](https://www.kaggle.com/datasets/promptcloud/amazon-product-dataset-2020)
+  [Data set]. Kaggle. The private catalog (amazon.com, crawled January 2020).
+- Hou, Y., Li, J., He, Z., Yan, A., Chen, X., & McAuley, J. (2024). Bridging language and items for retrieval and
+  recommendation. [*arXiv:2403.03952*](https://arxiv.org/abs/2403.03952). Data set:
+  [Amazon Reviews 2023](https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023), the source of ratings,
+  brands and review snippets, joined on ASIN.
+
+**Methods**
+
+- Lewis, P., et al. (2020). [Retrieval-augmented generation for knowledge-intensive NLP
+  tasks](https://arxiv.org/abs/2005.11401). *Advances in Neural Information Processing Systems 33 (NeurIPS 2020)*.
+- Robertson, S., & Zaragoza, H. (2009). [The probabilistic relevance framework: BM25 and
+  beyond](https://doi.org/10.1561/1500000019). *Foundations and Trends in Information Retrieval*, 3(4), 333–389.
+  BM25, the keyword half of hybrid search.
+- Cormack, G. V., Clarke, C. L. A., & Büttcher, S. (2009). [Reciprocal rank fusion outperforms Condorcet and
+  individual rank learning methods](https://doi.org/10.1145/1571941.1572114). *Proceedings of the 32nd ACM SIGIR
+  Conference*, 758–759. RRF with k = 60 merges the BM25 and vector rankings.
+- Järvelin, K., & Kekäläinen, J. (2002). [Cumulated gain-based evaluation of IR
+  techniques](https://doi.org/10.1145/582415.582418). *ACM Transactions on Information Systems*, 20(4), 422–446.
+  nDCG in the retrieval evaluation.
+- Zheng, L., et al. (2023). [Judging LLM-as-a-judge with MT-Bench and Chatbot
+  Arena](https://arxiv.org/abs/2306.05685). *NeurIPS 2023 Datasets and Benchmarks Track*. The method behind the LLM
+  judge that labelled the retrieval golden set.
+
+**Protocol and libraries**
+
+- [Model Context Protocol specification](https://modelcontextprotocol.io/specification/2025-11-25) (version
+  2025-11-25) and the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) (FastMCP): the two-tool
+  server and the agent's client.
+- [LangGraph](https://github.com/langchain-ai/langgraph): the agent graph and its per-session memory.
+- [LangChain](https://github.com/langchain-ai/langchain): provider-agnostic chat and embedding models
+  (`init_chat_model`, `init_embeddings`).
+- [Chroma](https://github.com/chroma-core/chroma): the persistent vector store.
+- [rank_bm25](https://github.com/dorianbrown/rank_bm25): BM25 scoring (`BM25Okapi`).
+- [RapidFuzz](https://github.com/rapidfuzz/RapidFuzz): the title-similarity check on the Amazon Reviews 2023 join.
+- [Streamlit](https://github.com/streamlit/streamlit): the chat UI.
+- [ProofAgent](https://proofagent.ai/harness): the Nano guardrail checks and the
+  [evaluation harness](https://github.com/ProofAgent-ai/proofagent-harness).
+- [jiwer](https://github.com/jitsi/jiwer): word error rate in the voice evaluation.
+
+**Hosted models and APIs**
+
+- Anthropic [Claude](https://www.anthropic.com/claude): the agent's default LLM.
+- OpenAI [`text-embedding-3-small`](https://openai.com/index/new-embedding-models-and-api-updates/)
+  ([guide](https://platform.openai.com/docs/guides/embeddings)): catalog and query embeddings.
+- ElevenLabs [Scribe and Flash v2.5](https://elevenlabs.io/docs/models): speech to text and text to speech.
+- [Serper](https://serper.dev): the Google Search API behind `web.search` (`/shopping` and `/search`).
+- Cohere [Rerank](https://docs.cohere.com/docs/rerank): the optional reranker, off in our evaluation runs.
+
 ---
 
 # Team process (for contributors)
