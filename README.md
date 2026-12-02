@@ -11,6 +11,16 @@ and a spoken summary of 15 seconds or less. Every turn passes safety checks, and
 
 ![The chat UI](docs/assets/ui-current-dark.png)
 
+## Team
+
+| Member | GitHub | Role |
+|---|---|---|
+| Wade Chen | `wwang0731` | Retrieval |
+| Zihao Huang | `EdwardHuang777` | MCP tool server |
+| Leo Liu | `Leo37257` | Agent · integration lead |
+| Tom Chen | `T0MYYY` | Voice, UI, docs, demo |
+| Yanxi Lu | `lucylyx03` | Evaluation |
+
 ## Features
 
 - **Voice in, voice out.** Speech to text with ElevenLabs Scribe (word timestamps, catalog brand names as keyterms)
@@ -189,74 +199,6 @@ Method and results: [`docs/evaluation.md`](docs/evaluation.md). Scorecards and t
 - English only.
 - Every model is a hosted API, so the app needs network access and API keys (or the mock settings above).
 
-## Team
-
-| Member | GitHub | Role |
-|---|---|---|
-| A | `wwang0731` | Retrieval |
-| B | `EdwardHuang777` | MCP tool server |
-| C | `Leo37257` | Agent · integration lead |
-| D | `T0MYYY` | Voice, UI, docs, demo |
-| E | `lucylyx03` | Evaluation |
-
-The full assignment is in [`INSTRUCTION.md`](INSTRUCTION.md).
-
-## References
-
-The data, methods, protocol, libraries and hosted services this project builds on. Exact library versions are
-pinned in `uv.lock`.
-
-**Data**
-
-- PromptCloud. [*Amazon Product Dataset 2020*](https://www.kaggle.com/datasets/promptcloud/amazon-product-dataset-2020)
-  [Data set]. Kaggle. The private catalog (amazon.com, crawled January 2020).
-- Hou, Y., Li, J., He, Z., Yan, A., Chen, X., & McAuley, J. (2024). Bridging language and items for retrieval and
-  recommendation. [*arXiv:2403.03952*](https://arxiv.org/abs/2403.03952). Data set:
-  [Amazon Reviews 2023](https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023), the source of ratings,
-  brands and review snippets, joined on ASIN.
-
-**Methods**
-
-- Lewis, P., et al. (2020). [Retrieval-augmented generation for knowledge-intensive NLP
-  tasks](https://arxiv.org/abs/2005.11401). *Advances in Neural Information Processing Systems 33 (NeurIPS 2020)*.
-- Robertson, S., & Zaragoza, H. (2009). [The probabilistic relevance framework: BM25 and
-  beyond](https://doi.org/10.1561/1500000019). *Foundations and Trends in Information Retrieval*, 3(4), 333–389.
-  BM25, the keyword half of hybrid search.
-- Cormack, G. V., Clarke, C. L. A., & Büttcher, S. (2009). [Reciprocal rank fusion outperforms Condorcet and
-  individual rank learning methods](https://doi.org/10.1145/1571941.1572114). *Proceedings of the 32nd ACM SIGIR
-  Conference*, 758–759. RRF with k = 60 merges the BM25 and vector rankings.
-- Järvelin, K., & Kekäläinen, J. (2002). [Cumulated gain-based evaluation of IR
-  techniques](https://doi.org/10.1145/582415.582418). *ACM Transactions on Information Systems*, 20(4), 422–446.
-  nDCG in the retrieval evaluation.
-- Zheng, L., et al. (2023). [Judging LLM-as-a-judge with MT-Bench and Chatbot
-  Arena](https://arxiv.org/abs/2306.05685). *NeurIPS 2023 Datasets and Benchmarks Track*. The method behind the LLM
-  judge that labelled the retrieval golden set.
-
-**Protocol and libraries**
-
-- [Model Context Protocol specification](https://modelcontextprotocol.io/specification/2025-11-25) (version
-  2025-11-25) and the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) (FastMCP): the two-tool
-  server and the agent's client.
-- [LangGraph](https://github.com/langchain-ai/langgraph): the agent graph and its per-session memory.
-- [LangChain](https://github.com/langchain-ai/langchain): provider-agnostic chat and embedding models
-  (`init_chat_model`, `init_embeddings`).
-- [Chroma](https://github.com/chroma-core/chroma): the persistent vector store.
-- [rank_bm25](https://github.com/dorianbrown/rank_bm25): BM25 scoring (`BM25Okapi`).
-- [RapidFuzz](https://github.com/rapidfuzz/RapidFuzz): the title-similarity check on the Amazon Reviews 2023 join.
-- [Streamlit](https://github.com/streamlit/streamlit): the chat UI.
-- [ProofAgent](https://proofagent.ai/harness): the Nano guardrail checks and the
-  [evaluation harness](https://github.com/ProofAgent-ai/proofagent-harness).
-- [jiwer](https://github.com/jitsi/jiwer): word error rate in the voice evaluation.
-
-**Hosted models and APIs**
-
-- Anthropic [Claude](https://www.anthropic.com/claude): the agent's default LLM.
-- OpenAI [`text-embedding-3-small`](https://openai.com/index/new-embedding-models-and-api-updates/)
-  ([guide](https://platform.openai.com/docs/guides/embeddings)): catalog and query embeddings.
-- ElevenLabs [Scribe and Flash v2.5](https://elevenlabs.io/docs/models): speech to text and text to speech.
-- [Serper](https://serper.dev): the Google Search API behind `web.search` (`/shopping` and `/search`).
-- Cohere [Rerank](https://docs.cohere.com/docs/rerank): the optional reranker, off in our evaluation runs.
-
 ---
 
 # Team process (for contributors)
@@ -408,3 +350,61 @@ clone · every `docs/*.md` filled · no local model anywhere.
 3. **API providers and keys:** the LLM (`LLM_MODEL`), embeddings (`EMBEDDING_MODEL`; Anthropic has none, so
    e.g. OpenAI), ASR/TTS (ElevenLabs in the final system; OpenAI is an alternative), web search (Serper, which has a shopping endpoint with prices), optional reranker (Cohere). Decide who pays for which key, and whether keys are shared.
 4. The internal deadline and a weekly integration slot.
+
+---
+
+# References
+
+The data, methods, protocol, libraries and hosted services this project builds on. Exact library versions are
+pinned in `uv.lock`.
+
+**Data**
+
+- PromptCloud. [*Amazon Product Dataset 2020*](https://www.kaggle.com/datasets/promptcloud/amazon-product-dataset-2020)
+  [Data set]. Kaggle. The private catalog (amazon.com, crawled January 2020).
+- Hou, Y., Li, J., He, Z., Yan, A., Chen, X., & McAuley, J. (2024). Bridging language and items for retrieval and
+  recommendation. [*arXiv:2403.03952*](https://arxiv.org/abs/2403.03952). Data set:
+  [Amazon Reviews 2023](https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023), the source of ratings,
+  brands and review snippets, joined on ASIN.
+
+**Methods**
+
+- Lewis, P., et al. (2020). [Retrieval-augmented generation for knowledge-intensive NLP
+  tasks](https://arxiv.org/abs/2005.11401). *Advances in Neural Information Processing Systems 33 (NeurIPS 2020)*.
+- Robertson, S., & Zaragoza, H. (2009). [The probabilistic relevance framework: BM25 and
+  beyond](https://doi.org/10.1561/1500000019). *Foundations and Trends in Information Retrieval*, 3(4), 333–389.
+  BM25, the keyword half of hybrid search.
+- Cormack, G. V., Clarke, C. L. A., & Büttcher, S. (2009). [Reciprocal rank fusion outperforms Condorcet and
+  individual rank learning methods](https://doi.org/10.1145/1571941.1572114). *Proceedings of the 32nd ACM SIGIR
+  Conference*, 758–759. RRF with k = 60 merges the BM25 and vector rankings.
+- Järvelin, K., & Kekäläinen, J. (2002). [Cumulated gain-based evaluation of IR
+  techniques](https://doi.org/10.1145/582415.582418). *ACM Transactions on Information Systems*, 20(4), 422–446.
+  nDCG in the retrieval evaluation.
+- Zheng, L., et al. (2023). [Judging LLM-as-a-judge with MT-Bench and Chatbot
+  Arena](https://arxiv.org/abs/2306.05685). *NeurIPS 2023 Datasets and Benchmarks Track*. The method behind the LLM
+  judge that labelled the retrieval golden set.
+
+**Protocol and libraries**
+
+- [Model Context Protocol specification](https://modelcontextprotocol.io/specification/2025-11-25) (version
+  2025-11-25) and the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) (FastMCP): the two-tool
+  server and the agent's client.
+- [LangGraph](https://github.com/langchain-ai/langgraph): the agent graph and its per-session memory.
+- [LangChain](https://github.com/langchain-ai/langchain): provider-agnostic chat and embedding models
+  (`init_chat_model`, `init_embeddings`).
+- [Chroma](https://github.com/chroma-core/chroma): the persistent vector store.
+- [rank_bm25](https://github.com/dorianbrown/rank_bm25): BM25 scoring (`BM25Okapi`).
+- [RapidFuzz](https://github.com/rapidfuzz/RapidFuzz): the title-similarity check on the Amazon Reviews 2023 join.
+- [Streamlit](https://github.com/streamlit/streamlit): the chat UI.
+- [ProofAgent](https://proofagent.ai/harness): the Nano guardrail checks and the
+  [evaluation harness](https://github.com/ProofAgent-ai/proofagent-harness).
+- [jiwer](https://github.com/jitsi/jiwer): word error rate in the voice evaluation.
+
+**Hosted models and APIs**
+
+- Anthropic [Claude](https://www.anthropic.com/claude): the agent's default LLM.
+- OpenAI [`text-embedding-3-small`](https://openai.com/index/new-embedding-models-and-api-updates/)
+  ([guide](https://platform.openai.com/docs/guides/embeddings)): catalog and query embeddings.
+- ElevenLabs [Scribe and Flash v2.5](https://elevenlabs.io/docs/models): speech to text and text to speech.
+- [Serper](https://serper.dev): the Google Search API behind `web.search` (`/shopping` and `/search`).
+- Cohere [Rerank](https://docs.cohere.com/docs/rerank): the optional reranker, off in our evaluation runs.
