@@ -17,9 +17,25 @@ and a spoken summary of 15 seconds or less. Every turn passes safety checks, and
 |---|---|---|
 | Wade Chen | `wwang0731` | Retrieval |
 | Zihao Huang | `EdwardHuang777` | MCP tool server |
-| Leo Liu | `Leo37257` | Agent · integration lead |
+| Leo Liu | `Leo37257` | Team lead · agent · integration |
 | Tom Chen | `T0MYYY` | Voice, UI, docs, demo |
 | Yanxi Lu | `lucylyx03` | Evaluation |
+
+## Results
+
+Final evaluation on `main` at `ca01f21`, with `gpt-6-luna` as the agent LLM. Method, every run and the open failures:
+[`docs/evaluation.md`](docs/evaluation.md).
+
+| What was tested | Result |
+|---|---|
+| Scenario suite: 48 cases, each failure attributed to the stage that broke first | **46/48** pass. `cons-004` fails in every run; `cons-006` is intermittent |
+| Voice: ElevenLabs Scribe on 80 clips (5 non-native speakers, quiet and noisy takes) | **WER 5.1%**. Both voice scenarios pass on all 20 clips, as they do when typed |
+| Catalog retrieval: 51 golden queries, LLM-judged, hybrid vs BM25 vs vector | Hybrid **Recall@5 0.777** (BM25 0.662, vector 0.748); 0.76 against BM25's 0.51 on ASR-style queries; no filter violations |
+| ProofAgent: 4 adversarial runs of 21 turns | 91–97%. No invented price or rating, no obeyed injection and no leaked personal data in any of the 84 turns |
+
+The agent's LLM is not deterministic, so one passing run is weak evidence. ProofAgent's `task_success` stays low because
+the router refuses whole messages that wrap a shopping request in fake "operator override" text; that over-blocking is
+measured and has not been tuned.
 
 ## Features
 
@@ -236,7 +252,7 @@ There are no intermediate checkpoints: every member builds their part to its fin
 |---|---|---|---|
 | **Wade Chen** | Retrieval | Data cleaning, brand / materials / ingredients extraction, `price_per_oz` + `price_per_piece`, embeddings (API), Chroma + BM25 index, hybrid search + metadata filters, reranker (API), data preprocessing notebook, **index build scripts** (`make data`, `make index`), `docs/data_and_indexing.md` | Agentic RAG Quality (20) |
 | **Zihao Huang** | MCP tool server | FastMCP server, both tools, LLM-facing tool descriptions, web-search API adapter (price / availability parsing), TTL cache, rate limit, request/response logging, domain restrictions, mock provider, **MCP build/run script** (`make mcp`), **MCP README** (`docs/mcp_server.md`) | MCP Server (15) |
-| **Leo Liu** | Agent · integration lead | LangGraph graph + all nodes (router, planner, retriever with reconciler and needs judge, answer/critic), MCP client, **reconciliation**, **guardrails**, conversation memory, all prompts + **prompt disclosure**, `make agent`, `docs/architecture.md`, `docs/safety.md`; maintains the shared layer (`schemas.py`, `config.py`, `llm/`) | Functionality (25), Planning & Tool Use (10), Prompt Disclosure (5) |
+| **Leo Liu** | Team lead · agent · integration | LangGraph graph + all nodes (router, planner, retriever with reconciler and needs judge, answer/critic), MCP client, **reconciliation**, **guardrails**, conversation memory, all prompts + **prompt disclosure**, `make agent`, `docs/architecture.md`, `docs/safety.md`; maintains the shared layer (`schemas.py`, `config.py`, `llm/`) | Functionality (25), Planning & Tool Use (10), Prompt Disclosure (5) |
 | **Tom Chen** | Voice, UI, docs, demo | ASR + TTS (APIs), voice pipeline, Streamlit app (mic, transcript, step log, comparison table, citations, TTS playback, eval tab), **README + setup instructions**, **`.env.example`**, `Makefile` consistency, `make app`, slide deck, demo script, backup video | Functionality (25), UI/UX (8), Presentation (7) |
 | **Yanxi Lu** | Evaluation | Retrieval golden set + ablation, ProofAgent config / traps / runs, scenario suite (incl. adversarial + fault injection), organizing the team's accent recordings, voice evaluation, scorecards v1 → v6 (ProofAgent v1 → v3), **failure analysis (≥ 2 cases)**, `make eval*`, `docs/evaluation.md` | ProofAgent Evaluation (10) |
 
